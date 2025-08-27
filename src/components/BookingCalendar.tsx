@@ -115,7 +115,7 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
         <div className="flex justify-center">
           <Calendar
             mode="range"
-            selected={selectedDates && selectedDates.from && selectedDates.to ? selectedDates : undefined}
+            selected={selectedDates?.from && selectedDates?.to ? { from: selectedDates.from, to: selectedDates.to } : undefined}
             onSelect={handleDateSelect}
             disabled={isDateDisabled}
             className="rounded-md border pointer-events-auto"
