@@ -14,7 +14,247 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      inquiries: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          length_of_stay: string | null
+          message: string | null
+          move_in_date: string | null
+          phone_number: string | null
+          property_id: string
+          status: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          length_of_stay?: string | null
+          message?: string | null
+          move_in_date?: string | null
+          phone_number?: string | null
+          property_id: string
+          status?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          length_of_stay?: string | null
+          message?: string | null
+          move_in_date?: string | null
+          phone_number?: string | null
+          property_id?: string
+          status?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inquiries_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          phone_number: string | null
+          role: Database["public"]["Enums"]["user_role"] | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone_number?: string | null
+          role?: Database["public"]["Enums"]["user_role"] | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone_number?: string | null
+          role?: Database["public"]["Enums"]["user_role"] | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      properties: {
+        Row: {
+          address: string
+          area: Database["public"]["Enums"]["area_type"] | null
+          bathrooms: number
+          bedrooms: number
+          city: Database["public"]["Enums"]["city_type"]
+          created_at: string
+          deposit_usd: number | null
+          deposit_vnd: number | null
+          description: string | null
+          floor_number: number | null
+          has_air_conditioning: boolean | null
+          has_balcony: boolean | null
+          has_elevator: boolean | null
+          has_gym: boolean | null
+          has_kitchen: boolean | null
+          has_parking: boolean | null
+          has_pool: boolean | null
+          has_tv: boolean | null
+          has_washing_machine: boolean | null
+          id: string
+          is_airy: boolean | null
+          is_bright: boolean | null
+          is_featured: boolean | null
+          is_furnished: boolean | null
+          is_serviced: boolean | null
+          latitude: number | null
+          longitude: number | null
+          monthly_rent_usd: number
+          monthly_rent_vnd: number
+          notes_private: string | null
+          size_sqm: number | null
+          status: Database["public"]["Enums"]["property_status"] | null
+          title: string
+          updated_at: string
+          view_count: number | null
+          wifi_speed: Database["public"]["Enums"]["wifi_speed"] | null
+          workspace_type: Database["public"]["Enums"]["workspace_type"] | null
+        }
+        Insert: {
+          address: string
+          area?: Database["public"]["Enums"]["area_type"] | null
+          bathrooms?: number
+          bedrooms?: number
+          city: Database["public"]["Enums"]["city_type"]
+          created_at?: string
+          deposit_usd?: number | null
+          deposit_vnd?: number | null
+          description?: string | null
+          floor_number?: number | null
+          has_air_conditioning?: boolean | null
+          has_balcony?: boolean | null
+          has_elevator?: boolean | null
+          has_gym?: boolean | null
+          has_kitchen?: boolean | null
+          has_parking?: boolean | null
+          has_pool?: boolean | null
+          has_tv?: boolean | null
+          has_washing_machine?: boolean | null
+          id?: string
+          is_airy?: boolean | null
+          is_bright?: boolean | null
+          is_featured?: boolean | null
+          is_furnished?: boolean | null
+          is_serviced?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          monthly_rent_usd: number
+          monthly_rent_vnd: number
+          notes_private?: string | null
+          size_sqm?: number | null
+          status?: Database["public"]["Enums"]["property_status"] | null
+          title: string
+          updated_at?: string
+          view_count?: number | null
+          wifi_speed?: Database["public"]["Enums"]["wifi_speed"] | null
+          workspace_type?: Database["public"]["Enums"]["workspace_type"] | null
+        }
+        Update: {
+          address?: string
+          area?: Database["public"]["Enums"]["area_type"] | null
+          bathrooms?: number
+          bedrooms?: number
+          city?: Database["public"]["Enums"]["city_type"]
+          created_at?: string
+          deposit_usd?: number | null
+          deposit_vnd?: number | null
+          description?: string | null
+          floor_number?: number | null
+          has_air_conditioning?: boolean | null
+          has_balcony?: boolean | null
+          has_elevator?: boolean | null
+          has_gym?: boolean | null
+          has_kitchen?: boolean | null
+          has_parking?: boolean | null
+          has_pool?: boolean | null
+          has_tv?: boolean | null
+          has_washing_machine?: boolean | null
+          id?: string
+          is_airy?: boolean | null
+          is_bright?: boolean | null
+          is_featured?: boolean | null
+          is_furnished?: boolean | null
+          is_serviced?: boolean | null
+          latitude?: number | null
+          longitude?: number | null
+          monthly_rent_usd?: number
+          monthly_rent_vnd?: number
+          notes_private?: string | null
+          size_sqm?: number | null
+          status?: Database["public"]["Enums"]["property_status"] | null
+          title?: string
+          updated_at?: string
+          view_count?: number | null
+          wifi_speed?: Database["public"]["Enums"]["wifi_speed"] | null
+          workspace_type?: Database["public"]["Enums"]["workspace_type"] | null
+        }
+        Relationships: []
+      }
+      property_images: {
+        Row: {
+          alt_text: string | null
+          created_at: string
+          id: string
+          image_url: string
+          property_id: string
+          sort_order: number | null
+        }
+        Insert: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          image_url: string
+          property_id: string
+          sort_order?: number | null
+        }
+        Update: {
+          alt_text?: string | null
+          created_at?: string
+          id?: string
+          image_url?: string
+          property_id?: string
+          sort_order?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_images_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +263,22 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      area_type:
+        | "An Thuong"
+        | "Son Tra"
+        | "My Khe"
+        | "Han Market"
+        | "Hoan Kiem"
+        | "Ba Dinh"
+        | "Tay Ho"
+        | "District 1"
+        | "District 3"
+        | "District 7"
+      city_type: "Da Nang" | "Hanoi" | "Ho Chi Minh City"
+      property_status: "available" | "pending" | "rented"
+      user_role: "tenant" | "admin"
+      wifi_speed: "normal" | "fast" | "fiber"
+      workspace_type: "none" | "simple_desk" | "ergonomic_setup"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +405,24 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      area_type: [
+        "An Thuong",
+        "Son Tra",
+        "My Khe",
+        "Han Market",
+        "Hoan Kiem",
+        "Ba Dinh",
+        "Tay Ho",
+        "District 1",
+        "District 3",
+        "District 7",
+      ],
+      city_type: ["Da Nang", "Hanoi", "Ho Chi Minh City"],
+      property_status: ["available", "pending", "rented"],
+      user_role: ["tenant", "admin"],
+      wifi_speed: ["normal", "fast", "fiber"],
+      workspace_type: ["none", "simple_desk", "ergonomic_setup"],
+    },
   },
 } as const
