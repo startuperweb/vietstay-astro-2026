@@ -219,6 +219,21 @@ const PropertyGrid = () => {
     }
   };
 
+  const handleFiltersChange = (filters: any) => {
+    setAppliedFilters(filters);
+    // Apply filters to existing properties or search results
+    const propertiesToFilter = searchResults.length > 0 ? searchResults : properties;
+    const filtered = propertiesToFilter.filter(property => {
+      // Price filter
+      if (filters.priceRange && (property.monthly_rent_usd < filters.priceRange[0] || property.monthly_rent_usd > filters.priceRange[1])) {
+        return false;
+      }
+      // Add more filter logic here as needed
+      return true;
+    });
+    setProperties(filtered);
+  };
+
   const resetFilters = () => {
     setFilters({
       city: '',

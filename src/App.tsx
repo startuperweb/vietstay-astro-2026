@@ -9,6 +9,8 @@ import Auth from "./pages/Auth";
 import Admin from "./pages/Admin";
 import PropertyDetail from "./pages/PropertyDetail";
 import Dashboard from "./pages/Dashboard";
+import Messages from "./pages/Messages";
+import Bookings from "./pages/Bookings";
 import Header from "./components/Header";
 import AIChat from "./components/AIChat";
 import { AuthProvider } from "./hooks/useAuth";
@@ -30,6 +32,8 @@ const App = () => (
               <Route path="/admin" element={<Admin />} />
               <Route path="/property/:id" element={<PropertyDetail />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/messages" element={<Messages />} />
+              <Route path="/bookings" element={<Bookings />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
