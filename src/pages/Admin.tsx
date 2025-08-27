@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import PropertyForm from '@/components/admin/PropertyForm';
-import InquiryManagement from '@/components/admin/InquiryManagement';
+import AgencyInquiryManagement from '@/components/admin/AgencyInquiryManagement';
 
 interface AdminProperty {
   id: string;
@@ -294,7 +294,7 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="inquiries">
-            <InquiryManagement inquiries={inquiries} onUpdate={fetchInquiries} />
+            <AgencyInquiryManagement inquiries={inquiries} onUpdate={fetchInquiries} />
           </TabsContent>
         </Tabs>
 

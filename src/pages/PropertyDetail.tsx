@@ -13,8 +13,11 @@ import {
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
   Calendar, Clock, DollarSign, Bed, Bath, Square,
-  ChevronLeft, ChevronRight, Loader2, Send
+  ChevronLeft, ChevronRight, Loader2, Send, Eye
 } from 'lucide-react';
+import AgencyContact from '@/components/agency/AgencyContact';
+import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
+import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
 
 interface Property {
   id: string;
@@ -64,16 +67,8 @@ const PropertyDetail = () => {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [showInquiryForm, setShowInquiryForm] = useState(false);
-  const [submittingInquiry, setSubmittingInquiry] = useState(false);
-  const [inquiryForm, setInquiryForm] = useState({
-    fullName: '',
-    email: '',
-    phoneNumber: '',
-    message: '',
-    moveInDate: '',
-    lengthOfStay: ''
-  });
+  const [showViewingRequest, setShowViewingRequest] = useState(false);
+  const [showBookingModal, setShowBookingModal] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -123,52 +118,6 @@ const PropertyDetail = () => {
       });
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleInquirySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmittingInquiry(true);
-
-    try {
-      const { error } = await supabase
-        .from('inquiries')
-        .insert([{
-          property_id: id,
-          user_id: user?.id || null,
-          full_name: inquiryForm.fullName,
-          email: inquiryForm.email,
-          phone_number: inquiryForm.phoneNumber || null,
-          message: inquiryForm.message || null,
-          move_in_date: inquiryForm.moveInDate || null,
-          length_of_stay: inquiryForm.lengthOfStay || null,
-        }]);
-
-      if (error) throw error;
-
-      toast({
-        title: "Inquiry Sent!",
-        description: "Your inquiry has been sent to the property owner. They will contact you soon.",
-      });
-
-      setShowInquiryForm(false);
-      setInquiryForm({
-        fullName: '',
-        email: '',
-        phoneNumber: '',
-        message: '',
-        moveInDate: '',
-        lengthOfStay: ''
-      });
-    } catch (error) {
-      console.error('Error submitting inquiry:', error);
-      toast({
-        title: "Error",
-        description: "Failed to send inquiry. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSubmittingInquiry(false);
     }
   };
 
@@ -388,18 +337,29 @@ const PropertyDetail = () => {
                   )}
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <Button 
                     className="w-full" 
                     size="lg"
-                    onClick={() => setShowInquiryForm(true)}
+                    variant="default"
+                    onClick={() => setShowBookingModal(true)}
                   >
-                    <Send className="w-4 h-4 mr-2" />
-                    Send Inquiry
+                    <DollarSign className="w-4 h-4 mr-2" />
+                    Book Now
+                  </Button>
+                  
+                  <Button 
+                    className="w-full" 
+                    size="lg"
+                    variant="outline"
+                    onClick={() => setShowViewingRequest(true)}
+                  >
+                    <Eye className="w-4 h-4 mr-2" />
+                    Request Viewing
                   </Button>
                   
                   <div className="text-xs text-center text-muted-foreground">
-                    No booking fees • Free cancellation
+                    VietStay handles all bookings • No hidden fees • Local support
                   </div>
                 </div>
               </CardContent>
@@ -435,100 +395,36 @@ const PropertyDetail = () => {
                 )}
               </CardContent>
             </Card>
+
+            {/* Agency Contact */}
+            <AgencyContact />
           </div>
         </div>
 
-        {/* Inquiry Form Modal */}
-        {showInquiryForm && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <Card className="w-full max-w-md">
-              <CardHeader>
-                <CardTitle>Send Inquiry</CardTitle>
-                <CardDescription>
-                  Get in touch about {property.title}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleInquirySubmit} className="space-y-4">
-                  <div>
-                    <Label htmlFor="fullName">Full Name *</Label>
-                    <Input
-                      id="fullName"
-                      value={inquiryForm.fullName}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, fullName: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="email">Email *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={inquiryForm.email}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, email: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="phoneNumber">Phone Number</Label>
-                    <Input
-                      id="phoneNumber"
-                      value={inquiryForm.phoneNumber}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, phoneNumber: e.target.value }))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="moveInDate">Preferred Move-in Date</Label>
-                    <Input
-                      id="moveInDate"
-                      type="date"
-                      value={inquiryForm.moveInDate}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, moveInDate: e.target.value }))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="lengthOfStay">Length of Stay</Label>
-                    <Input
-                      id="lengthOfStay"
-                      placeholder="e.g., 6 months, 1 year"
-                      value={inquiryForm.lengthOfStay}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, lengthOfStay: e.target.value }))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="message">Message</Label>
-                    <Textarea
-                      id="message"
-                      rows={3}
-                      placeholder="Tell us about your requirements..."
-                      value={inquiryForm.message}
-                      onChange={(e) => setInquiryForm(prev => ({ ...prev, message: e.target.value }))}
-                    />
-                  </div>
-                  <div className="flex justify-end space-x-2">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={() => setShowInquiryForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={submittingInquiry}>
-                      {submittingInquiry ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Sending...
-                        </>
-                      ) : (
-                        'Send Inquiry'
-                      )}
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+        {/* Agency Modals */}
+        <ViewingRequestModal
+          isOpen={showViewingRequest}
+          onClose={() => setShowViewingRequest(false)}
+          property={{
+            id: property.id,
+            title: property.title,
+            address: property.address
+          }}
+        />
+
+        <AgencyBookingModal
+          isOpen={showBookingModal}
+          onClose={() => setShowBookingModal(false)}
+          property={{
+            id: property.id,
+            title: property.title,
+            address: property.address,
+            monthly_rent_usd: property.monthly_rent_usd,
+            monthly_rent_vnd: property.monthly_rent_vnd,
+            deposit_usd: property.deposit_usd,
+            deposit_vnd: property.deposit_vnd
+          }}
+        />
       </div>
     </div>
   );
