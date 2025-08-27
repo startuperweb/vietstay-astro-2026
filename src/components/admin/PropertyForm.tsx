@@ -8,7 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, X, Upload, Trash2 } from 'lucide-react';
+import { Loader2, X, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
+import PropertyImageManager from '@/components/PropertyImageManager';
 
 interface AdminProperty {
   id: string;
@@ -59,6 +60,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<FileList | null>(null);
   const [existingImages, setExistingImages] = useState<any[]>([]);
+  const [showImageManager, setShowImageManager] = useState(false);
   const { toast } = useToast();
   
   const [formData, setFormData] = useState({
@@ -563,55 +565,66 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
             <div>
               <Label className="text-base font-semibold">Property Images</Label>
               
-              {/* Existing Images */}
-              {existingImages.length > 0 && (
-                <div className="mb-4">
-                  <p className="text-sm text-muted-foreground mb-2">Current Images:</p>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {existingImages.map((image) => (
-                      <div key={image.id} className="relative">
-                        <img
-                          src={image.image_url}
-                          alt={image.alt_text}
-                          className="w-full h-24 object-cover rounded"
-                        />
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          className="absolute top-1 right-1"
-                          onClick={() => deleteImage(image.id, image.image_url)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
+              {property && (
+                <div className="mt-4">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setShowImageManager(true)}
+                    className="gap-2"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    Manage Images ({existingImages.length})
+                  </Button>
+                  
+                  {existingImages.length > 0 && (
+                    <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mt-4">
+                      {existingImages.slice(0, 6).map((image) => (
+                        <div key={image.id} className="relative">
+                          <img
+                            src={image.image_url}
+                            alt={image.alt_text}
+                            className="w-full h-16 object-cover rounded border"
+                          />
+                        </div>
+                      ))}
+                      {existingImages.length > 6 && (
+                        <div className="w-full h-16 bg-muted rounded border flex items-center justify-center">
+                          <span className="text-sm text-muted-foreground">
+                            +{existingImages.length - 6} more
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!property && (
+                <div className="mt-4">
+                  <div className="border-2 border-dashed border-muted rounded-lg p-6">
+                    <div className="text-center">
+                      <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                      <div className="mt-4">
+                        <Label htmlFor="images" className="cursor-pointer">
+                          <span className="text-primary hover:text-primary/80">Upload images</span>
+                          <Input
+                            id="images"
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => setImageFiles(e.target.files)}
+                          />
+                        </Label>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PNG, JPG up to 5MB each. You can manage images after creating the property.
+                        </p>
                       </div>
-                    ))}
+                    </div>
                   </div>
                 </div>
               )}
-              
-              {/* Upload New Images */}
-              <div className="border-2 border-dashed border-muted rounded-lg p-6">
-                <div className="text-center">
-                  <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                  <div className="mt-4">
-                    <Label htmlFor="images" className="cursor-pointer">
-                      <span className="text-primary hover:text-primary/80">Upload new images</span>
-                      <Input
-                        id="images"
-                        type="file"
-                        multiple
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => setImageFiles(e.target.files)}
-                      />
-                    </Label>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      PNG, JPG, GIF up to 10MB each
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Private Notes */}
@@ -645,6 +658,17 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
           </form>
         </CardContent>
       </Card>
+
+      {/* Property Image Manager Modal */}
+      {property && (
+        <PropertyImageManager
+          isOpen={showImageManager}
+          onClose={() => setShowImageManager(false)}
+          propertyId={property.id}
+          images={existingImages}
+          onImagesUpdate={() => fetchExistingImages(property.id)}
+        />
+      )}
     </div>
   );
 };
