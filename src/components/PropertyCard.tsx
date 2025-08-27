@@ -1,19 +1,34 @@
-import { Button } from '@/components/ui/button';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Heart, Star, MapPin, Wifi, Car, Waves } from 'lucide-react';
-import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square } from 'lucide-react';
 
 interface Property {
   id: string;
   title: string;
-  location: string;
-  price: number;
-  rating: number;
-  reviews: number;
-  image: string;
-  amenities: string[];
-  type: string;
-  isNew?: boolean;
+  city: string;
+  area: string | null;
+  address: string;
+  monthly_rent_usd: number;
+  bedrooms: number;
+  bathrooms: number;
+  size_sqm: number | null;
+  is_featured: boolean;
+  has_pool: boolean;
+  has_gym: boolean;
+  has_parking: boolean;
+  wifi_speed: string;
+  workspace_type: string;
+  is_airy: boolean;
+  is_bright: boolean;
+  has_balcony: boolean;
+  is_furnished: boolean;
+  property_images: Array<{
+    image_url: string;
+    alt_text: string | null;
+  }>;
 }
 
 interface PropertyCardProps {
@@ -21,92 +36,99 @@ interface PropertyCardProps {
 }
 
 const PropertyCard = ({ property }: PropertyCardProps) => {
-  const [isLiked, setIsLiked] = useState(false);
-
-  const amenityIcons: { [key: string]: any } = {
-    'Strong WiFi': Wifi,
-    'Beach Access': Waves, 
-    'Parking': Car,
+  const navigate = useNavigate();
+  
+  const getAmenities = () => {
+    const amenities = [];
+    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') {
+      amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
+    }
+    if (property.has_parking) {
+      amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
+    }
+    if (property.has_gym) {
+      amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
+    }
+    return amenities.slice(0, 3);
   };
 
-  return (
-    <div className="group bg-card rounded-2xl overflow-hidden shadow-card hover:shadow-elegant transition-all duration-300 transform hover:-translate-y-2">
-      {/* Image Container */}
-      <div className="relative overflow-hidden">
-        <img 
-          src={property.image} 
-          alt={property.title}
-          className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-500"
-        />
-        
-        {/* Overlay Elements */}
-        <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
-          {property.isNew && (
-            <Badge className="bg-primary text-primary-foreground">New</Badge>
-          )}
-          <Button 
-            variant="ghost" 
-            size="icon"
-            className="bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white ml-auto"
-            onClick={() => setIsLiked(!isLiked)}
-          >
-            <Heart className={`w-4 h-4 ${isLiked ? 'fill-red-500 text-red-500' : ''}`} />
-          </Button>
-        </div>
+  const primaryImage = property.property_images?.[0]?.image_url || '/placeholder.svg';
+  const location = property.area ? `${property.area}, ${property.city}` : property.city;
 
-        {/* Quick Book Button - Shows on Hover */}
-        <div className="absolute bottom-4 left-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <Button variant="glass" className="w-full">
-            Quick Book
-          </Button>
+  return (
+    <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+          onClick={() => navigate(`/property/${property.id}`)}>
+      <div className="relative overflow-hidden">
+        <img
+          src={primaryImage}
+          alt={property.title}
+          className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+        {property.is_featured && (
+          <Badge className="absolute top-3 left-3 bg-accent text-white">
+            Featured
+          </Badge>
+        )}
+        <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
+          <span className="text-white text-xs font-medium">${property.monthly_rent_usd}/mo</span>
         </div>
       </div>
-
-      {/* Content */}
-      <div className="p-6">
-        <div className="flex items-start justify-between mb-2">
+      
+      <CardContent className="p-6">
+        <div className="space-y-3">
           <div>
-            <h3 className="font-semibold text-lg text-card-foreground mb-1 line-clamp-1">
+            <h3 className="font-semibold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-2">
               {property.title}
             </h3>
-            <div className="flex items-center text-muted-foreground text-sm mb-3">
+            <div className="flex items-center text-muted-foreground text-sm mt-1">
               <MapPin className="w-4 h-4 mr-1" />
-              {property.location}
+              {location}
             </div>
           </div>
-          
-          <div className="flex items-center space-x-1 text-sm">
-            <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-            <span className="font-medium">{property.rating}</span>
-            <span className="text-muted-foreground">({property.reviews})</span>
-          </div>
-        </div>
 
-        {/* Amenities */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          {property.amenities.slice(0, 3).map((amenity) => {
-            const Icon = amenityIcons[amenity];
-            return (
-              <div key={amenity} className="flex items-center space-x-1 text-xs bg-muted rounded-full px-2 py-1">
-                {Icon && <Icon className="w-3 h-3" />}
-                <span>{amenity}</span>
+          <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+            <div className="flex items-center space-x-1">
+              <Bed className="w-4 h-4" />
+              <span>{property.bedrooms}</span>
+            </div>
+            <div className="flex items-center space-x-1">
+              <Bath className="w-4 h-4" />
+              <span>{property.bathrooms}</span>
+            </div>
+            {property.size_sqm && (
+              <div className="flex items-center space-x-1">
+                <Square className="w-4 h-4" />
+                <span>{property.size_sqm}m²</span>
               </div>
-            );
-          })}
-        </div>
+            )}
+          </div>
 
-        {/* Price and Type */}
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-sm text-muted-foreground">{property.type}</span>
+          <div className="flex flex-wrap gap-2">
+            {getAmenities().map((amenity, index) => (
+              <div key={index} className="flex items-center space-x-1 text-xs bg-muted rounded-full px-2 py-1">
+                {amenity.icon}
+                <span>{amenity.name}</span>
+              </div>
+            ))}
+            {property.workspace_type !== 'none' && (
+              <div className="text-xs bg-blue-100 text-blue-800 rounded-full px-2 py-1">
+                Workspace
+              </div>
+            )}
           </div>
-          <div className="text-right">
-            <span className="text-2xl font-bold text-primary">${property.price}</span>
-            <span className="text-sm text-muted-foreground">/night</span>
+
+          <div className="flex items-center justify-between pt-4">
+            <div>
+              <span className="text-2xl font-bold text-primary">${property.monthly_rent_usd}</span>
+              <span className="text-muted-foreground text-sm">/month</span>
+            </div>
+            <Button variant="outline" className="hover:bg-primary hover:text-white transition-colors">
+              View Details
+            </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 };
 
