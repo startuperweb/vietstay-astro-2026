@@ -1,94 +1,93 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { MapPin, MessageCircle, User, Menu, X } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/hooks/useAuth';
+import { MapPin, User, LogOut, Settings } from 'lucide-react';
 
 const Header = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [selectedCity, setSelectedCity] = useState('Da Nang');
+  const { user, profile, isAdmin, signOut } = useAuth();
+  const navigate = useNavigate();
 
-  const cities = ['Da Nang', 'Hanoi'];
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-glass border-b border-white/20">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
-          {/* Logo */}
+    <header className="bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 w-full border-b border-border/40">
+      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+        <Link to="/" className="flex items-center space-x-2">
+          <div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
+            <span className="text-white font-bold text-sm">VS</span>
+          </div>
+          <span className="text-xl font-bold text-foreground">VietStay</span>
+        </Link>
+
+        <nav className="hidden md:flex items-center space-x-8">
+          <Link to="/" className="text-foreground hover:text-primary transition-colors">
+            Properties
+          </Link>
           <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
-              <span className="text-white font-bold text-lg">V</span>
-            </div>
-            <span className="text-xl font-bold text-foreground">VietStay</span>
+            <MapPin className="w-4 h-4 text-muted-foreground" />
+            <Select value={selectedCity} onValueChange={setSelectedCity}>
+              <SelectTrigger className="w-32 border-none shadow-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Da Nang">Da Nang</SelectItem>
+                <SelectItem value="Hanoi">Hanoi</SelectItem>
+                <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+        </nav>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
+        <div className="flex items-center space-x-4">
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={profile?.avatar_url || ''} alt={profile?.full_name || ''} />
+                    <AvatarFallback>
+                      {profile?.full_name?.charAt(0) || user.email?.charAt(0) || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuItem className="flex flex-col items-start">
+                  <div className="text-sm font-medium">{profile?.full_name || 'User'}</div>
+                  <div className="text-xs text-muted-foreground">{user.email}</div>
+                </DropdownMenuItem>
+                {isAdmin && (
+                  <DropdownMenuItem onClick={() => navigate('/admin')}>
+                    <Settings className="mr-2 h-4 w-4" />
+                    Admin Dashboard
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={handleSignOut}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
             <div className="flex items-center space-x-2">
-              <MapPin className="w-4 h-4 text-muted-foreground" />
-              <select 
-                value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                className="bg-transparent text-foreground font-medium focus:outline-none cursor-pointer"
-              >
-                {cities.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
+              <Button variant="ghost" onClick={() => navigate('/auth')}>
+                <User className="mr-2 h-4 w-4" />
+                Sign In
+              </Button>
+              <Button onClick={() => navigate('/auth')}>
+                Get Started
+              </Button>
             </div>
-            
-            <Button variant="ghost" className="text-foreground">
-              Become a Host
-            </Button>
-            
-            <Button variant="ghost" size="icon">
-              <MessageCircle className="w-5 h-5" />
-            </Button>
-            
-            <Button variant="outline" size="icon">
-              <User className="w-5 h-5" />
-            </Button>
-          </nav>
-
-          {/* Mobile Menu Button */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="md:hidden"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
-            {isMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </Button>
+          )}
         </div>
-
-        {/* Mobile Menu */}
-        {isMenuOpen && (
-          <div className="md:hidden mt-4 pt-4 border-t border-border space-y-4">
-            <div className="flex items-center space-x-2">
-              <MapPin className="w-4 h-4 text-muted-foreground" />
-              <select 
-                value={selectedCity}
-                onChange={(e) => setSelectedCity(e.target.value)}
-                className="bg-transparent text-foreground font-medium focus:outline-none"
-              >
-                {cities.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
-            </div>
-            
-            <Button variant="ghost" className="w-full justify-start">
-              Become a Host
-            </Button>
-            
-            <div className="flex space-x-2">
-              <Button variant="ghost" size="icon">
-                <MessageCircle className="w-5 h-5" />
-              </Button>
-              <Button variant="outline" size="icon">
-                <User className="w-5 h-5" />
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
     </header>
   );
