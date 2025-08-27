@@ -57,8 +57,8 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
     { value: 'ho_chi_minh', label: 'Ho Chi Minh City' },
     { value: 'hanoi', label: 'Hanoi' },
     { value: 'da_nang', label: 'Da Nang' },
-    { value: 'nha_trang', label: 'Nha Trang' },
-    { value: 'hoi_an', label: 'Hoi An' }
+    { value: 'hoi_an', label: 'Hoi An' },
+    { value: 'nha_trang', label: 'Nha Trang' }
   ];
 
   React.useEffect(() => {

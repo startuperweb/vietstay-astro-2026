@@ -41,6 +41,7 @@ const Header = () => {
                 <SelectItem value="Da Nang">Da Nang</SelectItem>
                 <SelectItem value="Hanoi">Hanoi</SelectItem>
                 <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
+                <SelectItem value="Hoi An">Hoi An</SelectItem>
               </SelectContent>
             </Select>
           </div>
