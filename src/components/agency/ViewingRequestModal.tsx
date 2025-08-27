@@ -43,6 +43,11 @@ const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({ isOpen, onClo
       return;
     }
 
+    if (!user) {
+      toast.error('You must be logged in to request a viewing');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -59,7 +64,7 @@ Preferred Time: ${preferredTime || 'Not specified'}
 
 Additional Message: ${message}`,
         status: 'new',
-        user_id: user?.id || null
+        user_id: user.id
       });
 
       if (error) throw error;

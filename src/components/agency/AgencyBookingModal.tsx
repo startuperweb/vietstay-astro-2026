@@ -62,6 +62,11 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
       return;
     }
 
+    if (!user) {
+      toast.error('You must be logged in to make a booking request');
+      return;
+    }
+
     if (startDate >= endDate) {
       toast.error('End date must be after start date');
       return;
@@ -73,7 +78,7 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
       // Submit booking request to database
       const { error: bookingError } = await supabase.from('bookings').insert({
         property_id: property.id,
-        user_id: user?.id || null,
+        user_id: user.id,
         start_date: format(startDate, 'yyyy-MM-dd'),
         end_date: format(endDate, 'yyyy-MM-dd'),
         total_amount_usd: total.usd,
@@ -105,7 +110,7 @@ Total Cost: $${total.usd} USD (${total.vnd.toLocaleString()} VND)
 
 Additional Message: ${message}`,
         status: 'new',
-        user_id: user?.id || null
+        user_id: user.id
       });
 
       if (inquiryError) throw inquiryError;
