@@ -59,14 +59,20 @@ const ReviewSystem: React.FC<ReviewSystemProps> = ({ propertyId, canReview = fal
     if (error) {
       console.error('Error fetching reviews:', error);
     } else {
-      // Get user profiles separately
+      // Get user profiles using secure function that only returns safe info
       const userIds = [...new Set(data?.map(r => r.user_id))];
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('user_id, full_name')
-        .in('user_id', userIds);
-
-      const profileMap = new Map(profiles?.map(p => [p.user_id, p]) || []);
+      const profilePromises = userIds.map(userId => 
+        supabase.rpc('get_public_profile_info', { profile_user_id: userId })
+      );
+      
+      const profileResults = await Promise.all(profilePromises);
+      const profileMap = new Map();
+      
+      profileResults.forEach((result, index) => {
+        if (result.data && result.data.length > 0) {
+          profileMap.set(userIds[index], result.data[0]);
+        }
+      });
       
       const reviewsWithProfiles = data?.map(review => ({
         ...review,
