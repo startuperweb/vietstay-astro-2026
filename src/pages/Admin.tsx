@@ -33,6 +33,7 @@ interface AdminInquiry {
   created_at: string;
   property: {
     title: string;
+    address: string;
   };
 }
 
@@ -92,7 +93,7 @@ const Admin = () => {
         .from('inquiries')
         .select(`
           *,
-          property:properties(title)
+          property:properties(title, address)
         `)
         .order('created_at', { ascending: false });
 
