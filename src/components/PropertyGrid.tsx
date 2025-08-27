@@ -169,22 +169,54 @@ const PropertyGrid = () => {
     if (!searchQuery.trim()) return;
     
     setAiSearching(true);
-    // TODO: Implement AI search functionality
-    // For now, just do a simple text search
-    const searchResults = properties.filter(p => 
-      p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (p.area && p.area.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
     
-    setFilteredProperties(searchResults);
-    setAiSearching(false);
-    
-    toast({
-      title: "Search Complete",
-      description: `Found ${searchResults.length} properties matching your criteria.`,
-    });
+    try {
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
+        body: { query: searchQuery }
+      });
+
+      if (error) throw error;
+
+      if (data.properties) {
+        setFilteredProperties(data.properties);
+        toast({
+          title: "AI Search Complete",
+          description: `Found ${data.properties.length} properties matching "${searchQuery}".`,
+        });
+      } else {
+        // Fallback to simple text search
+        const searchResults = properties.filter(p => 
+          p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (p.area && p.area.toLowerCase().includes(searchQuery.toLowerCase()))
+        );
+        
+        setFilteredProperties(searchResults);
+        toast({
+          title: "Search Complete",
+          description: `Found ${searchResults.length} properties matching your criteria.`,
+        });
+      }
+    } catch (error) {
+      console.error('AI search error:', error);
+      // Fallback to simple text search
+      const searchResults = properties.filter(p => 
+        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.area && p.area.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+      
+      setFilteredProperties(searchResults);
+      toast({
+        title: "Search Complete",
+        description: `Found ${searchResults.length} properties (fallback search used).`,
+        variant: "destructive",
+      });
+    } finally {
+      setAiSearching(false);
+    }
   };
 
   const resetFilters = () => {
@@ -236,7 +268,7 @@ const PropertyGrid = () => {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                   <Input
-                    placeholder="Try: 'Airy apartment near beach with strong WiFi and workspace'"
+                    placeholder="Try: &quot;Airy apartment near beach with strong WiFi and workspace&quot;"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-10"

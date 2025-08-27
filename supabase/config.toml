@@ -1,1 +1,4 @@
 project_id = "mkphrcqocxspjkmfpsen"
+
+[functions.natural-language-search]
+verify_jwt = false
