@@ -45,98 +45,6 @@ interface UsePropertySearchResult {
 
 const ITEMS_PER_PAGE = 12;
 
-// Move buildQuery outside to avoid recursion issues
-const buildSearchQuery = (filters: SearchFilters, offset: number = 0) => {
-  let query = supabase
-    .from('properties')
-    .select(`
-      *,
-      property_images(
-        id,
-        image_url,
-        alt_text,
-        sort_order
-      )
-    `)
-    .eq('status', 'available')
-    .order('is_featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(offset, offset + ITEMS_PER_PAGE - 1);
-
-  // Text search (title, description, address)
-  if (filters.query.trim()) {
-    query = query.or(`title.ilike.%${filters.query}%,description.ilike.%${filters.query}%,address.ilike.%${filters.query}%`);
-  }
-
-  // Location filters
-  if (filters.city) {
-    query = query.eq('city', filters.city as any);
-  }
-  if (filters.area) {
-    query = query.eq('area', filters.area as any);
-  }
-
-  // Price range
-  query = query
-    .gte('monthly_rent_usd', filters.priceRange[0])
-    .lte('monthly_rent_usd', filters.priceRange[1]);
-
-  // Bedrooms
-  if (filters.bedrooms) {
-    const bedroomCount = parseInt(filters.bedrooms);
-    if (bedroomCount >= 4) {
-      query = query.gte('bedrooms', 4);
-    } else {
-      query = query.eq('bedrooms', bedroomCount);
-    }
-  }
-
-  // Bathrooms
-  if (filters.bathrooms) {
-    const bathroomCount = parseInt(filters.bathrooms);
-    if (bathroomCount >= 3) {
-      query = query.gte('bathrooms', 3);
-    } else {
-      query = query.eq('bathrooms', bathroomCount);
-    }
-  }
-
-  // Amenities
-  filters.amenities.forEach(amenity => {
-    switch (amenity) {
-      case 'wifi':
-        query = query.eq('has_wifi' as any, true);
-        break;
-      case 'parking':
-        query = query.eq('has_parking', true);
-        break;
-      case 'kitchen':
-        query = query.eq('has_kitchen', true);
-        break;
-      case 'tv':
-        query = query.eq('has_tv', true);
-        break;
-      case 'gym':
-        query = query.eq('has_gym', true);
-        break;
-      case 'pool':
-        query = query.eq('has_pool', true);
-        break;
-      case 'aircon':
-        query = query.eq('has_air_conditioning', true);
-        break;
-      case 'balcony':
-        query = query.eq('has_balcony', true);
-        break;
-      case 'elevator':
-        query = query.eq('has_elevator', true);
-        break;
-    }
-  });
-
-  return query;
-};
-
 export const usePropertySearch = (): UsePropertySearchResult => {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(false);
@@ -146,6 +54,82 @@ export const usePropertySearch = (): UsePropertySearchResult => {
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
 
+  const buildWhereClause = (filters: SearchFilters) => {
+    const conditions: string[] = ["status.eq.available"];
+
+    // Text search
+    if (filters.query.trim()) {
+      conditions.push(`or(title.ilike.%${filters.query}%,description.ilike.%${filters.query}%,address.ilike.%${filters.query}%)`);
+    }
+
+    // Location filters
+    if (filters.city) {
+      conditions.push(`city.eq.${filters.city}`);
+    }
+    if (filters.area) {
+      conditions.push(`area.eq.${filters.area}`);
+    }
+
+    // Price range
+    conditions.push(`monthly_rent_usd.gte.${filters.priceRange[0]}`);
+    conditions.push(`monthly_rent_usd.lte.${filters.priceRange[1]}`);
+
+    // Bedrooms
+    if (filters.bedrooms) {
+      const bedroomCount = parseInt(filters.bedrooms);
+      if (bedroomCount >= 4) {
+        conditions.push(`bedrooms.gte.4`);
+      } else {
+        conditions.push(`bedrooms.eq.${bedroomCount}`);
+      }
+    }
+
+    // Bathrooms
+    if (filters.bathrooms) {
+      const bathroomCount = parseInt(filters.bathrooms);
+      if (bathroomCount >= 3) {
+        conditions.push(`bathrooms.gte.3`);
+      } else {
+        conditions.push(`bathrooms.eq.${bathroomCount}`);
+      }
+    }
+
+    // Amenities
+    filters.amenities.forEach(amenity => {
+      switch (amenity) {
+        case 'wifi':
+          conditions.push('has_wifi.eq.true');
+          break;
+        case 'parking':
+          conditions.push('has_parking.eq.true');
+          break;
+        case 'kitchen':
+          conditions.push('has_kitchen.eq.true');
+          break;
+        case 'tv':
+          conditions.push('has_tv.eq.true');
+          break;
+        case 'gym':
+          conditions.push('has_gym.eq.true');
+          break;
+        case 'pool':
+          conditions.push('has_pool.eq.true');
+          break;
+        case 'aircon':
+          conditions.push('has_air_conditioning.eq.true');
+          break;
+        case 'balcony':
+          conditions.push('has_balcony.eq.true');
+          break;
+        case 'elevator':
+          conditions.push('has_elevator.eq.true');
+          break;
+      }
+    });
+
+    return conditions.join(',');
+  };
+
   const searchProperties = useCallback(async (filters: SearchFilters) => {
     setLoading(true);
     setError(null);
@@ -153,8 +137,24 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     setPage(0);
 
     try {
-      const query = buildSearchQuery(filters, 0);
-      const { data, error: searchError, count } = await query;
+      // Use a simpler approach to avoid TypeScript complexity
+      const whereClause = buildWhereClause(filters);
+      
+      const { data, error: searchError, count } = await supabase
+        .from('properties')
+        .select(`
+          *,
+          property_images(
+            id,
+            image_url,
+            alt_text,
+            sort_order
+          )
+        `, { count: 'exact' })
+        .or(whereClause)
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(0, ITEMS_PER_PAGE - 1);
 
       if (searchError) throw searchError;
 
@@ -205,8 +205,23 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     const offset = nextPage * ITEMS_PER_PAGE;
 
     try {
-      const query = buildSearchQuery(currentFilters, offset);
-      const { data, error: loadError } = await query;
+      const whereClause = buildWhereClause(currentFilters);
+      
+      const { data, error: loadError } = await supabase
+        .from('properties')
+        .select(`
+          *,
+          property_images(
+            id,
+            image_url,
+            alt_text,
+            sort_order
+          )
+        `)
+        .or(whereClause)
+        .order('is_featured', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(offset, offset + ITEMS_PER_PAGE - 1);
 
       if (loadError) throw loadError;
 
