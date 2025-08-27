@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
-import { MapPin, User, LogOut, Settings } from 'lucide-react';
+import { MapPin, User, LogOut, Settings, Phone, MessageCircle } from 'lucide-react';
 
 const Header = () => {
   const [selectedCity, setSelectedCity] = useState('Da Nang');
@@ -27,7 +27,7 @@ const Header = () => {
           <span className="text-xl font-bold text-foreground">VietStay</span>
         </Link>
 
-        <nav className="hidden md:flex items-center space-x-8">
+        <nav className="hidden lg:flex items-center space-x-8">
           <Link to="/" className="text-foreground hover:text-primary transition-colors">
             Properties
           </Link>
@@ -43,6 +43,26 @@ const Header = () => {
                 <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          
+          {/* Agency Contact */}
+          <div className="flex items-center space-x-4 px-4 py-2 bg-muted/50 rounded-lg">
+            <a
+              href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors"
+            >
+              <MessageCircle className="w-4 h-4 text-green-600" />
+              <span className="hidden xl:block">WhatsApp</span>
+            </a>
+            <a
+              href="tel:+84123456789"
+              className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors"
+            >
+              <Phone className="w-4 h-4" />
+              <span className="hidden xl:block">+84 123 456 789</span>
+            </a>
           </div>
         </nav>
 

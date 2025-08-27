@@ -1,4 +1,4 @@
-import { Bot, Shield, MapPin, Clock } from 'lucide-react';
+import { Bot, Shield, MapPin, Headphones } from 'lucide-react';
 
 const Features = () => {
   const features = [
@@ -9,18 +9,18 @@ const Features = () => {
     },
     {
       icon: Shield,
-      title: 'Verified Properties',
-      description: 'All properties are personally verified by our local Vietnamese team'
+      title: 'Full-Service Agency',
+      description: 'We handle everything - from property viewings to lease negotiations and move-in coordination'
     },
     {
       icon: MapPin,
       title: 'Local Expertise',
-      description: 'Get insider knowledge about the best neighborhoods in Da Nang and Hanoi'
+      description: 'Get insider knowledge about the best neighborhoods in Da Nang and Hanoi from our local team'
     },
     {
-      icon: Clock,
-      title: 'Instant Booking',
-      description: 'Book your stay instantly with our streamlined reservation system'
+      icon: Headphones,
+      title: '24/7 Support',
+      description: 'Direct WhatsApp and phone support throughout your rental journey - no middlemen'
     }
   ];
 
@@ -32,7 +32,7 @@ const Features = () => {
             Why Choose VietStay?
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            We're revolutionizing apartment rentals in Vietnam with cutting-edge technology and local expertise
+            Your trusted Vietnamese rental agency - we handle all the details so you can focus on finding your perfect home
           </p>
         </div>
 
