@@ -45,14 +45,14 @@ const PropertyGrid = () => {
   const [aiSearching, setAiSearching] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({
-    city: '',
+    city: 'all',
     minPrice: 50,
     maxPrice: 200,
-    bedrooms: '',
+    bedrooms: 'any',
     hasPool: false,
     hasGym: false,
     hasParking: false,
-    wifiSpeed: '',
+    wifiSpeed: 'any',
     workspaceType: '',
     isAiry: false,
     isFurnished: false
@@ -100,7 +100,7 @@ const PropertyGrid = () => {
     let filtered = [...properties];
 
     // Apply filters
-    if (filters.city) {
+    if (filters.city && filters.city !== 'all') {
       filtered = filtered.filter(p => p.city === filters.city);
     }
     
@@ -109,7 +109,7 @@ const PropertyGrid = () => {
       p.monthly_rent_usd <= filters.maxPrice
     );
 
-    if (filters.bedrooms) {
+    if (filters.bedrooms && filters.bedrooms !== 'any') {
       filtered = filtered.filter(p => p.bedrooms >= parseInt(filters.bedrooms));
     }
 
@@ -125,7 +125,7 @@ const PropertyGrid = () => {
       filtered = filtered.filter(p => p.has_parking);
     }
 
-    if (filters.wifiSpeed) {
+    if (filters.wifiSpeed && filters.wifiSpeed !== 'any') {
       filtered = filtered.filter(p => p.wifi_speed === filters.wifiSpeed);
     }
 
@@ -222,14 +222,14 @@ const PropertyGrid = () => {
 
   const resetFilters = () => {
     setFilters({
-      city: '',
+      city: 'all',
       minPrice: 50,
       maxPrice: 200,
-      bedrooms: '',
+      bedrooms: 'any',
       hasPool: false,
       hasGym: false,
       hasParking: false,
-      wifiSpeed: '',
+      wifiSpeed: 'any',
       workspaceType: '',
       isAiry: false,
       isFurnished: false
@@ -339,7 +339,7 @@ const PropertyGrid = () => {
                           <SelectValue placeholder="All Cities" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">All Cities</SelectItem>
+                          <SelectItem value="all">All Cities</SelectItem>
                           <SelectItem value="Da Nang">Da Nang</SelectItem>
                           <SelectItem value="Hanoi">Hanoi</SelectItem>
                           <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
@@ -378,7 +378,7 @@ const PropertyGrid = () => {
                           <SelectValue placeholder="Any" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Any</SelectItem>
+                          <SelectItem value="any">Any</SelectItem>
                           <SelectItem value="1">1+</SelectItem>
                           <SelectItem value="2">2+</SelectItem>
                           <SelectItem value="3">3+</SelectItem>
@@ -396,7 +396,7 @@ const PropertyGrid = () => {
                           <SelectValue placeholder="Any Speed" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Any Speed</SelectItem>
+                          <SelectItem value="any">Any Speed</SelectItem>
                           <SelectItem value="fast">Fast</SelectItem>
                           <SelectItem value="fiber">Fiber</SelectItem>
                         </SelectContent>

@@ -63,10 +63,10 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     }
 
     // Location filters
-    if (filters.city) {
+    if (filters.city && filters.city !== 'all' && filters.city !== '') {
       conditions.push(`city.eq.${filters.city}`);
     }
-    if (filters.area) {
+    if (filters.area && filters.area !== 'all' && filters.area !== '') {
       conditions.push(`area.eq.${filters.area}`);
     }
 
@@ -75,7 +75,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     conditions.push(`monthly_rent_usd.lte.${filters.priceRange[1]}`);
 
     // Bedrooms
-    if (filters.bedrooms) {
+    if (filters.bedrooms && filters.bedrooms !== 'any' && filters.bedrooms !== '') {
       const bedroomCount = parseInt(filters.bedrooms);
       if (bedroomCount >= 4) {
         conditions.push(`bedrooms.gte.4`);
@@ -85,7 +85,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     }
 
     // Bathrooms
-    if (filters.bathrooms) {
+    if (filters.bathrooms && filters.bathrooms !== 'any' && filters.bathrooms !== '') {
       const bathroomCount = parseInt(filters.bathrooms);
       if (bathroomCount >= 3) {
         conditions.push(`bathrooms.gte.3`);

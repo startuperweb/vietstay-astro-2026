@@ -31,9 +31,9 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
   
   const [filters, setFilters] = useState({
     priceRange: initialFilters.priceRange || [0, 2000],
-    bedrooms: initialFilters.bedrooms || '',
-    bathrooms: initialFilters.bathrooms || '',
-    city: initialFilters.city || '',
+    bedrooms: initialFilters.bedrooms || 'any',
+    bathrooms: initialFilters.bathrooms || 'any',
+    city: initialFilters.city || 'all',
     area: initialFilters.area || '',
     amenities: initialFilters.amenities || [],
     propertyType: initialFilters.propertyType || '',
@@ -100,9 +100,9 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
   const clearFilters = () => {
     const clearedFilters = {
       priceRange: [0, 2000],
-      bedrooms: '',
-      bathrooms: '',
-      city: '',
+      bedrooms: 'any',
+      bathrooms: 'any',
+      city: 'all',
       area: '',
       amenities: [],
       propertyType: ''
@@ -207,7 +207,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
                     <SelectValue placeholder="Any city" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Any city</SelectItem>
+                    <SelectItem value="all">Any city</SelectItem>
                     {cities.map(city => (
                       <SelectItem key={city.value} value={city.value}>
                         {city.label}
@@ -236,7 +236,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
                     <SelectValue placeholder="Any" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Any</SelectItem>
+                    <SelectItem value="any">Any</SelectItem>
                     <SelectItem value="1">1+</SelectItem>
                     <SelectItem value="2">2+</SelectItem>
                     <SelectItem value="3">3+</SelectItem>
@@ -252,7 +252,7 @@ const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({ onFiltersChange, init
                     <SelectValue placeholder="Any" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Any</SelectItem>
+                    <SelectItem value="any">Any</SelectItem>
                     <SelectItem value="1">1+</SelectItem>
                     <SelectItem value="2">2+</SelectItem>
                     <SelectItem value="3">3+</SelectItem>
