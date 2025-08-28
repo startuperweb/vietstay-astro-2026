@@ -28,13 +28,13 @@ const Header = () => {
 
         {/* Centered Agency Contact */}
         <div className="hidden lg:flex items-center space-x-4 px-4 py-2 bg-muted/50 rounded-lg">
-          <a href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
+          <a href="https://wa.me/84777803109?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
             <MessageCircle className="w-4 h-4 text-green-600" />
             <span className="hidden xl:block">WhatsApp</span>
           </a>
-          <a href="tel:+84123456789" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
+          <a href="tel:+84777803109" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
             <Phone className="w-4 h-4" />
-            <span className="hidden xl:block">+84 123 456 789</span>
+            <span className="hidden xl:block">+84 777 80 31 09</span>
           </a>
         </div>
 
