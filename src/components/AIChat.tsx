@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MessageCircle, Send, X, Minimize2, Maximize2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Message {
   id: string;
@@ -23,7 +24,7 @@ const AIChat = () => {
     }
   ]);
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!message.trim()) return;
 
     const userMessage: Message = {
@@ -34,19 +35,33 @@ const AIChat = () => {
     };
 
     setMessages(prev => [...prev, userMessage]);
+    setMessage('');
     
-    // Simulate AI response
-    setTimeout(() => {
+    // Get AI response
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-chat', {
+        body: { message: userMessage.content }
+      });
+
+      if (error) throw error;
+
       const aiResponse: Message = {
         id: (Date.now() + 1).toString(),
         type: 'ai',
-        content: "I found some great options for you! Based on your preferences, I recommend checking out our beachfront properties in Da Nang with excellent WiFi. Would you like me to show you specific listings?",
+        content: data.response || "I'm sorry, I couldn't process that request. Please try again.",
         timestamp: new Date()
       };
       setMessages(prev => [...prev, aiResponse]);
-    }, 1000);
-
-    setMessage('');
+    } catch (error) {
+      console.error('AI chat error:', error);
+      const errorResponse: Message = {
+        id: (Date.now() + 1).toString(),
+        type: 'ai',
+        content: "I'm having trouble connecting right now. Please try again in a moment.",
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorResponse]);
+    }
   };
 
   if (!isOpen) {
