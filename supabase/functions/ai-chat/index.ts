@@ -25,23 +25,12 @@ serve(async (req) => {
       );
     }
 
-    const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
-    if (!openAIApiKey) {
-      throw new Error('OPENAI_API_KEY is not set');
+    const googleApiKey = Deno.env.get('GOOGLE_API_KEY');
+    if (!googleApiKey) {
+      throw new Error('GOOGLE_API_KEY is not set');
     }
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4.1-2025-04-14',
-        messages: [
-          { 
-            role: 'system', 
-            content: `You are a helpful Vietnamese rental assistant for a property platform. Help users find the perfect apartment in Vietnam (Da Nang, Hoi An, Hanoi, Ho Chi Minh City).
+    const systemPrompt = `You are a helpful Vietnamese rental assistant for a property platform. Help users find the perfect apartment in Vietnam (Da Nang, Hoi An, Hanoi, Ho Chi Minh City).
 
 Key services you provide:
 - Property recommendations based on preferences
@@ -52,21 +41,35 @@ Key services you provide:
 
 Be friendly, knowledgeable about Vietnamese rental market, and always try to understand what the user truly needs. Suggest specific features they should look for and offer to help them search for properties.
 
-Keep responses conversational but concise (2-3 sentences usually).`
-          },
-          { role: 'user', content: message }
+Keep responses conversational but concise (2-3 sentences usually).`;
+
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: `${systemPrompt}\n\nUser: ${message}` }
+            ]
+          }
         ],
-        max_completion_tokens: 500,
+        generationConfig: {
+          maxOutputTokens: 500,
+          temperature: 0.7
+        }
       }),
     });
 
     if (!response.ok) {
-      console.error('OpenAI API error:', response.status, response.statusText);
-      throw new Error(`OpenAI API error: ${response.status}`);
+      console.error('Gemini API error:', response.status, response.statusText);
+      throw new Error(`Gemini API error: ${response.status}`);
     }
 
     const data = await response.json();
-    const aiResponse = data.choices[0].message.content;
+    const aiResponse = data.candidates?.[0]?.content?.parts?.[0]?.text || 'I apologize, but I could not generate a response.';
 
     return new Response(JSON.stringify({ response: aiResponse }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
