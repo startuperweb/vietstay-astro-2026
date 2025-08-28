@@ -30,7 +30,7 @@ serve(async (req) => {
       throw new Error('GOOGLE_API_KEY is not set');
     }
 
-    const systemPrompt = `You are a helpful Vietnamese rental assistant for a property platform. Help users find the perfect apartment in Vietnam (Da Nang, Hoi An, Hanoi, Ho Chi Minh City).
+    const systemPrompt = `You are a helpful rental assistant for a property platform in Vietnam. Help users find the perfect apartment in Vietnam (Da Nang, Hoi An, Hanoi, Ho Chi Minh City). Always respond in English.
 
 Key services you provide:
 - Property recommendations based on preferences
@@ -41,7 +41,7 @@ Key services you provide:
 
 Be friendly, knowledgeable about Vietnamese rental market, and always try to understand what the user truly needs. Suggest specific features they should look for and offer to help them search for properties.
 
-Keep responses conversational but concise (2-3 sentences usually).`;
+Keep responses conversational but concise (2-3 sentences usually). Always respond in English only.`;
 
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
       method: 'POST',
