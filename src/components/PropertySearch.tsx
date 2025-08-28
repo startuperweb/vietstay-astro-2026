@@ -347,29 +347,6 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
                 <span>$100</span>
                 <span>$5000+</span>
               </div>
-              
-              {/* Blue End Cost Control */}
-              <div className="mt-4 flex items-center gap-2">
-                <label className="text-sm font-medium text-foreground whitespace-nowrap">
-                  Max Budget:
-                </label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-blue-500 w-4 h-4" />
-                  <Input
-                    type="number"
-                    value={filters.priceRange[1]}
-                    onChange={(e) => {
-                      const value = parseInt(e.target.value) || 0;
-                      const clampedValue = Math.min(Math.max(value, filters.priceRange[0]), 5000);
-                      handleInputChange('priceRange', [filters.priceRange[0], clampedValue]);
-                    }}
-                    min={filters.priceRange[0]}
-                    max={5000}
-                    step={50}
-                    className="pl-10 w-32 border-blue-500 focus:border-blue-600 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
             </div>
 
             {/* Amenities */}
