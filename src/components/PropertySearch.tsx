@@ -52,20 +52,14 @@ interface PropertySearchProps {
 
 const CITIES = [
   'Da Nang',
-  'Hanoi', 
-  'Ho Chi Minh City',
   'Hoi An',
-  'Nha Trang',
-  'Hue'
+  'Both Cities'
 ];
 
 const AREAS = {
   'Da Nang': ['Han Market', 'My Khe Beach', 'Ba Na Hills', 'Dragon Bridge', 'Marble Mountains'],
-  'Hanoi': ['Old Quarter', 'Tay Ho', 'Ba Dinh', 'Dong Da', 'Hoan Kiem'],
-  'Ho Chi Minh City': ['District 1', 'District 3', 'District 7', 'Binh Thanh', 'Phu Nhuan'],
   'Hoi An': ['Ancient Town', 'An Bang Beach', 'Cam Chau', 'Minh An'],
-  'Nha Trang': ['City Center', 'Loc Tho', 'Vinh Hai', 'Van Thang'],
-  'Hue': ['Imperial City', 'Phu Hoi', 'Kim Long', 'Thuong Tu']
+  'Both Cities': ['All Areas']
 };
 
 const AMENITIES = [
@@ -151,6 +145,26 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
             />
           </div>
           
+          {/* City Selection */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label className="text-sm font-medium text-foreground mb-2 block">
+                <MapPin className="inline w-4 h-4 mr-1" />
+                City
+              </label>
+              <Select value={filters.city} onValueChange={(value) => handleInputChange('city', value)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select city" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CITIES.map(city => (
+                    <SelectItem key={city} value={city}>{city}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           {/* Date and Guest Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             {/* Check-in Date */}
