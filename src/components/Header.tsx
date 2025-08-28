@@ -1,13 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
-import { MapPin, User, LogOut, Settings, Phone, MessageCircle } from 'lucide-react';
+import { User, LogOut, Settings, Phone, MessageCircle } from 'lucide-react';
 const Header = () => {
-  const [selectedCity, setSelectedCity] = useState('Da Nang');
   const {
     user,
     profile,
@@ -28,35 +26,17 @@ const Header = () => {
           <span className="text-xl font-bold text-foreground">VietStay</span>
         </Link>
 
-        <nav className="hidden lg:flex items-center space-x-8">
-          
-          <div className="flex items-center space-x-2">
-            <MapPin className="w-4 h-4 text-muted-foreground" />
-            <Select value={selectedCity} onValueChange={setSelectedCity}>
-              <SelectTrigger className="w-32 border-none shadow-none">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Da Nang">Da Nang</SelectItem>
-                <SelectItem value="Hanoi">Hanoi</SelectItem>
-                <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
-                <SelectItem value="Hoi An">Hoi An</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          
-          {/* Agency Contact */}
-          <div className="flex items-center space-x-4 px-4 py-2 bg-muted/50 rounded-lg">
-            <a href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
-              <MessageCircle className="w-4 h-4 text-green-600" />
-              <span className="hidden xl:block">WhatsApp</span>
-            </a>
-            <a href="tel:+84123456789" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
-              <Phone className="w-4 h-4" />
-              <span className="hidden xl:block">+84 123 456 789</span>
-            </a>
-          </div>
-        </nav>
+        {/* Centered Agency Contact */}
+        <div className="hidden lg:flex items-center space-x-4 px-4 py-2 bg-muted/50 rounded-lg">
+          <a href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
+            <MessageCircle className="w-4 h-4 text-green-600" />
+            <span className="hidden xl:block">WhatsApp</span>
+          </a>
+          <a href="tel:+84123456789" className="flex items-center space-x-2 text-sm text-foreground hover:text-primary transition-colors">
+            <Phone className="w-4 h-4" />
+            <span className="hidden xl:block">+84 123 456 789</span>
+          </a>
+        </div>
 
         <div className="flex items-center space-x-4">
           {user ? <DropdownMenu>
