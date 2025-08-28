@@ -9,9 +9,14 @@ interface Message {
   type: 'ai' | 'user';
   content: string;
   timestamp: Date;
+  properties?: any[];
 }
 
-const AIChat = () => {
+interface AIChatProps {
+  onPropertiesFound?: (properties: any[]) => void;
+}
+
+const AIChat = ({ onPropertiesFound }: AIChatProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [message, setMessage] = useState('');
@@ -49,9 +54,15 @@ const AIChat = () => {
         id: (Date.now() + 1).toString(),
         type: 'ai',
         content: data.response || "I'm sorry, I couldn't process that request. Please try again.",
-        timestamp: new Date()
+        timestamp: new Date(),
+        properties: data.properties || []
       };
       setMessages(prev => [...prev, aiResponse]);
+      
+      // If properties were found, notify parent component
+      if (data.properties && data.properties.length > 0 && onPropertiesFound) {
+        onPropertiesFound(data.properties);
+      }
     } catch (error) {
       console.error('AI chat error:', error);
       const errorResponse: Message = {
@@ -130,6 +141,11 @@ const AIChat = () => {
                   }`}
                 >
                   {msg.content}
+                  {msg.properties && msg.properties.length > 0 && (
+                    <div className="mt-2 text-xs opacity-75">
+                      🏠 {msg.properties.length} properties found - check below the search section!
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

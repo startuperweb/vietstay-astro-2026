@@ -1,5 +1,6 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -26,14 +27,206 @@ serve(async (req) => {
     }
 
     const googleApiKey = Deno.env.get('GOOGLE_API_KEY');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    
     if (!googleApiKey) {
       throw new Error('GOOGLE_API_KEY is not set');
     }
 
+    if (!supabaseUrl || !supabaseServiceKey) {
+      throw new Error('Supabase credentials are not set');
+    }
+
+    // Initialize Supabase client
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // First, determine if the user is looking for specific properties
+    const analysisPrompt = `Analyze this user message and determine if they are looking for specific apartments/properties to rent. If yes, extract the search criteria in JSON format. If no, respond with just "CHAT".
+
+User message: "${message}"
+
+If the user is looking for properties, respond with ONLY a JSON object containing relevant search criteria:
+{
+  "searchProperties": true,
+  "city": "Da Nang|Hoi An|Hanoi|Ho Chi Minh City|all",
+  "maxPrice": number (in USD, default 2000),
+  "minPrice": number (in USD, default 200),
+  "bedrooms": "1|2|3|4+|any",
+  "amenities": ["pool", "gym", "parking", "wifi", "kitchen", "tv", "aircon", "balcony", "elevator"],
+  "query": "additional search terms"
+}
+
+If the user is just chatting or asking general questions, respond with just: CHAT`;
+
+    const analysisResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: analysisPrompt }
+            ]
+          }
+        ],
+        generationConfig: {
+          maxOutputTokens: 300,
+          temperature: 0.1
+        }
+      }),
+    });
+
+    const analysisData = await analysisResponse.json();
+    const analysisResult = analysisData.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+    console.log('Analysis result:', analysisResult);
+
+    // Check if user is looking for properties
+    if (analysisResult && analysisResult !== 'CHAT' && analysisResult.includes('searchProperties')) {
+      try {
+        const searchCriteria = JSON.parse(analysisResult);
+        
+        // Build Supabase query
+        let query = supabase
+          .from('properties')
+          .select(`
+            *,
+            property_images(
+              image_url,
+              alt_text,
+              sort_order
+            )
+          `)
+          .eq('status', 'available');
+
+        // Apply filters
+        if (searchCriteria.city && searchCriteria.city !== 'all') {
+          query = query.eq('city', searchCriteria.city);
+        }
+
+        if (searchCriteria.minPrice) {
+          query = query.gte('monthly_rent_usd', searchCriteria.minPrice);
+        }
+
+        if (searchCriteria.maxPrice) {
+          query = query.lte('monthly_rent_usd', searchCriteria.maxPrice);
+        }
+
+        if (searchCriteria.bedrooms && searchCriteria.bedrooms !== 'any') {
+          if (searchCriteria.bedrooms === '4+') {
+            query = query.gte('bedrooms', 4);
+          } else {
+            query = query.eq('bedrooms', parseInt(searchCriteria.bedrooms));
+          }
+        }
+
+        // Apply amenity filters
+        if (searchCriteria.amenities && searchCriteria.amenities.length > 0) {
+          searchCriteria.amenities.forEach((amenity: string) => {
+            switch (amenity) {
+              case 'pool':
+                query = query.eq('has_pool', true);
+                break;
+              case 'gym':
+                query = query.eq('has_gym', true);
+                break;
+              case 'parking':
+                query = query.eq('has_parking', true);
+                break;
+              case 'kitchen':
+                query = query.eq('has_kitchen', true);
+                break;
+              case 'tv':
+                query = query.eq('has_tv', true);
+                break;
+              case 'aircon':
+                query = query.eq('has_air_conditioning', true);
+                break;
+              case 'balcony':
+                query = query.eq('has_balcony', true);
+                break;
+              case 'elevator':
+                query = query.eq('has_elevator', true);
+                break;
+            }
+          });
+        }
+
+        // Add text search if query provided
+        if (searchCriteria.query && searchCriteria.query.trim()) {
+          query = query.or(`title.ilike.%${searchCriteria.query}%,description.ilike.%${searchCriteria.query}%,address.ilike.%${searchCriteria.query}%`);
+        }
+
+        // Order and limit results
+        query = query
+          .order('is_featured', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(6);
+
+        const { data: properties, error: dbError } = await query;
+
+        if (dbError) {
+          console.error('Database error:', dbError);
+          throw dbError;
+        }
+
+        console.log('Found properties:', properties?.length || 0);
+
+        // Generate response with properties
+        const responsePrompt = `Based on the user's request: "${message}"
+
+I found ${properties?.length || 0} properties that match their criteria. Generate a friendly, helpful response about these properties. Always respond in English.
+
+Property details:
+${properties?.map(p => `- ${p.title} in ${p.city}, ${p.area || ''} - $${p.monthly_rent_usd}/month, ${p.bedrooms} bed, ${p.bathrooms} bath`).join('\n') || 'No properties found'}
+
+Keep the response conversational and helpful. Mention the number of properties found and highlight key features.`;
+
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: responsePrompt }
+                ]
+              }
+            ],
+            generationConfig: {
+              maxOutputTokens: 300,
+              temperature: 0.7
+            }
+          }),
+        });
+
+        const responseData = await response.json();
+        const aiResponse = responseData.candidates?.[0]?.content?.parts?.[0]?.text || 'I found some properties for you!';
+
+        return new Response(JSON.stringify({ 
+          response: aiResponse,
+          properties: properties || [],
+          searchCriteria: searchCriteria
+        }), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+
+      } catch (parseError) {
+        console.error('Error parsing search criteria:', parseError);
+        // Fall through to regular chat
+      }
+    }
+
+    // Regular chat response
     const systemPrompt = `You are a helpful rental assistant for a property platform in Vietnam. Help users find the perfect apartment in Vietnam (Da Nang, Hoi An, Hanoi, Ho Chi Minh City). Always respond in English.
 
 Key services you provide:
-- Property recommendations based on preferences
+- Property recommendations based on preferences  
 - Information about Vietnamese cities and areas
 - Rental advice and tips
 - Local insights about neighborhoods
