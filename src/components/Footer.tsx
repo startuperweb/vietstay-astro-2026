@@ -15,7 +15,7 @@ const Footer = () => {
             <p className="text-muted-foreground mb-4">Your trusted Vietnamese rental agency. We specialize in finding the perfect apartments in Da Nang and Hoi An.</p>
             <div className="flex items-center text-sm text-muted-foreground">
               <MapPin className="w-4 h-4 mr-2" />
-              <span>Da Nang & Hanoi, Vietnam</span>
+              <span>Da Nang & Hoi An, Vietnam</span>
             </div>
           </div>
 
