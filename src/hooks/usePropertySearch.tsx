@@ -5,31 +5,26 @@ import type { SearchFilters } from '@/components/PropertySearch';
 interface Property {
   id: string;
   title: string;
-  address: string;
   city: string;
   area: string | null;
+  address: string;
   monthly_rent_usd: number;
   bedrooms: number;
   bathrooms: number;
   size_sqm: number | null;
   is_featured: boolean;
-  status: string;
-  description: string | null;
-  has_air_conditioning: boolean | null;
-  has_wifi: boolean | null;
-  has_parking: boolean | null;
-  has_kitchen: boolean | null;
-  has_tv: boolean | null;
-  has_gym: boolean | null;
-  has_pool: boolean | null;
-  has_balcony: boolean | null;
-  has_elevator: boolean | null;
+  has_pool: boolean;
+  has_gym: boolean;
+  has_parking: boolean;
   wifi_speed: string | null;
-  property_images?: Array<{
-    id: string;
+  workspace_type: string | null;
+  is_airy: boolean | null;
+  is_bright: boolean | null;
+  has_balcony: boolean | null;
+  is_furnished: boolean | null;
+  property_images: Array<{
     image_url: string;
     alt_text: string | null;
-    sort_order: number;
   }>;
 }
 
@@ -145,7 +140,6 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         .select(`
           *,
           property_images(
-            id,
             image_url,
             alt_text,
             sort_order
@@ -162,27 +156,27 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       const processedData: Property[] = (data || []).map((property: any) => ({
         id: property.id,
         title: property.title,
-        address: property.address,
         city: property.city,
         area: property.area,
+        address: property.address,
         monthly_rent_usd: property.monthly_rent_usd,
         bedrooms: property.bedrooms,
         bathrooms: property.bathrooms,
         size_sqm: property.size_sqm,
         is_featured: property.is_featured,
-        status: property.status,
-        description: property.description,
-        has_air_conditioning: property.has_air_conditioning,
-        has_wifi: property.has_wifi,
-        has_parking: property.has_parking,
-        has_kitchen: property.has_kitchen,
-        has_tv: property.has_tv,
-        has_gym: property.has_gym,
-        has_pool: property.has_pool,
-        has_balcony: property.has_balcony,
-        has_elevator: property.has_elevator,
-        wifi_speed: property.wifi_speed,
-        property_images: property.property_images?.sort((a: any, b: any) => a.sort_order - b.sort_order) || []
+        has_pool: property.has_pool || false,
+        has_gym: property.has_gym || false,
+        has_parking: property.has_parking || false,
+        wifi_speed: property.wifi_speed || 'normal',
+        workspace_type: property.workspace_type || 'none',
+        is_airy: property.is_airy || false,
+        is_bright: property.is_bright || false,
+        has_balcony: property.has_balcony || false,
+        is_furnished: property.is_furnished || false,
+        property_images: property.property_images?.map((img: any) => ({
+          image_url: img.image_url,
+          alt_text: img.alt_text
+        })).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)) || []
       }));
 
       setProperties(processedData);
@@ -212,7 +206,6 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         .select(`
           *,
           property_images(
-            id,
             image_url,
             alt_text,
             sort_order
@@ -230,27 +223,27 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         const processedData: Property[] = data.map((property: any) => ({
           id: property.id,
           title: property.title,
-          address: property.address,
           city: property.city,
           area: property.area,
+          address: property.address,
           monthly_rent_usd: property.monthly_rent_usd,
           bedrooms: property.bedrooms,
           bathrooms: property.bathrooms,
           size_sqm: property.size_sqm,
           is_featured: property.is_featured,
-          status: property.status,
-          description: property.description,
-          has_air_conditioning: property.has_air_conditioning,
-          has_wifi: property.has_wifi,
-          has_parking: property.has_parking,
-          has_kitchen: property.has_kitchen,
-          has_tv: property.has_tv,
-          has_gym: property.has_gym,
-          has_pool: property.has_pool,
-          has_balcony: property.has_balcony,
-          has_elevator: property.has_elevator,
-          wifi_speed: property.wifi_speed,
-          property_images: property.property_images?.sort((a: any, b: any) => a.sort_order - b.sort_order) || []
+          has_pool: property.has_pool || false,
+          has_gym: property.has_gym || false,
+          has_parking: property.has_parking || false,
+          wifi_speed: property.wifi_speed || 'normal',
+          workspace_type: property.workspace_type || 'none',
+          is_airy: property.is_airy || false,
+          is_bright: property.is_bright || false,
+          has_balcony: property.has_balcony || false,
+          is_furnished: property.is_furnished || false,
+          property_images: property.property_images?.map((img: any) => ({
+            image_url: img.image_url,
+            alt_text: img.alt_text
+          })).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)) || []
         }));
 
         setProperties(prev => [...prev, ...processedData]);
@@ -276,7 +269,10 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       bedrooms: '',
       bathrooms: '',
       amenities: [],
-      propertyType: ''
+      propertyType: '',
+      checkIn: null,
+      checkOut: null,
+      guests: 1
     };
     searchProperties(defaultFilters);
   }, [searchProperties]);

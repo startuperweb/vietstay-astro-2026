@@ -5,6 +5,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 import { 
   Search, 
   MapPin, 
@@ -20,7 +24,11 @@ import {
   Wind,
   Sun,
   Eye,
-  X
+  X,
+  CalendarIcon,
+  Users,
+  Plus,
+  Minus
 } from 'lucide-react';
 
 export interface SearchFilters {
@@ -32,6 +40,9 @@ export interface SearchFilters {
   bathrooms: string;
   amenities: string[];
   propertyType: string;
+  checkIn: Date | null;
+  checkOut: Date | null;
+  guests: number;
 }
 
 interface PropertySearchProps {
@@ -78,7 +89,10 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
     bedrooms: '',
     bathrooms: '',
     amenities: [],
-    propertyType: ''
+    propertyType: '',
+    checkIn: null,
+    checkOut: null,
+    guests: 1
   });
 
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -108,7 +122,10 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
       bedrooms: '',
       bathrooms: '',
       amenities: [],
-      propertyType: ''
+      propertyType: '',
+      checkIn: null,
+      checkOut: null,
+      guests: 1
     });
   };
 
@@ -122,8 +139,9 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
     <Card className="w-full">
       <CardContent className="p-6 space-y-6">
         {/* Basic Search */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
+        <div className="space-y-4">
+          {/* Search Input */}
+          <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input
               placeholder="Search properties, neighborhoods..."
@@ -133,25 +151,89 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
             />
           </div>
           
-          <div className="flex gap-2">
-            <Select value={filters.city} onValueChange={(value) => {
-              handleInputChange('city', value);
-              handleInputChange('area', ''); // Reset area when city changes
-            }}>
-              <SelectTrigger className="w-40">
-                <SelectValue placeholder="City" />
-              </SelectTrigger>
-              <SelectContent>
-                {CITIES.map(city => (
-                  <SelectItem key={city} value={city}>{city}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {/* Date and Guest Selection */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            {/* Check-in Date */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "justify-start text-left font-normal",
+                    !filters.checkIn && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={filters.checkIn || undefined}
+                  onSelect={(date) => handleInputChange('checkIn', date || null)}
+                  disabled={(date) => date < new Date()}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
 
+            {/* Check-out Date */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "justify-start text-left font-normal",
+                    !filters.checkOut && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {filters.checkOut ? format(filters.checkOut, "MMM dd") : "Check-out"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={filters.checkOut || undefined}
+                  onSelect={(date) => handleInputChange('checkOut', date || null)}
+                  disabled={(date) => date < (filters.checkIn || new Date())}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+
+            {/* Guests */}
+            <div className="flex items-center border rounded-md px-3 py-2">
+              <Users className="mr-2 h-4 w-4 text-muted-foreground" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleInputChange('guests', Math.max(1, filters.guests - 1))}
+                disabled={filters.guests <= 1}
+                className="h-6 w-6 p-0"
+              >
+                <Minus className="h-3 w-3" />
+              </Button>
+              <span className="mx-3 min-w-[2rem] text-center">{filters.guests} guest{filters.guests > 1 ? 's' : ''}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleInputChange('guests', Math.min(10, filters.guests + 1))}
+                disabled={filters.guests >= 10}
+                className="h-6 w-6 p-0"
+              >
+                <Plus className="h-3 w-3" />
+              </Button>
+            </div>
+
+            {/* Search Button */}
             <Button 
               onClick={handleSearch}
               disabled={isLoading}
-              className="px-6"
+              className="bg-gradient-primary hover:opacity-90"
             >
               {isLoading ? 'Searching...' : 'Search'}
             </Button>
@@ -168,7 +250,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
             {showAdvanced ? 'Hide' : 'Show'} Advanced Filters
           </Button>
           
-          {(filters.city || filters.area || filters.bedrooms || filters.bathrooms || filters.amenities.length > 0) && (
+          {(filters.city || filters.area || filters.bedrooms || filters.bathrooms || filters.amenities.length > 0 || filters.checkIn || filters.checkOut) && (
             <Button variant="outline" size="sm" onClick={clearFilters}>
               <X className="w-4 h-4 mr-1" />
               Clear All
