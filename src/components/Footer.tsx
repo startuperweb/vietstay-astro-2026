@@ -1,9 +1,7 @@
 import React from 'react';
 import { Phone, MessageCircle, Mail, MapPin, Clock } from 'lucide-react';
-
 const Footer = () => {
-  return (
-    <footer className="bg-card border-t border-border">
+  return <footer className="bg-card border-t border-border">
       <div className="container mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Company Info */}
@@ -14,9 +12,7 @@ const Footer = () => {
               </div>
               <span className="text-xl font-bold text-foreground">VietStay</span>
             </div>
-            <p className="text-muted-foreground mb-4">
-              Your trusted Vietnamese rental agency. We specialize in finding the perfect apartments in Da Nang and Hanoi.
-            </p>
+            <p className="text-muted-foreground mb-4">Your trusted Vietnamese rental agency. We specialize in finding the perfect apartments in Da Nang and Hoi An.</p>
             <div className="flex items-center text-sm text-muted-foreground">
               <MapPin className="w-4 h-4 mr-2" />
               <span>Da Nang & Hanoi, Vietnam</span>
@@ -27,26 +23,15 @@ const Footer = () => {
           <div>
             <h3 className="font-semibold text-foreground mb-4">Contact Us</h3>
             <div className="space-y-3">
-              <a
-                href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center text-muted-foreground hover:text-primary transition-colors"
-              >
+              <a href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <MessageCircle className="w-4 h-4 mr-3 text-green-600" />
                 <span>WhatsApp: +84 123 456 789</span>
               </a>
-              <a
-                href="tel:+84123456789"
-                className="flex items-center text-muted-foreground hover:text-primary transition-colors"
-              >
+              <a href="tel:+84123456789" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <Phone className="w-4 h-4 mr-3" />
                 <span>Phone: +84 123 456 789</span>
               </a>
-              <a
-                href="mailto:hello@vietnstay.com"
-                className="flex items-center text-muted-foreground hover:text-primary transition-colors"
-              >
+              <a href="mailto:hello@vietnstay.com" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <Mail className="w-4 h-4 mr-3" />
                 <span>hello@vietnstay.com</span>
               </a>
@@ -87,17 +72,13 @@ const Footer = () => {
 
         <div className="border-t border-border pt-8 mt-8">
           <div className="flex flex-col sm:flex-row justify-between items-center text-sm text-muted-foreground">
-            <div>
-              © 2024 VietStay. All rights reserved.
-            </div>
+            <div>© 2025 VietStay. All rights reserved.</div>
             <div className="mt-4 sm:mt-0">
               Licensed Vietnamese Real Estate Agency
             </div>
           </div>
         </div>
       </div>
-    </footer>
-  );
+    </footer>;
 };
-
 export default Footer;
