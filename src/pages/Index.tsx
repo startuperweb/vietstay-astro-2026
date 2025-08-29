@@ -40,7 +40,7 @@ const Index = () => {
 
   return (
     <main>
-      <Hero />
+      <Hero onAIPropertiesFound={handleAIPropertiesFound} />
       
       {/* Search Section */}
       <section className="py-16 bg-gradient-subtle">

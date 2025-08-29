@@ -1,14 +1,58 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, MapPin, Calendar, Users } from 'lucide-react';
+import { Search, MapPin, Calendar, Users, Loader2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 import heroImage from '@/assets/hero-danang.jpg';
 
-const Hero = () => {
+interface HeroProps {
+  onAIPropertiesFound?: (properties: any[]) => void;
+}
+
+const Hero = ({ onAIPropertiesFound }: HeroProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [location, setLocation] = useState('');
   const [dates, setDates] = useState('');
   const [guests, setGuests] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+
+  const handleAISearch = async (query: string) => {
+    if (!query.trim()) {
+      toast.error('Please enter a search query');
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-chat', {
+        body: { message: query }
+      });
+
+      if (error) {
+        console.error('AI search error:', error);
+        toast.error('Failed to search properties');
+        return;
+      }
+
+      if (data.properties && data.properties.length > 0) {
+        onAIPropertiesFound?.(data.properties);
+        toast.success(`Found ${data.properties.length} properties matching your search!`);
+      } else {
+        toast.info('No properties found matching your criteria. Try adjusting your search.');
+      }
+    } catch (error) {
+      console.error('Error calling AI search:', error);
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSuggestionClick = (suggestion: string) => {
+    setSearchQuery(suggestion);
+    handleAISearch(suggestion);
+  };
 
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
@@ -47,10 +91,28 @@ const Hero = () => {
                 placeholder="e.g., 'Airy apartment close to the beach with strong wifi'"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' && !isSearching) {
+                    handleAISearch(searchQuery);
+                  }
+                }}
                 className="flex-1 bg-white/20 border-white/30 text-white placeholder:text-white/50 focus:border-white/50"
+                disabled={isSearching}
               />
-              <Button variant="glass" size="lg">
-                Ask AI
+              <Button 
+                variant="glass" 
+                size="lg"
+                onClick={() => handleAISearch(searchQuery)}
+                disabled={isSearching}
+              >
+                {isSearching ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Searching...
+                  </>
+                ) : (
+                  'Ask AI'
+                )}
               </Button>
             </div>
           </div>
@@ -68,6 +130,8 @@ const Hero = () => {
                 variant="glass" 
                 size="sm"
                 className="text-sm"
+                onClick={() => handleSuggestionClick(suggestion)}
+                disabled={isSearching}
               >
                 {suggestion}
               </Button>
