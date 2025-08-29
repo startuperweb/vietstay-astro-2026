@@ -51,18 +51,6 @@ const Index = () => {
         <div className="container mx-auto px-4">
           {/* Results */}
           <div id="search-results">
-            {/* Advanced Filters */}
-            <div className="max-w-4xl mx-auto mb-12">
-              <div className="text-center mb-8">
-                <h2 className="text-3xl font-bold text-foreground mb-4">
-                  Advanced Filters
-                </h2>
-                <p className="text-muted-foreground">
-                  Refine your search with detailed filters
-                </p>
-              </div>
-              <PropertySearch onSearch={handleSearch} isLoading={isSearching} />
-            </div>
             {loading || isSearching ? (
               <div className="text-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
