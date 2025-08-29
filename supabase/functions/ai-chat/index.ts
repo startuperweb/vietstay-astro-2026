@@ -50,6 +50,7 @@ If the user is looking for properties, respond with ONLY a JSON object containin
 {
   "searchProperties": true,
   "city": "Da Nang|Hoi An|Hanoi|Ho Chi Minh City|all",
+  "area": "specific area/district name if mentioned (e.g. Son Tra, Hoi An Ancient Town, District 1, etc.)",
   "maxPrice": number (in USD, default 2000),
   "minPrice": number (in USD, default 200),
   "bedrooms": "1|2|3|4+|any",
@@ -105,6 +106,11 @@ If the user is just chatting or asking general questions, respond with just: CHA
         // Apply filters
         if (searchCriteria.city && searchCriteria.city !== 'all') {
           query = query.eq('city', searchCriteria.city);
+        }
+
+        // Apply area filter if specified
+        if (searchCriteria.area && searchCriteria.area.trim()) {
+          query = query.ilike('area', `%${searchCriteria.area}%`);
         }
 
         if (searchCriteria.minPrice) {
