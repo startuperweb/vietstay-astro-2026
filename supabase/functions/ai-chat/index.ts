@@ -55,7 +55,7 @@ If the user is looking for properties, respond with ONLY a JSON object containin
   "minPrice": number (in USD, default 200),
   "bedrooms": "1|2|3|4+|any",
   "amenities": ["pool", "gym", "parking", "wifi", "kitchen", "tv", "aircon", "balcony", "elevator"],
-  "query": "additional search terms"
+  "keywords": "extract ANY keywords that could match property features, descriptions, locations, or characteristics"
 }
 
 If the user is just chatting or asking general questions, respond with just: CHAT`;
@@ -161,9 +161,17 @@ If the user is just chatting or asking general questions, respond with just: CHA
           });
         }
 
-        // Add text search if query provided
-        if (searchCriteria.query && searchCriteria.query.trim()) {
-          query = query.or(`title.ilike.%${searchCriteria.query}%,description.ilike.%${searchCriteria.query}%,address.ilike.%${searchCriteria.query}%`);
+        // Add comprehensive keyword search across all property fields
+        if (searchCriteria.keywords && searchCriteria.keywords.trim()) {
+          const keywords = searchCriteria.keywords.trim();
+          query = query.or(`
+            title.ilike.%${keywords}%,
+            description.ilike.%${keywords}%,
+            address.ilike.%${keywords}%,
+            area.ilike.%${keywords}%,
+            city.ilike.%${keywords}%,
+            notes_private.ilike.%${keywords}%
+          `.replace(/\s+/g, ''));
         }
 
         // Order and limit results
