@@ -59,7 +59,21 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       };
       setMessages(prev => [...prev, aiResponse]);
       
-      // If properties were found, notify parent component
+      // If this was a property search, redirect to AI results page
+      if (data.properties !== undefined || data.searchCriteria) {
+        // Store the AI response data for the results page
+        sessionStorage.setItem('aiSearchResults', JSON.stringify({
+          properties: data.properties || [],
+          searchCriteria: data.searchCriteria || {},
+          understanding: data.understanding || data.response
+        }));
+        
+        // Navigate to AI results page
+        window.location.href = '/ai-results';
+        return;
+      }
+      
+      // For regular chat, notify parent component if there are properties
       if (data.properties && data.properties.length > 0 && onPropertiesFound) {
         onPropertiesFound(data.properties);
       }

@@ -118,7 +118,7 @@ If the user is just chatting or asking general questions, respond with just: CHA
         }
 
         // Apply area filter if specified
-        if (searchCriteria.area && searchCriteria.area.trim()) {
+        if (searchCriteria.area && searchCriteria.area.trim() && searchCriteria.area !== 'any') {
           query = query.ilike('area', `%${searchCriteria.area}%`);
         }
 
