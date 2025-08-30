@@ -88,7 +88,16 @@ If the user is just chatting or asking general questions, respond with just: CHA
     // Check if user is looking for properties
     if (analysisResult && analysisResult !== 'CHAT' && analysisResult.includes('searchProperties')) {
       try {
-        const searchCriteria = JSON.parse(analysisResult);
+        // Strip markdown code blocks if present
+        let cleanedResult = analysisResult.trim();
+        if (cleanedResult.startsWith('```json')) {
+          cleanedResult = cleanedResult.replace(/```json\n?/, '').replace(/\n?```$/, '');
+        }
+        if (cleanedResult.startsWith('```')) {
+          cleanedResult = cleanedResult.replace(/```\n?/, '').replace(/\n?```$/, '');
+        }
+        
+        const searchCriteria = JSON.parse(cleanedResult);
         
         // Build Supabase query
         let query = supabase
