@@ -225,7 +225,8 @@ Keep the response conversational and helpful. Mention the number of properties f
         return new Response(JSON.stringify({ 
           response: aiResponse,
           properties: properties || [],
-          searchCriteria: searchCriteria
+          searchCriteria: searchCriteria,
+          understanding: aiResponse // Add understanding field for compatibility
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, MapPin, Calendar, Users, Loader2 } from 'lucide-react';
@@ -11,6 +12,7 @@ interface HeroProps {
 }
 
 const Hero = ({ onAIPropertiesFound }: HeroProps) => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [location, setLocation] = useState('');
   const [dates, setDates] = useState('');
@@ -36,7 +38,13 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
       }
 
       if (data.properties && data.properties.length > 0) {
-        onAIPropertiesFound?.(data.properties);
+        // Navigate to results page with data
+        const queryParams = new URLSearchParams({
+          query: query,
+          properties: encodeURIComponent(JSON.stringify(data.properties)),
+          understanding: data.understanding || query
+        });
+        navigate(`/ai-results?${queryParams.toString()}`);
         toast.success(`Found ${data.properties.length} properties matching your search!`);
       } else {
         toast.info('No properties found matching your criteria. Try adjusting your search.');
