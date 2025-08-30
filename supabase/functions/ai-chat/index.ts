@@ -93,19 +93,53 @@ If the user is just chatting or asking general questions, respond with just: CHA
 
     console.log('Analysis result:', analysisResult);
 
-    // Check if user is looking for properties
-    if (analysisResult && analysisResult !== 'CHAT' && analysisResult.includes('searchProperties')) {
-      try {
-        // Strip markdown code blocks if present
-        let cleanedResult = analysisResult.trim();
-        if (cleanedResult.startsWith('```json')) {
-          cleanedResult = cleanedResult.replace(/```json\n?/, '').replace(/\n?```$/, '');
-        }
-        if (cleanedResult.startsWith('```')) {
-          cleanedResult = cleanedResult.replace(/```\n?/, '').replace(/\n?```$/, '');
-        }
+    // Check if user is looking for properties - make this more robust
+    let isPropertySearch = false;
+    let searchCriteria = null;
+    
+    if (analysisResult && analysisResult !== 'CHAT') {
+      // Try to detect if this contains property search JSON
+      if (analysisResult.includes('searchProperties') || 
+          analysisResult.includes('apartments') || 
+          analysisResult.includes('properties') ||
+          analysisResult.includes('"city"') ||
+          analysisResult.includes('Da Nang') ||
+          analysisResult.includes('Hoi An')) {
         
-        const searchCriteria = JSON.parse(cleanedResult);
+        try {
+          // Strip markdown code blocks if present
+          let cleanedResult = analysisResult.trim();
+          if (cleanedResult.startsWith('```json')) {
+            cleanedResult = cleanedResult.replace(/```json\n?/, '').replace(/\n?```$/, '');
+          }
+          if (cleanedResult.startsWith('```')) {
+            cleanedResult = cleanedResult.replace(/```\n?/, '').replace(/\n?```$/, '');
+          }
+          
+          console.log('Cleaned result:', cleanedResult);
+          searchCriteria = JSON.parse(cleanedResult);
+          isPropertySearch = true;
+          console.log('Parsed search criteria:', searchCriteria);
+        } catch (parseError) {
+          console.error('JSON parse error:', parseError);
+          // If JSON parsing fails but we detected keywords, create default search criteria
+          isPropertySearch = true;
+          searchCriteria = {
+            searchProperties: true,
+            city: message.toLowerCase().includes('da nang') ? 'Da Nang' : 'all',
+            area: null,
+            maxPrice: 2000,
+            minPrice: 200,
+            bedrooms: 'any',
+            amenities: [],
+            keywords: message
+          };
+          console.log('Using fallback search criteria:', searchCriteria);
+        }
+      }
+    }
+
+    if (isPropertySearch && searchCriteria) {
         
         // Build Supabase query
         let query = supabase
