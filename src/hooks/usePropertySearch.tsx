@@ -58,7 +58,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     }
 
     // Location filters
-    if (filters.city && filters.city !== 'all' && filters.city !== '') {
+    if (filters.city && filters.city !== 'all' && filters.city !== '' && filters.city !== 'Both Cities') {
       conditions.push(`city.eq.${filters.city}`);
     }
     if (filters.area && filters.area !== 'all' && filters.area !== '') {
@@ -263,7 +263,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
   useEffect(() => {
     const defaultFilters: SearchFilters = {
       query: '',
-      city: '',
+      city: 'Both Cities', // Default to "Both Cities" instead of empty string
       area: '',
       priceRange: [200, 2000],
       bedrooms: '',

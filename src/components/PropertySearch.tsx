@@ -77,7 +77,7 @@ const AMENITIES = [
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) => {
   const [filters, setFilters] = useState<SearchFilters>({
     query: '',
-    city: '',
+    city: 'Both Cities', // Default to "Both Cities" instead of empty string
     area: '',
     priceRange: [200, 2000],
     bedrooms: '',
@@ -110,7 +110,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
   const clearFilters = () => {
     setFilters({
       query: '',
-      city: '',
+      city: 'Both Cities', // Default to "Both Cities" instead of empty string
       area: '',
       priceRange: [200, 2000],
       bedrooms: '',
