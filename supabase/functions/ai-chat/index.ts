@@ -97,6 +97,7 @@ If the user is just chatting or asking general questions, respond with just: CHA
     let isPropertySearch = false;
     let searchCriteria = null;
     
+    // First check if the AI analysis detected a property search
     if (analysisResult && analysisResult !== 'CHAT') {
       // Try to detect if this contains property search JSON
       if (analysisResult.includes('searchProperties') || 
@@ -136,6 +137,33 @@ If the user is just chatting or asking general questions, respond with just: CHA
           };
           console.log('Using fallback search criteria:', searchCriteria);
         }
+      }
+    }
+    
+    // Fallback: If AI didn't detect property search, check message directly for property keywords
+    if (!isPropertySearch) {
+      const propertyKeywords = ['apartment', 'apartments', 'property', 'properties', 'accommodation', 'rental', 'rent', 'place to stay', 'housing'];
+      const locationKeywords = ['da nang', 'danang', 'hoi an', 'hanoi', 'ho chi minh', 'vietnam'];
+      
+      const messageText = message.toLowerCase();
+      const hasPropertyKeyword = propertyKeywords.some(keyword => messageText.includes(keyword));
+      const hasLocationKeyword = locationKeywords.some(keyword => messageText.includes(keyword));
+      
+      if (hasPropertyKeyword || hasLocationKeyword) {
+        console.log('Fallback property search detection triggered');
+        isPropertySearch = true;
+        searchCriteria = {
+          searchProperties: true,
+          city: messageText.includes('da nang') || messageText.includes('danang') ? 'Da Nang' : 
+                messageText.includes('hoi an') ? 'Hoi An' : 'all',
+          area: null,
+          maxPrice: 2000,
+          minPrice: 200,
+          bedrooms: 'any',
+          amenities: [],
+          keywords: message
+        };
+        console.log('Using direct keyword fallback search criteria:', searchCriteria);
       }
     }
 
