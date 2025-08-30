@@ -37,17 +37,24 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
         return;
       }
 
-      if (data.properties && data.properties.length > 0) {
-        // Navigate to results page with data
+      // Check if this was recognized as a property search
+      if (data.properties !== undefined || data.searchCriteria) {
+        // Navigate to results page with data (even if no properties found)
         const queryParams = new URLSearchParams({
           query: query,
-          properties: encodeURIComponent(JSON.stringify(data.properties)),
-          understanding: data.understanding || query
+          properties: encodeURIComponent(JSON.stringify(data.properties || [])),
+          understanding: data.understanding || data.response || query
         });
         navigate(`/ai-results?${queryParams.toString()}`);
-        toast.success(`Found ${data.properties.length} properties matching your search!`);
+        
+        if (data.properties && data.properties.length > 0) {
+          toast.success(`Found ${data.properties.length} properties matching your search!`);
+        } else {
+          toast.info('No properties found, but you can refine your search on the results page.');
+        }
       } else {
-        toast.info('No properties found matching your criteria. Try adjusting your search.');
+        // This was just a chat response, not a property search
+        toast.info('I can help you search for properties. Try being more specific about what you\'re looking for.');
       }
     } catch (error) {
       console.error('Error calling AI search:', error);
