@@ -121,9 +121,10 @@ Examples:
       `)
       .eq('status', 'available');
 
-    // Apply filters
-    if (filters.city) {
-      queryBuilder = queryBuilder.eq('city', filters.city);
+    // Apply filters - more flexible city matching
+    if (filters.city && filters.city !== 'all') {
+      // Use case-insensitive partial matching for city
+      queryBuilder = queryBuilder.ilike('city', `%${filters.city}%`);
     }
 
     if (filters.area) {

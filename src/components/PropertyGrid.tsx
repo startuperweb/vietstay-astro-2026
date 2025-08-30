@@ -99,9 +99,12 @@ const PropertyGrid = () => {
   const applyFilters = () => {
     let filtered = [...properties];
 
-    // Apply filters
+    // Apply filters - more flexible city matching
     if (filters.city && filters.city !== 'all') {
-      filtered = filtered.filter(p => p.city === filters.city);
+      // Use case-insensitive partial matching for city
+      filtered = filtered.filter(p => 
+        p.city.toLowerCase().includes(filters.city.toLowerCase())
+      );
     }
     
     filtered = filtered.filter(p => 

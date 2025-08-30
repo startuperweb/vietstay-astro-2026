@@ -154,9 +154,10 @@ If the user is just chatting or asking general questions, respond with just: CHA
           `)
           .eq('status', 'available');
 
-        // Apply filters
+        // Apply filters - more flexible city matching
         if (searchCriteria.city && searchCriteria.city !== 'all') {
-          query = query.ilike('city', searchCriteria.city);
+          // Use case-insensitive partial matching for city
+          query = query.ilike('city', `%${searchCriteria.city}%`);
         }
 
         // Apply area filter if specified
