@@ -156,7 +156,7 @@ If the user is just chatting or asking general questions, respond with just: CHA
 
         // Apply filters
         if (searchCriteria.city && searchCriteria.city !== 'all') {
-          query = query.eq('city', searchCriteria.city);
+          query = query.ilike('city', searchCriteria.city);
         }
 
         // Apply area filter if specified
