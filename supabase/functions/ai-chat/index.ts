@@ -235,7 +235,7 @@ Keep the response conversational and helpful. Mention the number of properties f
           response: aiResponse,
           properties: properties || [],
           searchCriteria: searchCriteria,
-          understanding: aiResponse // Add understanding field for compatibility
+          understanding: aiResponse
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });

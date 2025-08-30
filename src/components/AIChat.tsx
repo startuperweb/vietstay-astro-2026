@@ -50,6 +50,8 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
 
       if (error) throw error;
 
+      console.log('AI response data:', data); // Debug log
+
       const aiResponse: Message = {
         id: (Date.now() + 1).toString(),
         type: 'ai',
@@ -61,15 +63,16 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       
       // If this was a property search, redirect to AI results page
       if (data.properties !== undefined || data.searchCriteria) {
-        // Store the AI response data for the results page
-        sessionStorage.setItem('aiSearchResults', JSON.stringify({
-          properties: data.properties || [],
-          searchCriteria: data.searchCriteria || {},
-          understanding: data.understanding || data.response
-        }));
+        console.log('Redirecting to AI results with data:', data); // Debug log
         
-        // Navigate to AI results page
-        window.location.href = '/ai-results';
+        // Use React Router navigate instead of window.location
+        const searchParams = new URLSearchParams();
+        searchParams.set('query', userMessage.content);
+        searchParams.set('properties', JSON.stringify(data.properties || []));
+        searchParams.set('understanding', data.understanding || data.response || '');
+        
+        // Navigate to AI results page with data
+        window.location.href = `/ai-results?${searchParams.toString()}`;
         return;
       }
       
