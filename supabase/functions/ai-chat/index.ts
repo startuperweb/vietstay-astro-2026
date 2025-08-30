@@ -140,7 +140,7 @@ If the user is just chatting or asking general questions, respond with just: CHA
     }
 
     if (isPropertySearch && searchCriteria) {
-        
+      try {
         // Build Supabase query
         let query = supabase
           .from('properties')
