@@ -42,15 +42,23 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     // First, determine if the user is looking for specific properties
-    const analysisPrompt = `Analyze this user message and determine if they are looking for specific apartments/properties to rent. If yes, extract the search criteria in JSON format. If no, respond with just "CHAT".
+    const analysisPrompt = `Analyze this user message and determine if they are looking for apartments/properties to rent. If yes, extract the search criteria in JSON format. If no, respond with just "CHAT".
 
 User message: "${message}"
+
+IMPORTANT: These are ALL property search queries:
+- "show me apartments in [city]"
+- "find properties in [location]"
+- "I need accommodation in [place]"
+- "apartments for rent"
+- "looking for a place in [city]"
+- Any mention of apartments, properties, accommodation, housing, rental, place to stay
 
 If the user is looking for properties, respond with ONLY a JSON object containing relevant search criteria:
 {
   "searchProperties": true,
   "city": "Da Nang|Hoi An|Hanoi|Ho Chi Minh City|all",
-  "area": "specific area/district name if mentioned (e.g. Son Tra, Hoi An Ancient Town, District 1, etc.)",
+  "area": "specific area/district name if mentioned (e.g. Son Tra, Hoi An Ancient Town, District 1, etc.) or null if not specified",
   "maxPrice": number (in USD, default 2000),
   "minPrice": number (in USD, default 200),
   "bedrooms": "1|2|3|4+|any",
