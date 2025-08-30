@@ -40,15 +40,24 @@ const Index = () => {
 
   return (
     <main>
-      <Hero 
-        onAIPropertiesFound={handleAIPropertiesFound} 
-        onSearch={handleSearch}
-        isSearchLoading={isSearching}
-      />
+      <Hero onAIPropertiesFound={handleAIPropertiesFound} />
       
       {/* Search Section */}
       <section className="py-16 bg-gradient-subtle">
         <div className="container mx-auto px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl font-bold text-foreground mb-4">
+              Find Your Perfect Property
+            </h2>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+              Search through our curated selection of apartments in Vietnam's most beautiful cities
+            </p>
+          </div>
+          
+          <div className="max-w-4xl mx-auto mb-12">
+            <PropertySearch onSearch={handleSearch} isLoading={isSearching} />
+          </div>
+
           {/* Results */}
           <div id="search-results">
             {loading || isSearching ? (
