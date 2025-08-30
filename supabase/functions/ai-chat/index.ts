@@ -161,7 +161,7 @@ If the user is just chatting or asking general questions, respond with just: CHA
 
         // Apply area filter if specified
         if (searchCriteria.area && searchCriteria.area.trim() && searchCriteria.area !== 'any') {
-          query = query.ilike('area', `%${searchCriteria.area}%`);
+          query = query.eq('area', searchCriteria.area);
         }
 
         if (searchCriteria.minPrice) {
@@ -219,8 +219,6 @@ If the user is just chatting or asking general questions, respond with just: CHA
             title.ilike.%${keywords}%,
             description.ilike.%${keywords}%,
             address.ilike.%${keywords}%,
-            area.ilike.%${keywords}%,
-            city.ilike.%${keywords}%,
             notes_private.ilike.%${keywords}%
           `.replace(/\s+/g, ''));
         }
