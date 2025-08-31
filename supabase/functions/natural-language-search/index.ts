@@ -20,8 +20,7 @@ serve(async (req) => {
     if (!GOOGLE_API_KEY) throw new Error('Google API key not configured');
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('Supabase configuration missing');
 
-    const { body } = await req.json();
-    const { query } = body;
+    const { query } = await req.json();
     
     if (!query || typeof query !== 'string') {
       throw new Error('Query is required and must be a string');
@@ -41,8 +40,7 @@ serve(async (req) => {
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${query}"`;
 
-    // CORRECT MODEL: Using the exact model identifier you provided.
-    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
+    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -69,7 +67,7 @@ serve(async (req) => {
     
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
 
-    if (filters.city) queryBuilder = queryBuilder.ilike('city', `%${filters.city}%`);
+    if (filters.city) queryBuilder = queryBuilder.eq('city', filters.city);
     if (filters.min_price) queryBuilder = queryBuilder.gte('monthly_rent_usd', filters.min_price);
     if (filters.max_price) queryBuilder = queryBuilder.lte('monthly_rent_usd', filters.max_price);
     if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
