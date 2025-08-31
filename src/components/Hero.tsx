@@ -27,7 +27,6 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
 
     setIsSearching(true);
     try {
-      // CORRECT: Standardize on 'message' property to match the backend.
       const { data, error } = await supabase.functions.invoke('natural-language-search', {
         body: { message: query }
       });

@@ -1,6 +1,6 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,38 +15,49 @@ serve(async (req) => {
   try {
     const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY');
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
-    const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY');
+    const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!GOOGLE_API_KEY) throw new Error('Google API key not configured');
-    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('Supabase configuration missing');
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase configuration missing');
 
-    const { body } = await req.json();
-    const { query } = body;
-    
-    if (!query || typeof query !== 'string') {
-      throw new Error('Query is required and must be a string');
+    const { message } = await req.json();
+    if (!message || typeof message !== 'string') {
+      throw new Error('"message" is required and must be a string');
     }
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    const systemPrompt = `You are an API that converts natural language real estate queries into structured JSON filters. Respond ONLY with a valid JSON object.
-    
-    Available filters:
-    - city: "Da Nang", "Hanoi", "Ho Chi Minh City"
+    const systemPrompt = `You are a dedicated API that converts natural language real estate queries into a structured JSON object for a property rental platform in Vietnam.
+
+    You must interpret the user's query and respond with ONLY a valid JSON object containing the filter parameters you extract. The JSON object should not be in markdown.
+
+    Available filter parameters:
+    - city: "Da Nang", "Hanoi", or "Ho Chi Minh City"
     - min_price: number
     - max_price: number
     - bedrooms: number
-    - amenities: ["has_pool", "has_gym", "has_parking", "is_furnished", "has_kitchen"]
-    - location_keywords: ["beach", "city center"]`;
+    - amenities: array of strings. Map user terms to these exact values: ["has_pool", "has_gym", "has_parking", "is_furnished", "has_kitchen", "has_tv", "has_balcony"]
+    - location_keywords: array of strings like "beach", "city center", "quiet"
 
-    const fullPrompt = `${systemPrompt}\n\nUser: "${query}"`;
+    Examples:
+    User: "Apartment near the beach with a pool"
+    Response: {"location_keywords": ["beach"], "amenities": ["has_pool"]}
 
-    // CORRECT MODEL: Using the exact model identifier you provided.
-    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${googleApiKey}`, {
+    User: "A 2 bedroom apartment in Da Nang under $1000"
+    Response: {"city": "Da Nang", "bedrooms": 2, "max_price": 1000}
+    `;
+
+    const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
+
+    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: fullPrompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 500,
+        }
       }),
     });
 
@@ -64,12 +75,13 @@ serve(async (req) => {
       let cleanedJson = jsonResponse.replace(/```json|```/g, '').trim();
       filters = JSON.parse(cleanedJson);
     } catch (e) {
-      console.error("Failed to parse AI JSON response:", jsonResponse);
+      console.error("Failed to parse AI JSON response, falling back to keyword search:", jsonResponse);
+      filters = { location_keywords: message.split(' ') };
     }
     
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
 
-    if (filters.city) queryBuilder = queryBuilder.ilike('city', `%${filters.city}%`);
+    if (filters.city) queryBuilder = queryBuilder.eq('city', filters.city);
     if (filters.min_price) queryBuilder = queryBuilder.gte('monthly_rent_usd', filters.min_price);
     if (filters.max_price) queryBuilder = queryBuilder.lte('monthly_rent_usd', filters.max_price);
     if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
@@ -77,8 +89,8 @@ serve(async (req) => {
         filters.amenities.forEach(amenity => queryBuilder = queryBuilder.eq(amenity, true));
     }
     if (filters.location_keywords && Array.isArray(filters.location_keywords)) {
-        const keyword = filters.location_keywords[0];
-        queryBuilder = queryBuilder.or(`title.ilike.%${keyword}%,description.ilike.%${keyword}%`);
+      const keywordConditions = filters.location_keywords.map(keyword => `description.ilike.%${keyword}%`).join(',');
+      queryBuilder = queryBuilder.or(keywordConditions);
     }
 
     const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
@@ -87,7 +99,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       properties: properties || [],
-      understanding: `Showing results for: "${query}"`,
+      understanding: `Showing results for: "${message}"`,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
