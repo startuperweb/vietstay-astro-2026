@@ -27,34 +27,33 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
 
     setIsSearching(true);
     try {
-      const { data, error } = await supabase.functions.invoke('ai-chat', {
+      // CORRECT: Standardize on 'message' property to match the backend.
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
         body: { message: query }
       });
 
       if (error) {
         console.error('AI search error:', error);
-        toast.error('Failed to search properties');
+        toast.error('Failed to search properties. Please try again.');
         return;
       }
-
-      // Check if this was recognized as a property search
-      if (data.properties !== undefined || data.searchCriteria) {
-        // Navigate to results page with data (even if no properties found)
+      
+      if (data.properties !== undefined) {
         const queryParams = new URLSearchParams({
           query: query,
           properties: encodeURIComponent(JSON.stringify(data.properties || [])),
-          understanding: data.understanding || data.response || query
+          understanding: data.understanding || `Showing results for: "${query}"`
         });
         navigate(`/ai-results?${queryParams.toString()}`);
         
         if (data.properties && data.properties.length > 0) {
           toast.success(`Found ${data.properties.length} properties matching your search!`);
         } else {
-          toast.info('No properties found, but you can refine your search on the results page.');
+          toast.info('No properties found matching your query.');
         }
       } else {
-        // This was just a chat response, not a property search
-        toast.info('I can help you search for properties. Try being more specific about what you\'re looking for.');
+        console.error('Unexpected response structure:', data);
+        toast.error('Received an unexpected response from the search service.');
       }
     } catch (error) {
       console.error('Error calling AI search:', error);
