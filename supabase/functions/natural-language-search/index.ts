@@ -20,9 +20,10 @@ serve(async (req) => {
     if (!GOOGLE_API_KEY) throw new Error('Google API key not configured');
     if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase configuration missing');
 
-    const { message } = await req.json();
-    if (!message || typeof message !== 'string') {
-      throw new Error('"message" is required and must be a string');
+    const { query } = await req.json();
+
+    if (!query || typeof query !== 'string') {
+      throw new Error('"query" is required and must be a string');
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -32,7 +33,7 @@ serve(async (req) => {
     You must interpret the user's query and respond with ONLY a valid JSON object containing the filter parameters you extract. The JSON object should not be in markdown.
 
     Available filter parameters:
-    - city: "Da Nang", "Hanoi", or "Ho Chi Minh City"
+    - city: "Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An"
     - min_price: number
     - max_price: number
     - bedrooms: number
@@ -40,14 +41,14 @@ serve(async (req) => {
     - location_keywords: array of strings like "beach", "city center", "quiet"
 
     Examples:
-    User: "Apartment near the beach with a pool"
-    Response: {"location_keywords": ["beach"], "amenities": ["has_pool"]}
+    User: "Apartment near the beach in Hoi An with a pool"
+    Response: {"city": "Hoi An", "location_keywords": ["beach"], "amenities": ["has_pool"]}
 
     User: "A 2 bedroom apartment in Da Nang under $1000"
     Response: {"city": "Da Nang", "bedrooms": 2, "max_price": 1000}
     `;
 
-    const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
+    const fullPrompt = `${systemPrompt}\n\nUser: "${query}"`;
 
     const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
       method: 'POST',
@@ -76,7 +77,7 @@ serve(async (req) => {
       filters = JSON.parse(cleanedJson);
     } catch (e) {
       console.error("Failed to parse AI JSON response, falling back to keyword search:", jsonResponse);
-      filters = { location_keywords: message.split(' ') };
+      filters = { location_keywords: query.split(' ') };
     }
     
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
@@ -99,7 +100,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       properties: properties || [],
-      understanding: `Showing results for: "${message}"`,
+      understanding: `Showing results for: "${query}"`,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

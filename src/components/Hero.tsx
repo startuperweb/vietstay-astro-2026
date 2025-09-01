@@ -27,8 +27,9 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
 
     setIsSearching(true);
     try {
+      // CORRECT: Sending the payload with a 'query' property, which the backend function expects.
       const { data, error } = await supabase.functions.invoke('natural-language-search', {
-        body: { message: query }
+        body: { query: query }
       });
 
       if (error) {
