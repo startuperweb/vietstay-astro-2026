@@ -56,6 +56,32 @@ interface PropertyFormProps {
   onSuccess: () => void;
 }
 
+const DA_NANG_WARDS = [
+  'An Hải',
+  'An Khê',
+  'Cẩm Lệ',
+  'Hải Châu',
+  'Hải Vân',
+  'Hòa Cường',
+  'Hòa Khánh',
+  'Hòa Minh',
+  'Hòa Quý',
+  'Hòa Thuận Đông',
+  'Hòa Thuận Tây',
+  'Hòa Xuân',
+  'Khuê Trung',
+  'Liên Chiểu',
+  'Nam Dương',
+  'Ngũ Hành Sơn',
+  'Nại Hiên Đông',
+  'Phước Mỹ',
+  'Sơn Trà',
+  'Thạc Gián',
+  'Thạch Thang',
+  'Thanh Khê',
+  'Vĩnh Trung',
+];
+
 const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [imageFiles, setImageFiles] = useState<FileList | null>(null);
@@ -165,7 +191,12 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => ({
+      ...prev, 
+      [name]: value,
+      // If city changes, reset area/ward if it's not applicable to the new city
+      ...(name === 'city' && value !== 'Da Nang' && { area: '' })
+    }));
   };
 
   const handleCheckboxChange = (name: string, checked: boolean) => {
@@ -402,14 +433,29 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
 
               <div>
-                <Label htmlFor="area">Area</Label>
-                <Input
-                  id="area"
-                  name="area"
-                  value={formData.area}
-                  onChange={handleInputChange}
-                  placeholder="e.g., An Thuong, Hoan Kiem"
-                />
+                <Label htmlFor="area">Ward</Label>
+                {formData.city === 'Da Nang' ? (
+                  <Select value={formData.area || ''} onValueChange={(value) => handleSelectChange('area', value)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Ward" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DA_NANG_WARDS.map((ward) => (
+                        <SelectItem key={ward} value={ward}>
+                          {ward}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    id="area"
+                    name="area"
+                    value={formData.area}
+                    onChange={handleInputChange}
+                    placeholder="e.g., An Thuong, Hoan Kiem"
+                  />
+                )}
               </div>
 
               <div>
@@ -540,13 +586,14 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'has_balcony', label: 'Balcony' },
                   { key: 'has_pool', label: 'Pool' },
                   { key: 'has_gym', label: 'Gym' },
+                  { key: 'has_tv', label: 'TV' },
+                  { key: 'has_kitchen', label: 'Kitchen' },
+                  { key: 'is_airy', label: 'Airy' },
+                  { key: 'is_bright', label: 'Bright' },
                   { key: 'has_parking', label: 'Parking' },
                   { key: 'has_elevator', label: 'Elevator' },
                   { key: 'has_washing_machine', label: 'Washing Machine' },
-                  { key: 'has_tv', label: 'TV' },
                   { key: 'is_serviced', label: 'Serviced' },
-                  { key: 'is_airy', label: 'Airy' },
-                  { key: 'is_bright', label: 'Bright' },
                   { key: 'is_featured', label: 'Featured Property' }
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
