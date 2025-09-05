@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import PropertyForm from '@/components/admin/PropertyForm';
-import AgencyInquiryManagement from '@/components/admin/AgencyInquiryManagement';
+import InquiryManagement from '@/components/admin/InquiryManagement';
 
 interface AdminProperty {
   id: string;
@@ -25,18 +25,6 @@ interface AdminProperty {
   created_at: string;
 }
 
-interface AdminInquiry {
-  id: string;
-  full_name: string;
-  email: string;
-  status: string;
-  created_at: string;
-  property: {
-    title: string;
-    address: string;
-  };
-}
-
 const Admin = () => {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
@@ -45,7 +33,6 @@ const Admin = () => {
   const [showPropertyForm, setShowPropertyForm] = useState(false);
   const [editingProperty, setEditingProperty] = useState<AdminProperty | null>(null);
   const [properties, setProperties] = useState<AdminProperty[]>([]);
-  const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [stats, setStats] = useState({
     totalProperties: 0,
@@ -63,10 +50,9 @@ const Admin = () => {
   useEffect(() => {
     if (isAdmin) {
       fetchProperties();
-      fetchInquiries();
       fetchStats();
     }
-  }, [isAdmin]);
+  }, [isAdmin, activeTab]); // Refetch stats when tab changes too
 
   const fetchProperties = async () => {
     try {
@@ -87,38 +73,17 @@ const Admin = () => {
     }
   };
 
-  const fetchInquiries = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('inquiries')
-        .select(`
-          *,
-          property:properties(title, address)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setInquiries(data || []);
-    } catch (error) {
-      console.error('Error fetching inquiries:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch inquiries",
-        variant: "destructive",
-      });
-    }
-  };
-
   const fetchStats = async () => {
+    setStatsLoading(true);
     try {
       const [propertiesData, inquiriesData] = await Promise.all([
-        supabase.from('properties').select('status'),
-        supabase.from('inquiries').select('status')
+        supabase.from('properties').select('status', { count: 'exact' }),
+        supabase.from('inquiries').select('status', { count: 'exact' })
       ]);
 
-      const totalProperties = propertiesData.data?.length || 0;
+      const totalProperties = propertiesData.count || 0;
       const availableProperties = propertiesData.data?.filter(p => p.status === 'available').length || 0;
-      const totalInquiries = inquiriesData.data?.length || 0;
+      const totalInquiries = inquiriesData.count || 0;
       const newInquiries = inquiriesData.data?.filter(i => i.status === 'new').length || 0;
 
       setStats({
@@ -197,7 +162,7 @@ const Admin = () => {
               <Building className="h-8 w-8 text-primary mr-4" />
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Total Properties</p>
-                <p className="text-2xl font-bold">{statsLoading ? '-' : stats.totalProperties}</p>
+                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalProperties}</p>
               </div>
             </CardContent>
           </Card>
@@ -206,7 +171,7 @@ const Admin = () => {
               <Eye className="h-8 w-8 text-green-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Available</p>
-                <p className="text-2xl font-bold">{statsLoading ? '-' : stats.availableProperties}</p>
+                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.availableProperties}</p>
               </div>
             </CardContent>
           </Card>
@@ -215,7 +180,7 @@ const Admin = () => {
               <MessageSquare className="h-8 w-8 text-blue-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Total Inquiries</p>
-                <p className="text-2xl font-bold">{statsLoading ? '-' : stats.totalInquiries}</p>
+                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalInquiries}</p>
               </div>
             </CardContent>
           </Card>
@@ -224,13 +189,13 @@ const Admin = () => {
               <Users className="h-8 w-8 text-orange-600 mr-4" />
               <div>
                 <p className="text-sm font-medium text-muted-foreground">New Inquiries</p>
-                <p className="text-2xl font-bold">{statsLoading ? '-' : stats.newInquiries}</p>
+                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.newInquiries}</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs defaultValue="properties" onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="properties">Properties</TabsTrigger>
             <TabsTrigger value="inquiries">Inquiries</TabsTrigger>
@@ -295,7 +260,7 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="inquiries">
-            <AgencyInquiryManagement inquiries={inquiries} onUpdate={fetchInquiries} />
+             <InquiryManagement />
           </TabsContent>
         </Tabs>
 
