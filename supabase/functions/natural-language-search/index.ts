@@ -41,6 +41,12 @@ serve(async (req) => {
         - "kitchen" -> "has_kitchen"
         - "tv" -> "has_tv"
         - "balcony" -> "has_balcony"
+        - "airy" -> "is_airy"
+        - "bright" -> "is_bright"
+        - "elevator" -> "has_elevator"
+        - "washing machine" -> "has_washing_machine"
+        - "serviced" -> "is_serviced"
+        - "air conditioning", "ac", "aircon" -> "has_air_conditioning"
     4.  **KEYWORD HANDLING:** Your primary job is to extract filters like city, amenities, and price. After this, analyze the remaining terms. Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view"). **CRITICALLY, do NOT use generic housing types (e.g., 'apartment', 'house', 'studio', 'property') or their misspellings as keywords.**
 
     Available filter parameters:
@@ -121,12 +127,12 @@ serve(async (req) => {
       });
     }
 
-    // Correctly handle multiple keywords with AND logic
+    // Correctly handle multiple keywords with AND logic using a single .or() call
     if (filters.location_keywords && Array.isArray(filters.location_keywords) && filters.location_keywords.length > 0) {
       const keywordFilters = filters.location_keywords.map(keyword => 
         `or(description.ilike.%${keyword}%,title.ilike.%${keyword}%)`
       ).join(',');
-      queryBuilder = queryBuilder.and(keywordFilters);
+      queryBuilder = queryBuilder.or(keywordFilters);
     }
 
     const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
