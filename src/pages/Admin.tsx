@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
@@ -25,6 +25,19 @@ interface AdminProperty {
   created_at: string;
 }
 
+interface Inquiry {
+  id: string;
+  full_name: string;
+  email: string;
+  phone_number?: string | null;
+  message?: string | null;
+  status: string;
+  created_at: string;
+  property: {
+    title: string;
+  };
+}
+
 const Admin = () => {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
@@ -33,7 +46,8 @@ const Admin = () => {
   const [showPropertyForm, setShowPropertyForm] = useState(false);
   const [editingProperty, setEditingProperty] = useState<AdminProperty | null>(null);
   const [properties, setProperties] = useState<AdminProperty[]>([]);
-  const [statsLoading, setStatsLoading] = useState(true);
+  const [inquiries, setInquiries] = useState<Inquiry[] | undefined>(undefined);
+  const [dataLoading, setDataLoading] = useState(true);
   const [stats, setStats] = useState({
     totalProperties: 0,
     availableProperties: 0,
@@ -47,12 +61,21 @@ const Admin = () => {
     }
   }, [isAdmin, loading, navigate]);
 
-  useEffect(() => {
-    if (isAdmin) {
-      fetchProperties();
-      fetchStats();
+  const fetchAllData = async () => {
+    if (!isAdmin) return;
+    setDataLoading(true);
+    try {
+      await Promise.all([fetchProperties(), fetchInquiries(), fetchStats()]);
+    } catch (error) {
+      console.error('Error fetching initial data:', error);
+    } finally {
+      setDataLoading(false);
     }
-  }, [isAdmin, activeTab]); // Refetch stats when tab changes too
+  };
+
+  useEffect(() => {
+    fetchAllData();
+  }, [isAdmin]);
 
   const fetchProperties = async () => {
     try {
@@ -60,69 +83,57 @@ const Admin = () => {
         .from('properties')
         .select('*')
         .order('created_at', { ascending: false });
-
       if (error) throw error;
       setProperties(data || []);
     } catch (error) {
       console.error('Error fetching properties:', error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch properties",
-        variant: "destructive",
-      });
+      toast({ title: "Error fetching properties", variant: "destructive" });
+    }
+  };
+
+  const fetchInquiries = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('inquiries')
+        .select('*, property:properties(title)') // Correctly fetches related property title
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setInquiries(data as Inquiry[] || []);
+    } catch (error) {
+      console.error('Error fetching inquiries:', error);
+      toast({ title: "Error fetching inquiries", variant: "destructive" });
     }
   };
 
   const fetchStats = async () => {
-    setStatsLoading(true);
     try {
       const [propertiesData, inquiriesData] = await Promise.all([
         supabase.from('properties').select('status', { count: 'exact' }),
         supabase.from('inquiries').select('status', { count: 'exact' })
       ]);
-
       const totalProperties = propertiesData.count || 0;
       const availableProperties = propertiesData.data?.filter(p => p.status === 'available').length || 0;
       const totalInquiries = inquiriesData.count || 0;
       const newInquiries = inquiriesData.data?.filter(i => i.status === 'new').length || 0;
-
-      setStats({
-        totalProperties,
-        availableProperties,
-        totalInquiries,
-        newInquiries
-      });
+      setStats({ totalProperties, availableProperties, totalInquiries, newInquiries });
     } catch (error) {
       console.error('Error fetching stats:', error);
-    } finally {
-      setStatsLoading(false);
     }
   };
 
+  const handleDataRefresh = () => {
+    fetchAllData();
+  }
+
   const handleDeleteProperty = async (id: string) => {
     if (!confirm('Are you sure you want to delete this property?')) return;
-
     try {
-      const { error } = await supabase
-        .from('properties')
-        .delete()
-        .eq('id', id);
-
+      const { error } = await supabase.from('properties').delete().eq('id', id);
       if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: "Property deleted successfully",
-      });
-      fetchProperties();
-      fetchStats();
+      toast({ title: "Property deleted successfully" });
+      handleDataRefresh();
     } catch (error) {
-      console.error('Error deleting property:', error);
-      toast({
-        title: "Error",
-        description: "Failed to delete property",
-        variant: "destructive",
-      });
+      toast({ title: "Failed to delete property", variant: "destructive" });
     }
   };
 
@@ -136,16 +147,10 @@ const Admin = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-subtle flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <div className="min-h-screen bg-gradient-subtle flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 
-  if (!isAdmin) {
-    return null;
-  }
+  if (!isAdmin) return null;
 
   return (
     <div className="min-h-screen bg-gradient-subtle">
@@ -155,44 +160,11 @@ const Admin = () => {
           <p className="text-muted-foreground">Manage your properties and inquiries</p>
         </div>
 
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardContent className="flex items-center p-6">
-              <Building className="h-8 w-8 text-primary mr-4" />
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Properties</p>
-                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalProperties}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center p-6">
-              <Eye className="h-8 w-8 text-green-600 mr-4" />
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Available</p>
-                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.availableProperties}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center p-6">
-              <MessageSquare className="h-8 w-8 text-blue-600 mr-4" />
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total Inquiries</p>
-                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalInquiries}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center p-6">
-              <Users className="h-8 w-8 text-orange-600 mr-4" />
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">New Inquiries</p>
-                <p className="text-2xl font-bold">{statsLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.newInquiries}</p>
-              </div>
-            </CardContent>
-          </Card>
+          <Card><CardContent className="flex items-center p-6"><Building className="h-8 w-8 text-primary mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Properties</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalProperties}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><Eye className="h-8 w-8 text-green-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Available</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.availableProperties}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><MessageSquare className="h-8 w-8 text-blue-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Inquiries</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalInquiries}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><Users className="h-8 w-8 text-orange-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">New Inquiries</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.newInquiries}</p></div></CardContent></Card>
         </div>
 
         <Tabs defaultValue="properties" onValueChange={setActiveTab}>
@@ -204,12 +176,8 @@ const Admin = () => {
           <TabsContent value="properties" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-semibold">Property Management</h2>
-              <Button onClick={() => setShowPropertyForm(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Property
-              </Button>
+              <Button onClick={() => setShowPropertyForm(true)}><Plus className="mr-2 h-4 w-4" />Add Property</Button>
             </div>
-
             <div className="grid gap-4">
               {properties.map((property) => (
                 <Card key={property.id}>
@@ -218,39 +186,18 @@ const Admin = () => {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
                           <h3 className="text-lg font-semibold">{property.title}</h3>
-                          {property.is_featured && (
-                            <Badge variant="secondary">Featured</Badge>
-                          )}
+                          {property.is_featured && <Badge variant="secondary">Featured</Badge>}
                         </div>
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {property.area ? `${property.area}, ` : ''}{property.city}
-                        </p>
+                        <p className="text-sm text-muted-foreground mb-2">{property.area ? `${property.area}, ` : ''}{property.city}</p>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                           <span>${property.monthly_rent_usd}/month</span>
                           <span>{property.bedrooms} bed, {property.bathrooms} bath</span>
-                          <Badge className={getStatusColor(property.status)}>
-                            {property.status}
-                          </Badge>
+                          <Badge className={getStatusColor(property.status)}>{property.status}</Badge>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setEditingProperty(property);
-                            setShowPropertyForm(true);
-                          }}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteProperty(property.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => { setEditingProperty(property); setShowPropertyForm(true); }}><Edit className="h-4 w-4" /></Button>
+                        <Button variant="outline" size="sm" onClick={() => handleDeleteProperty(property.id)}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   </CardContent>
@@ -260,24 +207,15 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="inquiries">
-             <InquiryManagement />
+             <InquiryManagement inquiries={inquiries} onUpdate={fetchInquiries} />
           </TabsContent>
         </Tabs>
 
-        {/* Property Form Modal */}
         {showPropertyForm && (
           <PropertyForm
             property={editingProperty}
-            onClose={() => {
-              setShowPropertyForm(false);
-              setEditingProperty(null);
-            }}
-            onSuccess={() => {
-              setShowPropertyForm(false);
-              setEditingProperty(null);
-              fetchProperties();
-              fetchStats();
-            }}
+            onClose={() => { setShowPropertyForm(false); setEditingProperty(null); }}
+            onSuccess={() => { setShowPropertyForm(false); setEditingProperty(null); handleDataRefresh(); }}
           />
         )}
       </div>

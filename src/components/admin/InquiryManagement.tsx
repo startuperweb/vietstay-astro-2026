@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Mail, Phone, Calendar, Clock, User, Building } from 'lucide-react';
+import { Mail, Phone, Calendar, Clock, User, Building, Loader2 } from 'lucide-react';
 
 interface Inquiry {
   id: string;
@@ -23,7 +23,7 @@ interface Inquiry {
 }
 
 interface InquiryManagementProps {
-  inquiries: Inquiry[];
+  inquiries?: Inquiry[]; // Make inquiries optional to handle loading state
   onUpdate: () => void;
 }
 
@@ -81,6 +81,24 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
       minute: '2-digit'
     });
   };
+
+  // Handle loading state where inquiries are not yet available
+  if (!inquiries) {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-semibold">Inquiry Management</h2>
+          <p className="text-sm text-muted-foreground">Loading inquiries...</p>
+        </div>
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center p-12">
+            <Loader2 className="h-12 w-12 animate-spin text-muted-foreground" />
+            <p className="mt-4 text-muted-foreground">Fetching latest inquiries</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -177,7 +195,7 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                 {inquiry.message && (
                   <div className="bg-muted rounded-lg p-4 mb-4">
                     <h4 className="font-semibold mb-2">Message:</h4>
-                    <p className="text-sm text-muted-foreground">{inquiry.message}</p>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{inquiry.message}</p>
                   </div>
                 )}
 

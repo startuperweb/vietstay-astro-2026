@@ -33,9 +33,10 @@ interface Property {
 
 interface PropertyCardProps {
   property: Property;
+  source: string; // 'home' or 'ai-results'
 }
 
-const PropertyCard = ({ property }: PropertyCardProps) => {
+const PropertyCard = ({ property, source }: PropertyCardProps) => {
   const navigate = useNavigate();
   
   const getAmenities = () => {
@@ -57,7 +58,7 @@ const PropertyCard = ({ property }: PropertyCardProps) => {
 
   return (
     <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer"
-          onClick={() => navigate(`/property/${property.id}`)}>
+          onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
       <div className="relative overflow-hidden">
         <img
           src={primaryImage}

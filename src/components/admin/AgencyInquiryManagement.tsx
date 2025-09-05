@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -105,14 +105,7 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
 
   const handleWhatsAppResponse = (inquiry: Inquiry) => {
     const type = getInquiryType(inquiry.message);
-    const message = `Hi ${inquiry.full_name}! 
-
-Thanks for your ${type.toLowerCase()} for "${inquiry.property.title}".
-
-${responseMessage || 'Our team will get back to you shortly with more details.'}
-
-Best regards,
-VietStay Team`;
+    const message = `Hi ${inquiry.full_name}! \n\nThanks for your ${type.toLowerCase()} for "${inquiry.property.title}".\n\n${responseMessage || 'Our team will get back to you shortly with more details.'}\n\nBest regards,\nVietStay Team`;
 
     const phoneNumber = inquiry.phone_number || "";
     const encodedMessage = encodeURIComponent(message);
@@ -131,14 +124,7 @@ VietStay Team`;
   const handleEmailResponse = (inquiry: Inquiry) => {
     const type = getInquiryType(inquiry.message);
     const subject = `Re: ${type} - ${inquiry.property.title}`;
-    const body = `Hi ${inquiry.full_name},
-
-Thanks for your ${type.toLowerCase()} for "${inquiry.property.title}".
-
-${responseMessage || 'Our team will get back to you shortly with more details.'}
-
-Best regards,
-VietStay Team`;
+    const body = `Hi ${inquiry.full_name},\n\nThanks for your ${type.toLowerCase()} for "${inquiry.property.title}".\n\n${responseMessage || 'Our team will get back to you shortly with more details.'}\n\nBest regards,\nVietStay Team`;
 
     window.open(`mailto:${inquiry.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_self');
   };
@@ -317,6 +303,9 @@ VietStay Team`;
             <DialogTitle>
               Respond to {selectedInquiry?.full_name} - {getInquiryType(selectedInquiry?.message || null)}
             </DialogTitle>
+            <DialogDescription>
+              Select a response method and add an optional custom message. If no custom message is provided, a default response will be sent.
+            </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">

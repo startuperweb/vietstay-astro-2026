@@ -85,7 +85,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     longitude: '',
     city: 'Da Nang',
     area: '',
-    monthly_rent_usd: '',
+    monthly_rent_usd: '0',
     deposit_usd: '',
     size_sqm: '',
     bedrooms: '1',
@@ -193,8 +193,10 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
 
     try {
       const usdToVnd = 24000;
-      const rentVnd = parseInt(formData.monthly_rent_usd) * usdToVnd;
-      const depositVnd = formData.deposit_usd ? parseInt(formData.deposit_usd) * usdToVnd : null;
+      const rentUsd = parseFloat(formData.monthly_rent_usd) || 0;
+      const depositUsd = formData.deposit_usd ? parseFloat(formData.deposit_usd) : null;
+      const rentVnd = rentUsd * usdToVnd;
+      const depositVnd = depositUsd ? depositUsd * usdToVnd : null;
 
       const propertyData = {
         title: formData.title,
@@ -204,9 +206,9 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         longitude: formData.longitude ? parseFloat(formData.longitude) : null,
         city: formData.city as any,
         area: (formData.area || null) as any,
-        monthly_rent_usd: parseInt(formData.monthly_rent_usd),
+        monthly_rent_usd: rentUsd,
         monthly_rent_vnd: rentVnd,
-        deposit_usd: formData.deposit_usd ? parseInt(formData.deposit_usd) : null,
+        deposit_usd: depositUsd,
         deposit_vnd: depositVnd,
         size_sqm: formData.size_sqm ? parseInt(formData.size_sqm) : null,
         bedrooms: parseInt(formData.bedrooms),
@@ -245,7 +247,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       }
 
       if (imageFiles && imageFiles.length > 0) {
-        // await uploadImages(propertyId, imageFiles);
+        await uploadImages(propertyId, imageFiles);
       }
 
       toast({
@@ -263,6 +265,37 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     } finally {
       setIsLoading(false);
     }
+  };
+  
+  const uploadImages = async (propertyId: string, files: FileList) => {
+    const uploadPromises = Array.from(files).map(async (file, index) => {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${propertyId}/${Date.now()}-${index}.${fileExt}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('property-images')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('property-images')
+        .getPublicUrl(fileName);
+
+      // Insert image record
+      const { error: insertError } = await supabase
+        .from('property_images')
+        .insert({
+          property_id: propertyId,
+          image_url: publicUrl,
+          alt_text: formData.title,
+          sort_order: index
+        });
+
+      if (insertError) throw insertError;
+    });
+
+    await Promise.all(uploadPromises);
   };
 
   return (
@@ -317,7 +350,66 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   <Input id="area" name="area" value={formData.area} onChange={handleInputChange} placeholder="e.g., District, Ward" />
                 )}
               </div>
-              {/* ... other form fields */}
+              <div><Label htmlFor="monthly_rent_usd">Monthly Rent (USD) *</Label><Input id="monthly_rent_usd" name="monthly_rent_usd" type="number" value={formData.monthly_rent_usd} onChange={handleInputChange} required /></div>
+              <div><Label htmlFor="deposit_usd">Deposit (USD)</Label><Input id="deposit_usd" name="deposit_usd" type="number" value={formData.deposit_usd} onChange={handleInputChange} /></div>
+              <div>
+                <Label htmlFor="bedrooms">Bedrooms *</Label>
+                <Select value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 Bedroom</SelectItem>
+                    <SelectItem value="2">2 Bedrooms</SelectItem>
+                    <SelectItem value="3">3 Bedrooms</SelectItem>
+                    <SelectItem value="4">4+ Bedrooms</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="bathrooms">Bathrooms *</Label>
+                <Select value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 Bathroom</SelectItem>
+                    <SelectItem value="2">2 Bathrooms</SelectItem>
+                    <SelectItem value="3">3+ Bathrooms</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
+              <div>
+                <Label htmlFor="wifi_speed">WiFi Speed</Label>
+                <Select value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="fast">Fast</SelectItem>
+                    <SelectItem value="fiber">Fiber</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="workspace_type">Workspace Type</Label>
+                <Select value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="simple_desk">Simple Desk</SelectItem>
+                    <SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="status">Status</Label>
+                <Select value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="available">Available</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="rented">Rented</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             {/* Amenities */}
             <div>
@@ -333,11 +425,11 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'has_tv', label: 'TV' },
                   { key: 'is_airy', label: 'Airy' },
                   { key: 'is_bright', label: 'Bright' },
-                  { key: 'has_parking', label: 'Parking' },
-                  { key: 'has_elevator', label: 'Elevator' },
-                  { key: 'has_washing_machine', label: 'Washing Machine' },
-                  { key: 'is_serviced', label: 'Serviced' },
-                  { key: 'is_featured', label: 'Featured Property' }
+                  { 'key': 'has_parking', 'label': 'Parking' },
+                  { 'key': 'has_elevator', 'label': 'Elevator' },
+                  { 'key': 'has_washing_machine', 'label': 'Washing Machine' },
+                  { 'key': 'is_serviced', 'label': 'Serviced' },
+                  { 'key': 'is_featured', 'label': 'Featured Property' }
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
                     <Checkbox
@@ -350,7 +442,43 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 ))}
               </div>
             </div>
-            {/* ... rest of the form */}
+            {/* Images */}
+            <div>
+              <Label className="text-base font-semibold">Property Images</Label>
+              {property ? (
+                <div className="mt-4">
+                  <Button type="button" variant="outline" onClick={() => setShowImageManager(true)} className="gap-2">
+                    <ImageIcon className="w-4 h-4" />
+                    Manage Images ({existingImages.length})
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <div className="border-2 border-dashed border-muted rounded-lg p-6">
+                    <div className="text-center">
+                      <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                      <div className="mt-4">
+                        <Label htmlFor="images" className="cursor-pointer">
+                          <span className="text-primary hover:text-primary/80">Upload images</span>
+                          <Input
+                            id="images"
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => setImageFiles(e.target.files)}
+                          />
+                        </Label>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PNG, JPG up to 5MB each.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="md:col-span-2"><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private} onChange={handleInputChange} rows={3} /></div>
             <div className="flex justify-end space-x-4">
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
               <Button type="submit" disabled={isLoading}>
@@ -360,6 +488,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
           </form>
         </CardContent>
       </Card>
+
+      {property && (
+        <PropertyImageManager
+          isOpen={showImageManager}
+          onClose={() => setShowImageManager(false)}
+          propertyId={property.id}
+          images={existingImages}
+          onImagesUpdate={() => fetchExistingImages(property.id)}
+        />
+      )}
     </div>
   );
 };

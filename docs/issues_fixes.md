@@ -89,3 +89,85 @@ This section details a series of issues related to adding a new city, "Hoi An", 
 *   **Issue:** A critical error occurred where the frontend (`Hero.tsx`) was sending the user's search query in a `query` property, but the backend (`natural-language-search/index.ts`) was expecting it in a `message` property.
 *   **Error:** `Critical error in function: Error: "message" is required and must be a string`
 *   **Fix:** The `natural-language-search/index.ts` function was updated to expect the user's input in a `query` property, aligning it with the frontend. The frontend call in `Hero.tsx` was also corrected to send a `{ query: "..." }` payload.
+
+# Comprehensive Project Summary: From Bugs to Blueprint
+
+This document summarizes the development journey of the Vietnam Property Rental Platform, highlighting key changes, critical bug fixes, and the evolution of our understanding of the project's architecture and requirements.
+
+#### I. Core Architecture & Philosophy (Refined Understanding)
+
+*   **Frontend (React/Vite/TS):** The user-facing application for property browsing, AI search, and inquiry submission.
+*   **Backend (Supabase):** The primary backend, providing PostgreSQL database, serverless Edge Functions (Deno/TypeScript), and authentication.
+*   **AI (Google Gemini):** Integrated via Supabase Edge Functions for natural language processing.
+*   **Design-First Principle:** Strict adherence to pre-defined UI/UX. Any design changes **MUST** be explicitly approved. (This rule was established after multiple violations).
+*   **Data Integrity:** Prioritizing non-destructive database operations and safeguarding existing data.
+
+#### II. Key Areas of Change & Resolution
+
+**A. AI-Powered Natural Language Search (Homepage & Results Page)**
+
+This was a major focus, transforming a non-functional search into an intelligent, robust system.
+
+*   **Initial Problem:** The AI search on the homepage was not redirecting to the results page, and when it did, it failed to find properties or displayed irrelevant ones.
+*   **Root Causes Identified:**
+    1.  **Incorrect AI Model:** The function was attempting to use a deprecated Google AI model (`gemini-pro`), resulting in `404 NOT FOUND` errors.
+    2.  **Payload Mismatch:** The frontend was sending the search query in a nested `body` object (`{body: {query: "..."}}`), while the backend function was initially expecting a top-level `query` and then later a `message`, causing `TypeError: Cannot destructure property 'query' of 'body' as it is undefined` or similar errors.
+    3.  **AI Prompt Inefficiency (Noise vs. Signal):** The AI's instructions were not strict enough, leading it to:
+        *   Misinterpret generic terms like "apartment" as required keywords.
+        *   Fail to strictly prioritize the `city` filter, causing irrelevant properties from other cities (e.g., Da Nang when searching for Hoi An) to appear.
+        *   Mis-categorize amenities like "airy" as generic keywords instead of direct filters.
+    4.  **Database Query Inefficiency:** Broad keyword searches without specific filters caused database timeouts.
+    5.  **Frontend Display Issues:** The `AIResults.tsx` page was not correctly displaying the AI's `understanding` message or handling its loading states.
+*   **Fixes Implemented:**
+    1.  **AI Model Update:** The `supabase/functions/natural-language-search/index.ts` function was updated to consistently use the supported **`gemini-2.5-flash-lite`** model.
+    2.  **Robust Payload Handling:** The `natural-language-search` function was made resilient to varying frontend payload structures, specifically to correctly extract `message` and `propertyIds` (for refinement) from the incoming `requestBody`.
+    3.  **Intelligent AI Prompt Engineering:** The `systemPrompt` in `natural-language-search/index.ts` was significantly refined:
+        *   **Strict City Priority:** Explicitly instructs the AI to use `city` as a primary, non-negotiable filter.
+        *   **Comprehensive Amenity Mapping:** Mapped a full list of amenities (e.g., "airy" -> `is_airy`, "washing machine" -> `has_washing_machine`) to direct boolean database fields or enum values (like `wifi_speed`).
+        *   **Redundant Term Exclusion:** Instructs the AI to ignore generic terms (e.g., "apartment", "property") from `location_keywords` to prevent irrelevant fuzzy searches.
+    4.  **Efficient Database Queries:** The `natural-language-search` function now uses optimized `textSearch` for general keywords, preventing timeouts.
+    5.  **Frontend Alignment:**
+        *   `src/components/Hero.tsx` now correctly calls `natural-language-search` and passes the payload appropriately.
+        *   `src/pages/AIResults.tsx` was updated to correctly display the AI's `understanding` message, handle loading states, and correctly pass `propertyIds` for refinement.
+        *   `src/pages/PropertyDetail.tsx` (and its modals) were correctly linked for back navigation.
+
+**B. Database Schema & Migration Management**
+
+This was crucial for expanding to new locations and ensuring data integrity.
+
+*   **Initial Problem:** The `city_type` enum did not include "Hoi An", and `area_type` lacked specific Da Nang wards. Attempts to update these failed due to migration history conflicts.
+*   **Root Causes Identified:**
+    1.  **Missing Enum Values:** "Hoi An" was not a valid `city_type`, and many Da Nang wards were missing from `area_type`.
+    2.  **CLI Synchronization Issues:** The `supabase db push` command was not correctly applying new migrations due to local/remote history mismatches, often reporting "No change found" or "migration already exists" when it hadn't truly applied the changes.
+    3.  **Destructive Enum Alteration:** Trying to `DROP TYPE` an enum while a table column (`properties.area`) depended on it caused `cannot drop type because other objects depend on it` errors.
+*   **Fixes Implemented:**
+    1.  **Database Migration Repair:** Used `supabase migration repair --status reverted ...` to correctly align local and remote migration histories.
+    2.  **Comprehensive Schema Update:** Created a new, correctly ordered migration (`supabase/migrations/20240520000002_recreate_area_type.sql`) that:
+        *   **Safely removed the `area` column** (temporarily) to break its dependency on `area_type`.
+        *   **Dropped and recreated `area_type`** with the full, correct list of Da Nang wards.
+        *   **Re-added the `area` column** linked to the new `area_type`.
+        *   **Added "Hoi An" to `city_type`** using `ADD VALUE IF NOT EXISTS`.
+    3.  **Applied Migration with `--include-all`:** Successfully applied the new migration using `supabase db push --include-all` to force its application.
+    4.  **Frontend Alignment:** `src/components/admin/PropertyForm.tsx` was updated to utilize dynamic dropdowns for `area` based on the selected `city`, reflecting the new database structure.
+
+**C. Frontend Component Restoration & Design Adherence**
+
+This addressed the unintended design alterations and missing functionality.
+
+*   **Initial Problem:** The `AIResults.tsx` page had lost its full functionality (refinement, traditional filters, understanding message). The `PropertyDetail.tsx` page was completely redesigned (removing the modal, embedding an incomplete form), violating design rules. The `PropertyForm.tsx` was missing fields and had duplicate entries.
+*   **Root Causes Identified:**
+    1.  **Careless Overwrites/Reversions:** My own actions during debugging unintentionally reverted files to incomplete or older states.
+    2.  **Misinterpretation of Design Rules:** My failure to strictly adhere to "no design changes" led to inappropriate alterations.
+*   **Fixes Implemented:**
+    1.  **`AIResults.tsx` Restoration:** Fully restored its intended functionality, including the refinement search bar, quick suggestions, manual filter section (`PropertySearch`), and the prominent display of the AI's `understanding` message.
+    2.  **`PropertyDetail.tsx` Complete Reversion:** The entire `PropertyDetail.tsx` page was meticulously restored to its exact original design from `docs/propertyDetailOriginal.tsx`.
+    3.  **`BookingModal.tsx` Transformation:** The `BookingModal` was transformed from a general booking form into a **Viewing Request Modal**, integrating key functionalities:
+        *   Pre-filling user details (name, email, phone) for logged-in users.
+        *   Allowing users to specify preferred viewing date and time.
+        *   Submitting these detailed requests to the `inquiries` table.
+    4.  **`PropertyForm.tsx` Restoration:** All missing fields, including image upload, latitude/longitude, VND amounts, and the full amenities checklist, were restored to the property creation/edit form. Duplicate entries (e.g., `has_kitchen`) were removed.
+
+#### III. Future Considerations
+
+*   **Inquiry Management UI:** The `src/components/admin/InquiryManagement.tsx` component was created to view and manage inquiries, which is the next logical step for the MVP.
+*   **WhatsApp Integration:** The direct WhatsApp notification is a critical business workflow. Further enhancements might include making the number configurable.

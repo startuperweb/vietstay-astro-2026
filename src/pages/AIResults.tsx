@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, ArrowLeft, Sparkles } from 'lucide-react';
+import { Loader2, ArrowLeft, Sparkles, Info, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import PropertyCard from '@/components/PropertyCard';
@@ -10,33 +10,37 @@ import PropertySearch, { SearchFilters } from '@/components/PropertySearch';
 import { usePropertySearch } from '@/hooks/usePropertySearch';
 
 const AIResults = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { properties: hookProperties, loading: hookLoading, searchProperties } = usePropertySearch();
+  const { properties: manualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
 
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('query') || '');
+  const [refineQuery, setRefineQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [aiProperties, setAiProperties] = useState<any[]>([]);
   const [aiUnderstanding, setAiUnderstanding] = useState<string>('');
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
-  const [isAiMode, setIsAiMode] = useState(true); // Track which search mode we're in
+  const [initialQuery, setInitialQuery] = useState('');
+  const [isAiMode, setIsAiMode] = useState(true);
 
-  // Load initial results if query exists
   useEffect(() => {
     const query = searchParams.get('query');
     const propertiesData = searchParams.get('properties');
     const understanding = searchParams.get('understanding');
     
     if (query && propertiesData) {
-      setSearchQuery(query);
-      setAiProperties(JSON.parse(decodeURIComponent(propertiesData)));
-      setAiUnderstanding(understanding || '');
-      setSearchHistory([query]);
-      setIsAiMode(true);
+      try {
+        setInitialQuery(query);
+        setAiProperties(JSON.parse(decodeURIComponent(propertiesData)));
+        setAiUnderstanding(understanding || '');
+        setIsAiMode(true);
+      } catch (e) {
+        console.error("Failed to parse properties from URL", e);
+        toast.error("Could not load search results from URL.");
+        navigate('/');
+      }
     }
-  }, [searchParams]);
+  }, [searchParams, navigate]);
 
-  const handleAISearch = async (query: string, isRefinement = false) => {
+  const handleRefineSearch = async (query: string, isNewSearch = false) => {
     if (!query.trim()) {
       toast.error('Please enter a search query');
       return;
@@ -44,79 +48,66 @@ const AIResults = () => {
 
     setIsSearching(true);
     try {
-      // For refinements, include previous context
-      const searchContext = isRefinement && searchHistory.length > 0 
-        ? `Previous search: "${searchHistory[searchHistory.length - 1]}". Now refine with: "${query}"`
-        : query;
-
-      const { data, error } = await supabase.functions.invoke('ai-chat', {
-        body: { message: searchContext }
-      });
-
-      if (error) {
-        console.error('AI search error:', error);
-        toast.error('Failed to search properties');
-        return;
+      let payload: { message: string; propertyIds?: string[] } = { message: query };
+      
+      if (!isNewSearch && aiProperties.length > 0) {
+        payload.propertyIds = aiProperties.map(p => p.id);
       }
 
-      if (data.properties && data.properties.length > 0) {
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
+        body: payload
+      });
+
+      if (error) throw error;
+
+      if (data.properties) {
         setAiProperties(data.properties);
-        setAiUnderstanding(data.response || query); // Use response field from AI
+        setAiUnderstanding(data.understanding);
         setIsAiMode(true);
-        
-        // Update search history
-        if (isRefinement) {
-          setSearchHistory(prev => [...prev, query]);
-        } else {
-          setSearchHistory([query]);
-        }
+        setRefineQuery('');
+
+        const newParams = new URLSearchParams();
+        newParams.set('query', query);
+        newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties)));
+        newParams.set('understanding', data.understanding);
+        setSearchParams(newParams, { replace: true });
         
         toast.success(`Found ${data.properties.length} properties!`);
       } else {
-        toast.info('No properties found matching your criteria. Try adjusting your search.');
+        toast.info('No properties found matching your refinement.');
         setAiProperties([]);
       }
-    } catch (error) {
-      console.error('Error calling AI search:', error);
-      toast.error('Something went wrong. Please try again.');
+    } catch (err: any) {
+      console.error('AI search error:', err);
+      toast.error(err.message || 'Something went wrong. Please try again.');
     } finally {
       setIsSearching(false);
     }
   };
 
-  const handleRegularSearch = async (filters: SearchFilters) => {
-    setIsSearching(true);
+  const handleManualSearch = async (filters: SearchFilters) => {
     setIsAiMode(false);
-    setAiUnderstanding(''); // Clear AI understanding when using regular search
-    try {
-      await searchProperties(filters);
-      toast.success('Search completed');
-    } catch (error) {
-      console.error('Regular search error:', error);
-      toast.error('Search failed. Please try again.');
-    } finally {
-      setIsSearching(false);
-    }
+    searchProperties(filters);
   };
 
-  // Determine which properties to display
-  const displayProperties = isAiMode ? aiProperties : hookProperties;
-  const displayLoading = isSearching || (hookLoading && !isAiMode);
-
-  const handleRefinement = () => {
-    handleAISearch(searchQuery, true);
+  const handleClearAIState = () => {
+    setAiProperties([]);
+    setAiUnderstanding('');
+    setRefineQuery('');
+    setInitialQuery('');
+    setIsAiMode(false);
+    setSearchParams({});
+    navigate('/');
   };
 
-  const handleNewSearch = () => {
-    handleAISearch(searchQuery, false);
-  };
+  const displayProperties = isAiMode ? aiProperties : manualProperties;
+  const displayLoading = isSearching || (!isAiMode && manualLoading);
 
   return (
     <main className="min-h-screen bg-background">
-      {/* AI Search Bar */}
       <section className="bg-gradient-to-r from-primary/10 to-secondary/10 border-b border-border">
         <div className="container mx-auto px-4 py-8">
-          <div className="flex items-center gap-4 mb-6">
+          <div className="flex items-center justify-between gap-4 mb-6">
             <Button 
               variant="ghost" 
               size="sm"
@@ -126,60 +117,62 @@ const AIResults = () => {
               <ArrowLeft className="w-4 h-4" />
               Back to Home
             </Button>
-            <div className="flex items-center gap-2">
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={handleClearAIState}
+              className="flex items-center gap-2 text-red-500 hover:bg-red-50"
+            >
+              <X className="w-4 h-4" />
+              Clear AI Search
+            </Button>
+          </div>
+
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-center gap-2 mb-4">
               <Sparkles className="w-5 h-5 text-primary" />
               <h1 className="text-xl font-semibold">AI Search Results</h1>
             </div>
-          </div>
 
-          {/* AI Search Input */}
-          <div className="max-w-4xl mx-auto">
+            {aiUnderstanding && (
+              <div className="max-w-4xl mx-auto mb-8">
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Info className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium text-primary">AI understood:</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{aiUnderstanding}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row gap-3 mb-4">
               <Input 
-                placeholder="Refine your search or try something new..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Refine your search e.g., 'with a balcony' or 'under $800'"
+                value={refineQuery}
+                onChange={(e) => setRefineQuery(e.target.value)}
                 onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !isSearching) {
-                    handleRefinement();
-                  }
+                  if (e.key === 'Enter' && !isSearching) handleRefineSearch(refineQuery);
                 }}
                 className="flex-1"
                 disabled={isSearching}
               />
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline"
-                  onClick={handleRefinement}
-                  disabled={isSearching || !searchQuery.trim()}
-                >
-                  {isSearching ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                      Refining...
-                    </>
-                  ) : (
-                    'Refine'
-                  )}
-                </Button>
-                <Button 
-                  onClick={handleNewSearch}
-                  disabled={isSearching || !searchQuery.trim()}
-                >
-                  {isSearching ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                      Searching...
-                    </>
-                  ) : (
-                    'New Search'
-                  )}
-                </Button>
-              </div>
+              <Button 
+                variant="outline"
+                onClick={() => handleRefineSearch(refineQuery)}
+                disabled={isSearching || !refineQuery.trim()}
+              >
+                {isSearching ? (
+                  <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</>
+                ) : (
+                  'Refine'
+                )}
+              </Button>
             </div>
 
-            {/* Quick Suggestions */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-center gap-2 mb-8">
               {[
                 'Add balcony view',
                 'Near restaurants', 
@@ -193,8 +186,8 @@ const AIResults = () => {
                   size="sm"
                   className="text-xs"
                   onClick={() => {
-                    setSearchQuery(suggestion);
-                    handleAISearch(suggestion, true);
+                    setRefineQuery(suggestion);
+                    handleRefineSearch(suggestion);
                   }}
                   disabled={isSearching}
                 >
@@ -206,45 +199,25 @@ const AIResults = () => {
         </div>
       </section>
 
-      {/* AI Understanding & Results */}
       <section className="py-8">
         <div className="container mx-auto px-4">
-          {/* AI Understanding Box */}
-          {aiUnderstanding && (
-            <div className="max-w-4xl mx-auto mb-8">
-              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className="w-4 h-4 text-primary" />
-                  <span className="text-sm font-medium text-primary">AI understood:</span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Showing apartments that match: <span className="font-medium text-foreground">{aiUnderstanding}</span>
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Regular Search Filters */}
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              <PropertySearch onSearch={handleRegularSearch} isLoading={isSearching} />
+              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} />
             </div>
           </div>
 
-          {/* Results */}
           <div className="max-w-6xl mx-auto">
             {displayLoading ? (
               <div className="text-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-                <p className="text-muted-foreground">Searching properties...</p>
+                <p className="text-muted-foreground">Loading properties...</p>
               </div>
             ) : displayProperties.length === 0 ? (
               <div className="text-center py-12">
                 <h3 className="text-lg font-semibold mb-2">No properties found</h3>
-                <p className="text-muted-foreground">
-                  Try refining your search or use different criteria
-                </p>
+                <p className="text-muted-foreground">Try a different search or refinement.</p>
               </div>
             ) : (
               <>
@@ -256,7 +229,7 @@ const AIResults = () => {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {displayProperties.map((property) => (
-                    <PropertyCard key={property.id} property={property} />
+                    <PropertyCard key={property.id} property={property} source="ai-results" />
                   ))}
                 </div>
               </>
