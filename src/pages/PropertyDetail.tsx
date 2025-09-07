@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
@@ -12,63 +9,31 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  Calendar, Clock, DollarSign, Bed, Bath, Square,
-  ChevronLeft, ChevronRight, Loader2, Send, Eye
+  DollarSign, Bed, Bath, Square,
+  ChevronLeft, ChevronRight, Loader2, Eye
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
 import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
+import { Tables } from '@/integrations/supabase/types';
 
-interface Property {
-  id: string;
-  title: string;
-  description: string | null;
-  address: string;
-  city: string;
-  area: string | null;
-  monthly_rent_usd: number;
-  monthly_rent_vnd: number;
-  deposit_usd: number | null;
-  deposit_vnd: number | null;
-  size_sqm: number | null;
-  bedrooms: number;
-  bathrooms: number;
-  floor_number: number | null;
-  status: string;
-  is_serviced: boolean;
-  has_balcony: boolean;
-  has_pool: boolean;
-  has_gym: boolean;
-  has_tv: boolean;
-  has_kitchen: boolean;
-  is_airy: boolean;
-  is_bright: boolean;
-  has_parking: boolean;
-  has_elevator: boolean;
-  is_furnished: boolean;
-  has_washing_machine: boolean;
-  has_air_conditioning: boolean;
-  wifi_speed: string;
-  workspace_type: string;
-  view_count: number;
-  property_images: Array<{
-    id: string;
-    image_url: string;
-    alt_text: string | null;
-    sort_order: number;
-  }>;
-}
+type Property = Tables<'properties'> & {
+  property_images: Tables<'property_images'>[];
+};
 
 const PropertyDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
+
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [showViewingRequest, setShowViewingRequest] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
+  
+  const fromSource = searchParams.get('from');
 
   useEffect(() => {
     if (id) {
@@ -80,34 +45,20 @@ const PropertyDetail = () => {
     try {
       const { data, error } = await supabase
         .from('properties')
-        .select(`
-          *,
-          property_images (
-            id,
-            image_url,
-            alt_text,
-            sort_order
-          )
-        `)
+        .select(`*, property_images (*)`)
         .eq('id', id)
         .eq('status', 'available')
         .single();
 
       if (error) {
-        if (error.code === 'PGRST116') {
-          navigate('/404');
-          return;
-        }
-        throw error;
+        if (error.code === 'PGRST116') navigate('/404');
+        else throw error;
+        return;
       }
 
-      setProperty(data);
+      setProperty(data as Property);
       
-      // Increment view count
-      await supabase
-        .from('properties')
-        .update({ view_count: (data.view_count || 0) + 1 })
-        .eq('id', id);
+      await supabase.rpc('increment_view_count', { property_id: data.id });
 
     } catch (error) {
       console.error('Error fetching property:', error);
@@ -123,16 +74,11 @@ const PropertyDetail = () => {
 
   const getAmenityIcon = (amenity: string) => {
     const icons: { [key: string]: React.ReactNode } = {
-      'Strong WiFi': <Wifi className="w-4 h-4" />,
-      'Parking': <Car className="w-4 h-4" />,
-      'Gym': <Dumbbell className="w-4 h-4" />,
-      'Pool': <Waves className="w-4 h-4" />,
-      'Airy': <AirVent className="w-4 h-4" />,
-      'Bright': <Sun className="w-4 h-4" />,
-      'Kitchen': <Utensils className="w-4 h-4" />,
-      'TV': <Tv className="w-4 h-4" />,
-      'Washing Machine': <WashingMachine className="w-4 h-4" />,
-      'Air Conditioning': <Snowflake className="w-4 h-4" />,
+      'Strong WiFi': <Wifi className="w-4 h-4" />, 'Parking': <Car className="w-4 h-4" />,
+      'Gym': <Dumbbell className="w-4 h-4" />, 'Pool': <Waves className="w-4 h-4" />,
+      'Airy': <AirVent className="w-4 h-4" />, 'Bright': <Sun className="w-4 h-4" />,
+      'Kitchen': <Utensils className="w-4 h-4" />, 'TV': <Tv className="w-4 h-4" />,
+      'Washing Machine': <WashingMachine className="w-4 h-4" />, 'Air Conditioning': <Snowflake className="w-4 h-4" />,
       'Elevator': <Building className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
@@ -140,7 +86,6 @@ const PropertyDetail = () => {
 
   const getAmenities = () => {
     if (!property) return [];
-    
     const amenities = [];
     if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push('Strong WiFi');
     if (property.has_parking) amenities.push('Parking');
@@ -153,89 +98,35 @@ const PropertyDetail = () => {
     if (property.has_washing_machine) amenities.push('Washing Machine');
     if (property.has_air_conditioning) amenities.push('Air Conditioning');
     if (property.has_elevator) amenities.push('Elevator');
-    
     return amenities;
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-subtle flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  if (!property) return <div className="min-h-screen flex items-center justify-center"><h1 className="text-2xl font-bold">Property Not Found</h1></div>;
 
-  if (!property) {
-    return (
-      <div className="min-h-screen bg-gradient-subtle flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold mb-4">Property Not Found</h1>
-          <Button onClick={() => navigate('/')}>Back to Properties</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const images = property.property_images?.sort((a, b) => a.sort_order - b.sort_order) || [];
+  const images = property.property_images?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
+  const backButtonText = fromSource === 'ai-results' ? "Back to Results" : "Back to Properties";
 
   return (
     <div className="min-h-screen bg-gradient-subtle">
       <div className="container mx-auto px-4 py-8">
-        <Button 
-          variant="ghost" 
-          onClick={() => navigate('/')}
-          className="mb-6"
-        >
+        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
           <ChevronLeft className="w-4 h-4 mr-2" />
-          Back to Properties
+          {backButtonText}
         </Button>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Image Gallery */}
             {images.length > 0 && (
               <Card>
                 <CardContent className="p-0">
                   <div className="relative">
-                    <img
-                      src={images[currentImageIndex]?.image_url}
-                      alt={images[currentImageIndex]?.alt_text || property.title}
-                      className="w-full h-96 object-cover rounded-t-lg"
-                    />
+                    <img src={images[currentImageIndex]?.image_url} alt={images[currentImageIndex]?.alt_text || property.title} className="w-full h-96 object-cover rounded-t-lg" />
                     {images.length > 1 && (
                       <>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="absolute left-4 top-1/2 -translate-y-1/2"
-                          onClick={() => setCurrentImageIndex(
-                            currentImageIndex === 0 ? images.length - 1 : currentImageIndex - 1
-                          )}
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="absolute right-4 top-1/2 -translate-y-1/2"
-                          onClick={() => setCurrentImageIndex(
-                            currentImageIndex === images.length - 1 ? 0 : currentImageIndex + 1
-                          )}
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </Button>
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
-                          {images.map((_, index) => (
-                            <button
-                              key={index}
-                              className={`w-2 h-2 rounded-full ${
-                                index === currentImageIndex ? 'bg-white' : 'bg-white/50'
-                              }`}
-                              onClick={() => setCurrentImageIndex(index)}
-                            />
-                          ))}
-                        </div>
+                        <Button variant="secondary" size="sm" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex - 1 + images.length) % images.length)}><ChevronLeft className="w-4 h-4" /></Button>
+                        <Button variant="secondary" size="sm" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex + 1) % images.length)}><ChevronRight className="w-4 h-4" /></Button>
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)}/>))}</div>
                       </>
                     )}
                   </div>
@@ -243,185 +134,62 @@ const PropertyDetail = () => {
               </Card>
             )}
 
-            {/* Property Details */}
             <Card>
               <CardHeader>
                 <div className="flex justify-between items-start">
                   <div>
                     <CardTitle className="text-2xl">{property.title}</CardTitle>
-                    <CardDescription className="flex items-center mt-2">
-                      <MapPin className="w-4 h-4 mr-1" />
-                      {property.area ? `${property.area}, ` : ''}{property.city}
-                    </CardDescription>
+                    <CardDescription className="flex items-center mt-2"><MapPin className="w-4 h-4 mr-1" />{property.area ? `${property.area}, ` : ''}{property.city}</CardDescription>
                   </div>
-                  <Badge variant="secondary" className="bg-green-100 text-green-800">
-                    Available
-                  </Badge>
+                  <Badge variant="secondary" className="bg-green-100 text-green-800">Available</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
-                {/* Property Stats */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="flex items-center space-x-2">
-                    <Bed className="w-5 h-5 text-muted-foreground" />
-                    <span>{property.bedrooms} {property.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Bath className="w-5 h-5 text-muted-foreground" />
-                    <span>{property.bathrooms} {property.bathrooms === 1 ? 'Bathroom' : 'Bathrooms'}</span>
-                  </div>
-                  {property.size_sqm && (
-                    <div className="flex items-center space-x-2">
-                      <Square className="w-5 h-5 text-muted-foreground" />
-                      <span>{property.size_sqm} m²</span>
-                    </div>
-                  )}
-                  {property.floor_number && (
-                    <div className="flex items-center space-x-2">
-                      <Building className="w-5 h-5 text-muted-foreground" />
-                      <span>Floor {property.floor_number}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center space-x-2"><Bed className="w-5 h-5 text-muted-foreground" /><span>{property.bedrooms} {property.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}</span></div>
+                  <div className="flex items-center space-x-2"><Bath className="w-5 h-5 text-muted-foreground" /><span>{property.bathrooms} {property.bathrooms === 1 ? 'Bathroom' : 'Bathrooms'}</span></div>
+                  {property.size_sqm && <div className="flex items-center space-x-2"><Square className="w-5 h-5 text-muted-foreground" /><span>{property.size_sqm} m²</span></div>}
+                  {property.floor_number && <div className="flex items-center space-x-2"><Building className="w-5 h-5 text-muted-foreground" /><span>Floor {property.floor_number}</span></div>}
                 </div>
-
-                {/* Description */}
-                {property.description && (
-                  <div>
-                    <h3 className="font-semibold mb-2">Description</h3>
-                    <p className="text-muted-foreground leading-relaxed">{property.description}</p>
-                  </div>
-                )}
-
-                {/* Amenities */}
+                {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>
                   <h3 className="font-semibold mb-3">Amenities</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {getAmenities().map((amenity, index) => (
-                      <div key={index} className="flex items-center space-x-2">
-                        {getAmenityIcon(amenity)}
-                        <span className="text-sm">{amenity}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{getAmenities().map((amenity, index) => (<div key={index} className="flex items-center space-x-2">{getAmenityIcon(amenity)}<span className="text-sm">{amenity}</span></div>))}</div>
                 </div>
-
-                {/* Workspace Info */}
-                {property.workspace_type !== 'none' && (
-                  <div>
-                    <h3 className="font-semibold mb-2">Workspace</h3>
-                    <p className="text-muted-foreground">
-                      {property.workspace_type === 'simple_desk' ? 'Simple desk setup' : 'Ergonomic workspace with proper desk and chair'}
-                    </p>
-                  </div>
-                )}
+                {property.workspace_type !== 'none' && <div><h3 className="font-semibold mb-2">Workspace</h3><p className="text-muted-foreground">{property.workspace_type === 'simple_desk' ? 'Simple desk setup' : 'Ergonomic workspace'}</p></div>}
               </CardContent>
             </Card>
           </div>
 
-          {/* Booking Sidebar */}
           <div className="space-y-6">
-            {/* Price Card */}
             <Card>
               <CardContent className="p-6">
                 <div className="text-center mb-6">
-                  <div className="text-3xl font-bold text-primary">
-                    {property.monthly_rent_vnd.toLocaleString('vi-VN')} VND
-                  </div>
-                  {property.deposit_vnd && (
-                    <div className="text-sm text-muted-foreground mt-2">
-                      Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND
-                    </div>
-                  )}
+                  <div className="text-3xl font-bold text-primary">{property.monthly_rent_vnd.toLocaleString('vi-VN')} VND</div>
+                  {property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
                 </div>
-
                 <div className="space-y-3">
-                  <Button 
-                    className="w-full" 
-                    size="lg"
-                    variant="default"
-                    onClick={() => setShowBookingModal(true)}
-                  >
-                    <DollarSign className="w-4 h-4 mr-2" />
-                    Book Now
-                  </Button>
-                  
-                  <Button 
-                    className="w-full" 
-                    size="lg"
-                    variant="outline"
-                    onClick={() => setShowViewingRequest(true)}
-                  >
-                    <Eye className="w-4 h-4 mr-2" />
-                    Request Viewing
-                  </Button>
-                  
-                  <div className="text-xs text-center text-muted-foreground">
-                    VietStay handles all bookings • No hidden fees • Local support
-                  </div>
+                  <Button className="w-full" size="lg" onClick={() => setShowBookingModal(true)}><DollarSign className="w-4 h-4 mr-2" />Book Now</Button>
+                  <Button className="w-full" size="lg" variant="outline" onClick={() => setShowViewingRequest(true)}><Eye className="w-4 h-4 mr-2" />Request Viewing</Button>
+                  <div className="text-xs text-center text-muted-foreground">VietStay handles all bookings • No hidden fees</div>
                 </div>
               </CardContent>
             </Card>
-
-            {/* Property Features */}
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Property Features</CardTitle>
-              </CardHeader>
+              <CardHeader><CardTitle className="text-lg">Property Features</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm">Property Type</span>
-                  <span className="text-sm font-medium">
-                    {property.is_serviced ? 'Serviced Apartment' : 'Regular Apartment'}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm">WiFi Speed</span>
-                  <span className="text-sm font-medium capitalize">{property.wifi_speed}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm">Furnished</span>
-                  <span className="text-sm font-medium">
-                    {property.is_furnished ? 'Yes' : 'No'}
-                  </span>
-                </div>
-                {property.view_count > 0 && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm">Views</span>
-                    <span className="text-sm font-medium">{property.view_count}</span>
-                  </div>
-                )}
+                <div className="flex justify-between items-center"><span className="text-sm">Property Type</span><span className="text-sm font-medium">{property.is_serviced ? 'Serviced' : 'Regular'}</span></div>
+                <div className="flex justify-between items-center"><span className="text-sm">WiFi Speed</span><span className="text-sm font-medium capitalize">{property.wifi_speed}</span></div>
+                <div className="flex justify-between items-center"><span className="text-sm">Furnished</span><span className="text-sm font-medium">{property.is_furnished ? 'Yes' : 'No'}</span></div>
+                {property.view_count > 0 && <div className="flex justify-between items-center"><span className="text-sm">Views</span><span className="text-sm font-medium">{property.view_count}</span></div>}
               </CardContent>
             </Card>
-
-            {/* Agency Contact */}
             <AgencyContact />
           </div>
         </div>
 
-        {/* Agency Modals */}
-        <ViewingRequestModal
-          isOpen={showViewingRequest}
-          onClose={() => setShowViewingRequest(false)}
-          property={{
-            id: property.id,
-            title: property.title,
-            address: property.address
-          }}
-        />
-
-        <AgencyBookingModal
-          isOpen={showBookingModal}
-          onClose={() => setShowBookingModal(false)}
-          property={{
-            id: property.id,
-            title: property.title,
-            address: property.address,
-            monthly_rent_usd: property.monthly_rent_usd,
-            monthly_rent_vnd: property.monthly_rent_vnd,
-            deposit_usd: property.deposit_usd,
-            deposit_vnd: property.deposit_vnd
-          }}
-        />
+        <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{id: property.id, title: property.title, address: property.address}} />
+        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{id: property.id, title: property.title, address: property.address, monthly_rent_usd: property.monthly_rent_usd, monthly_rent_vnd: property.monthly_rent_vnd, deposit_usd: property.deposit_usd, deposit_vnd: property.deposit_vnd}} />
       </div>
     </div>
   );
