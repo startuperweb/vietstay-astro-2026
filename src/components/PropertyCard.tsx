@@ -4,33 +4,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square } from 'lucide-react';
+import { Tables } from '@/integrations/supabase/types';
 
-interface Property {
-  id: string;
-  title: string;
-  city: string;
-  area: string | null;
-  address: string;
-  monthly_rent_usd: number;
-  monthly_rent_vnd: number;
-  bedrooms: number;
-  bathrooms: number;
-  size_sqm: number | null;
-  is_featured: boolean;
-  has_pool: boolean;
-  has_gym: boolean;
-  has_parking: boolean;
-  wifi_speed: string;
-  workspace_type: string;
-  is_airy: boolean;
-  is_bright: boolean;
-  has_balcony: boolean;
-  is_furnished: boolean;
-  property_images: Array<{
-    image_url: string;
-    alt_text: string | null;
-  }>;
-}
+type Property = Tables<'properties'> & {
+  property_images: Tables<'property_images'>[];
+};
 
 interface PropertyCardProps {
   property: Property;
@@ -42,39 +20,25 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
   
   const getAmenities = () => {
     const amenities = [];
-    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') {
-      amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
-    }
-    if (property.has_parking) {
-      amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
-    }
-    if (property.has_gym) {
-      amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
-    }
+    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
+    if (property.has_parking) amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
+    if (property.has_gym) amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
     return amenities.slice(0, 3);
   };
 
   const primaryImage = property.property_images?.[0]?.image_url || '/placeholder.svg';
   const location = property.area ? `${property.area}, ${property.city}` : property.city;
 
-  // Format VND for display (e.g., 12,500,000 -> 12.5M)
-  const formattedVndShort = `${(property.monthly_rent_vnd / 1000000).toFixed(1)}M VND`;
-  const formattedVndLong = `${property.monthly_rent_vnd.toLocaleString('en-US')} VND`;
+  const rentVnd = property.monthly_rent_vnd ?? 0;
+  const formattedVndShort = `${(rentVnd / 1000000).toFixed(1)}M VND`;
+  const formattedVndLong = `${rentVnd.toLocaleString('en-US')} VND`;
 
   return (
     <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer"
           onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
       <div className="relative overflow-hidden">
-        <img
-          src={primaryImage}
-          alt={property.title}
-          className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
-        />
-        {property.is_featured && (
-          <Badge className="absolute top-3 left-3 bg-accent text-white">
-            Featured
-          </Badge>
-        )}
+        <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+        {property.is_featured && (<Badge className="absolute top-3 left-3 bg-accent text-white">Featured</Badge>)}
         <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
           <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
         </div>
@@ -83,54 +47,24 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       <CardContent className="p-6">
         <div className="space-y-3">
           <div>
-            <h3 className="font-semibold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-2">
-              {property.title}
-            </h3>
-            <div className="flex items-center text-muted-foreground text-sm mt-1">
-              <MapPin className="w-4 h-4 mr-1" />
-              {location}
-            </div>
+            <h3 className="font-semibold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-2">{property.title}</h3>
+            <div className="flex items-center text-muted-foreground text-sm mt-1"><MapPin className="w-4 h-4 mr-1" />{location}</div>
           </div>
-
           <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-            <div className="flex items-center space-x-1">
-              <Bed className="w-4 h-4" />
-              <span>{property.bedrooms}</span>
-            </div>
-            <div className="flex items-center space-x-1">
-              <Bath className="w-4 h-4" />
-              <span>{property.bathrooms}</span>
-            </div>
-            {property.size_sqm && (
-              <div className="flex items-center space-x-1">
-                <Square className="w-4 h-4" />
-                <span>{property.size_sqm}m²</span>
-              </div>
-            )}
+            <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms}</span></div>
+            <div className="flex items-center space-x-1"><Bath className="w-4 h-4" /><span>{property.bathrooms}</span></div>
+            {property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
           </div>
-
           <div className="flex flex-wrap gap-2">
-            {getAmenities().map((amenity, index) => (
-              <div key={index} className="flex items-center space-x-1 text-xs bg-muted rounded-full px-2 py-1">
-                {amenity.icon}
-                <span>{amenity.name}</span>
-              </div>
-            ))}
-            {property.workspace_type !== 'none' && (
-              <div className="text-xs bg-blue-100 text-blue-800 rounded-full px-2 py-1">
-                Workspace
-              </div>
-            )}
+            {getAmenities().map((amenity, index) => (<div key={index} className="flex items-center space-x-1 text-xs bg-muted rounded-full px-2 py-1">{amenity.icon}<span>{amenity.name}</span></div>))}
+            {property.workspace_type !== 'none' && <div className="text-xs bg-blue-100 text-blue-800 rounded-full px-2 py-1">Workspace</div>}
           </div>
-
           <div className="flex items-center justify-between pt-4">
             <div>
               <span className="text-2xl font-bold text-primary">{formattedVndLong}</span>
               <span className="text-muted-foreground text-sm">/month</span>
             </div>
-            <Button variant="outline" className="hover:bg-primary hover:text-white transition-colors">
-              View Details
-            </Button>
+            <Button variant="outline" className="hover:bg-primary hover:text-white transition-colors">View Details</Button>
           </div>
         </div>
       </CardContent>
