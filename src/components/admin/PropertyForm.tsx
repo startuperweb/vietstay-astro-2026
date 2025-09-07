@@ -26,23 +26,35 @@ interface PropertyFormProps {
 }
 
 const DA_NANG_WARDS = [
-  'An Hai Bac', 'An Hai Dong', 'An Hai Tay', 'An Khe', 'Binh Hien', 'Binh Thuan', 
-  'Chinh Gian', 'Da Phuoc', 'Hai Chau I', 'Hai Chau II', 'Hoa An', 'Hoa Bac', 
-  'Hoa Chau', 'Hoa Cuong Bac', 'Hoa Cuong Nam', 'Hoa Hiep Bac', 'Hoa Hiep Nam', 
-  'Hoa Hiep Trung', 'Hoa Khanh Bac', 'Hoa Khanh Nam', 'Hoa Khe', 'Hoa Lien', 
-  'Hoa Minh', 'Hoa Nghia', 'Hoa Ninh', 'Hoa Phong', 'Hoa Phu', 'Hoa Phuoc', 
-  'Hoa Quy', 'Hoa Son', 'Hoa Tien', 'Hoa Tho Dong', 'Hoa Tho Tay', 'Hoa Trung', 
-  'Hoa Vang', 'Khai Thai', 'Khu My', 'Khu Trung', 'Man Thai', 'My An', 
-  'My Đuc', 'Nam Duong', 'Nai Hien Đong', 'Ngu Hanh Son', 'Phuoc My', 
-  'Tam Thuan', 'Tan Chinh', 'Tan Gian', 'Tan Thuan Đong', 'Tan Thuan Tay', 
-  'Thach Thang', 'Thanh Binh', 'Thanh Khe Dong', 'Thanh Khe Tay', 'Thanh Loc Đan', 
-  'Tho Quang', 'Thuan Phuoc', 'Tien Sa', 'Vinh Trung', 'Xuan Ha'
+  'An Hải',
+  'An Khê',
+  'Cẩm Lệ',
+  'Hải Châu',
+  'Hải Vân',
+  'Hòa Cường',
+  'Hòa Khánh',
+  'Hòa Minh',
+  'Hòa Quý',
+  'Hòa Thuận Đông',
+  'Hòa Thuận Tây',
+  'Hòa Xuân',
+  'Khuê Trung',
+  'Liên Chiểu',
+  'Nam Dương',
+  'Ngũ Hành Sơn',
+  'Nại Hiên Đông',
+  'Phước Mỹ',
+  'Sơn Trà',
+  'Thạc Gián',
+  'Thạch Thang',
+  'Thanh Khê',
+  'Vĩnh Trung',
 ];
 
 const HOI_AN_WARDS = [
-  'An Bang', 'Cam An', 'Cam Chau', 'Cam Ha', 'Cam Kim', 'Cam Nam', 
-  'Cam Pho', 'Cam Thanh', 'Cua Dai', 'Minh An', 'Son Phong', 'Tan An', 
-  'Thanh Ha'
+  'Hội An',
+  'Thanh Châu',
+  'Thanh Hà',
 ];
 
 const USD_TO_VND_RATE = 25000;
@@ -266,7 +278,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Da Nang">Da Nang</SelectItem><SelectItem value="Hoi An">Hoi An</SelectItem></SelectContent></Select>
               </div>
               <div>
-                <Label htmlFor="area">Area</Label>
+                <Label htmlFor="area">Ward (Area)</Label>
                 <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}><SelectTrigger><SelectValue placeholder="Select an area" /></SelectTrigger><SelectContent>{currentWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}</SelectContent></Select>
               </div>
               <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd} onChange={handleInputChange} required /></div>

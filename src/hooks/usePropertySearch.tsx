@@ -49,8 +49,8 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.eq('area', filters.area);
       }
       if (filters.priceRange) {
-        query = query.gte('monthly_rent_usd', filters.priceRange[0]);
-        query = query.lte('monthly_rent_usd', filters.priceRange[1]);
+        query = query.gte('monthly_rent_vnd', filters.priceRange[0]);
+        query = query.lte('monthly_rent_vnd', filters.priceRange[1]);
       }
       if (filters.bedrooms && filters.bedrooms !== 'Any') {
         query = query.gte('bedrooms', parseInt(filters.bedrooms.replace('+', ''), 10));
@@ -86,7 +86,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     if (!currentFilters || loading || !hasMore) return;
     setLoading(true);
     
-    // ... load more logic remains the same
+    // ... load more logic would go here
     
     setLoading(false);
   }, [currentFilters, loading, hasMore, page]);
