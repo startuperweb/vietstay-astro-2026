@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, ArrowLeft, Sparkles, Info, X } from 'lucide-react';
+import { Loader2, ArrowLeft, Sparkles, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import PropertyCard from '@/components/PropertyCard';
@@ -42,7 +42,7 @@ const AIResults = () => {
       setIsAiMode(false);
       const filters: SearchFilters = {
         query: searchParams.get('query') || '',
-        city: searchParams.get('city') || 'Both Cities',
+        city: searchParams.get('city') || 'All Cities',
         area: searchParams.get('area') || '',
         priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
         bedrooms: searchParams.get('bedrooms') || 'Any',
@@ -56,30 +56,41 @@ const AIResults = () => {
     }
   }, [searchParams, navigate, searchProperties]);
 
-  const handleAISearch = async (query: string) => {
+  const performAISearch = async (query: string) => {
     setIsSearching(true);
     try {
-        const { data, error } = await supabase.functions.invoke('natural-language-search', {
-            body: { query }
-        });
-        if (error) throw error;
-        
-        const newParams = new URLSearchParams();
-        newParams.set('query', query);
-        newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
-        newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
-        setSearchParams(newParams, { replace: true });
-
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
+        body: { query }
+      });
+      if (error) throw error;
+      
+      const newParams = new URLSearchParams();
+      newParams.set('query', query);
+      newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
+      newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
+      setSearchParams(newParams, { replace: true });
+      setRefineQuery('');
     } catch (err: any) {
-        toast.error(err.message || 'Failed to perform new search.');
+      toast.error(err.message || 'Failed to perform search.');
     } finally {
-        setIsSearching(false);
+      setIsSearching(false);
     }
   };
 
+  const handleRefineSearch = () => {
+    if (!refineQuery.trim()) return;
+    const combinedQuery = `${originalQuery} ${refineQuery}`;
+    performAISearch(combinedQuery);
+  };
+  
+  const handleNewSearch = () => {
+    if (!refineQuery.trim()) return;
+    performAISearch(refineQuery);
+  };
+
   const handleRefineWithSuggestion = (suggestion: string) => {
-    const combinedQuery = `${originalQuery}, ${suggestion}`;
-    handleAISearch(combinedQuery);
+    const combinedQuery = `${originalQuery} ${suggestion}`;
+    performAISearch(combinedQuery);
   };
 
   const handleManualSearch = (filters: SearchFilters) => {
@@ -110,9 +121,9 @@ const AIResults = () => {
             <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
             
             <div className="flex flex-col sm:flex-row gap-3">
-              <Input placeholder={originalQuery || "Refine your search..."} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleAISearch(`${originalQuery}, ${refineQuery}`)} disabled={isSearching}/>
-              <Button variant="outline" onClick={() => handleAISearch(`${originalQuery}, ${refineQuery}`)} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
-              <Button onClick={() => handleAISearch(refineQuery)} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Searching...</> : 'New Search'}</Button>
+              <Input placeholder={`Original search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching}/>
+              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
+              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Searching...</> : 'New Search'}</Button>
             </div>
             <div className="flex flex-wrap justify-center gap-2 mt-4">
               {[

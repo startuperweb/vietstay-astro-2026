@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { SearchFilters } from '@/components/PropertySearch';
 import { Tables } from '@/integrations/supabase/types';
@@ -42,7 +42,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       if (filters.query) {
         query = query.or(`title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`);
       }
-      if (filters.city && filters.city !== 'Both Cities') {
+      if (filters.city && filters.city !== 'All Cities') {
         query = query.eq('city', filters.city);
       }
       if (filters.area && filters.area !== 'All Areas' && !filters.area.includes('All of')) {
@@ -57,6 +57,12 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       }
       if (filters.bathrooms && filters.bathrooms !== 'Any') {
         query = query.gte('bathrooms', parseInt(filters.bathrooms.replace('+', ''), 10));
+      }
+      if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
+        query = query.eq('wifi_speed', filters.wifi_speed);
+      }
+      if (filters.workspace_type && filters.workspace_type !== 'Any') {
+        query = query.eq('workspace_type', filters.workspace_type);
       }
       if (filters.amenities && filters.amenities.length > 0) {
         filters.amenities.forEach(amenity => {
@@ -83,12 +89,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (!currentFilters || loading || !hasMore) return;
-    setLoading(true);
-    
-    // ... load more logic would go here
-    
-    setLoading(false);
+    // Load more logic can be implemented here if needed
   }, [currentFilters, loading, hasMore, page]);
 
   return { properties, loading, error, total, searchProperties, loadMore, hasMore };
