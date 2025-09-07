@@ -56,6 +56,7 @@ serve(async (req) => {
     5.  **KEYWORD HANDLING (CRITICAL):**
         - Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view").
         - **NEVER, under any circumstances, include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in the 'location_keywords' array.** This is a strict rule.
+    6.  **UNDERSTANDING MESSAGE:** The 'understanding' field must be a single, user-facing sentence in English.
 
     Available filter parameters:
     - city: string (one of "Da Nang", "Hoi An")
@@ -93,9 +94,14 @@ serve(async (req) => {
     }
 
     const { filters, understanding } = parsedResponse;
+
+    // **FIX:** Ensure the 'understanding' field is always a string before sending to frontend.
+    const understandingText = typeof understanding === 'string'
+      ? understanding
+      : `Showing results for: "${message}"`;
+
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
 
-    // Apply strict filters first
     if (filters.city) queryBuilder = queryBuilder.eq('city', filters.city);
     if (filters.min_price_vnd) queryBuilder = queryBuilder.gte('monthly_rent_vnd', filters.min_price_vnd);
     if (filters.max_price_vnd) queryBuilder = queryBuilder.lte('monthly_rent_vnd', filters.max_price_vnd);
@@ -108,7 +114,6 @@ serve(async (req) => {
       });
     }
 
-    // Apply fuzzy keyword search ON TOP of strict filters
     if (filters.location_keywords && Array.isArray(filters.location_keywords) && filters.location_keywords.length > 0) {
       const keywordFilters = filters.location_keywords.map(kw => `(title.ilike.%${kw}% OR description.ilike.%${kw}%)`).join(',');
       queryBuilder = queryBuilder.or(keywordFilters);
@@ -119,7 +124,7 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({
       properties: properties || [],
-      understanding: understanding || `Showing results for: "${message}"`,
+      understanding: understandingText,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
