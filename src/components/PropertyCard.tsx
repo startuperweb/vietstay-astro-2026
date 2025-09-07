@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 
 type Property = Tables<'properties'> & {
@@ -20,9 +20,18 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
   
   const getAmenities = () => {
     const amenities = [];
-    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
-    if (property.has_parking) amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
-    if (property.has_gym) amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
+    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') {
+      amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
+    }
+    if (property.has_parking) {
+      amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
+    }
+    if (property.has_gym) {
+      amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
+    }
+    if (property.is_pet_friendly) {
+      amenities.push({ name: 'Pet-friendly', icon: <PawPrint className="w-3 h-3" /> });
+    }
     return amenities.slice(0, 3);
   };
 

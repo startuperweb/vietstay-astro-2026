@@ -12,7 +12,7 @@ import { format } from 'date-fns';
 import { 
   Search, MapPin, X, CalendarIcon, Users, Plus, Minus, Wifi, Car, Utensils,
   Tv, Dumbbell, Waves, Wind as AirConditioning, Building2 as Elevator, Sun,
-  Sparkles, Package, WashingMachine, Sofa
+  Sparkles, Package, WashingMachine, Sofa, PawPrint
 } from 'lucide-react';
 
 export interface SearchFilters {
@@ -66,6 +66,7 @@ const AMENITIES = [
   { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
   { id: 'is_airy', label: 'Airy', icon: AirConditioning },
   { id: 'is_bright', label: 'Bright', icon: Sun },
+  { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint }, // New pet-friendly amenity
 ];
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) => {

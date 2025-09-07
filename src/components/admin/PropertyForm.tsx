@@ -93,6 +93,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     is_furnished: true,
     has_washing_machine: false,
     has_air_conditioning: true,
+    is_pet_friendly: false, // New field
     wifi_speed: 'normal' as 'normal' | 'fast' | 'fiber',
     workspace_type: 'none' as 'none' | 'simple_desk' | 'ergonomic_setup',
     notes_private: '',
@@ -128,6 +129,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_furnished: property.is_furnished || true,
         has_washing_machine: property.has_washing_machine || false,
         has_air_conditioning: property.has_air_conditioning || true,
+        is_pet_friendly: property.is_pet_friendly || false, // New field
         wifi_speed: (property.wifi_speed as any) || 'normal',
         workspace_type: (property.workspace_type as any) || 'none',
         notes_private: property.notes_private || '',
@@ -219,6 +221,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_furnished: formData.is_furnished,
         has_washing_machine: formData.has_washing_machine,
         has_air_conditioning: formData.has_air_conditioning,
+        is_pet_friendly: formData.is_pet_friendly, // New field
         wifi_speed: formData.wifi_speed,
         workspace_type: formData.workspace_type,
         notes_private: formData.notes_private || null,
@@ -312,7 +315,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'has_parking', label: 'Parking' }, { key: 'has_elevator', label: 'Elevator' },
                   { key: 'has_washing_machine', label: 'Washing Machine' }, { key: 'has_tv', label: 'TV' },
                   { key: 'is_serviced', label: 'Serviced' }, { key: 'is_airy', label: 'Airy' },
-                  { key: 'is_bright', label: 'Bright' }, { key: 'is_featured', label: 'Featured Property' }
+                  { key: 'is_bright', label: 'Bright' }, { key: 'is_featured', label: 'Featured Property' },
+                  { key: 'is_pet_friendly', label: 'Pet-friendly' } // New pet-friendly checkbox
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
                     <Checkbox id={item.key} checked={formData[item.key as keyof typeof formData] as boolean} onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)} />

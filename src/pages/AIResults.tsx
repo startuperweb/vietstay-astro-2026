@@ -48,6 +48,8 @@ const AIResults = () => {
         bedrooms: searchParams.get('bedrooms') || 'Any',
         bathrooms: searchParams.get('bathrooms') || 'Any',
         amenities: searchParams.get('amenities')?.split(',') || [],
+        wifi_speed: searchParams.get('wifi_speed') || 'Any',
+        workspace_type: searchParams.get('workspace_type') || 'Any',
         checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
         checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
         guests: Number(searchParams.get('guests')) || 1,
@@ -59,21 +61,21 @@ const AIResults = () => {
   const performAISearch = async (query: string) => {
     setIsSearching(true);
     try {
-      const { data, error } = await supabase.functions.invoke('natural-language-search', {
-        body: { query }
-      });
-      if (error) throw error;
-      
-      const newParams = new URLSearchParams();
-      newParams.set('query', query);
-      newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
-      newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
-      setSearchParams(newParams, { replace: true });
-      setRefineQuery('');
+        const { data, error } = await supabase.functions.invoke('natural-language-search', {
+            body: { query }
+        });
+        if (error) throw error;
+        
+        const newParams = new URLSearchParams();
+        newParams.set('query', query);
+        newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
+        newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
+        setSearchParams(newParams, { replace: true });
+        setRefineQuery('');
     } catch (err: any) {
-      toast.error(err.message || 'Failed to perform search.');
+        toast.error(err.message || 'Failed to perform new search.');
     } finally {
-      setIsSearching(false);
+        setIsSearching(false);
     }
   };
 
