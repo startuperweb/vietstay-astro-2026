@@ -8,90 +8,66 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, X, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
+import { Loader2, X, Upload, ImageIcon } from 'lucide-react';
 import PropertyImageManager from '@/components/PropertyImageManager';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CalendarIcon } from 'lucide-react';
+import { format } from 'date-fns';
+import { TablesInsert, TablesUpdate } from '@/integrations/supabase/types';
 
-interface AdminProperty {
-  id: string;
-  title: string;
-  description?: string | null;
-  address?: string;
-  latitude?: number | null;
-  longitude?: number | null;
-  city: string;
-  area?: string | null;
-  monthly_rent_usd: number;
-  monthly_rent_vnd?: number;
-  deposit_usd?: number | null;
-  deposit_vnd?: number | null;
-  size_sqm?: number | null;
-  bedrooms: number;
-  bathrooms: number;
-  floor_number?: number | null;
-  status: 'available' | 'pending' | 'rented';
-  is_serviced?: boolean;
-  has_balcony?: boolean;
-  has_pool?: boolean;
-  has_gym?: boolean;
-  has_tv?: boolean;
-  has_kitchen?: boolean;
-  is_airy?: boolean;
-  is_bright?: boolean;
-  has_parking?: boolean;
-  has_elevator?: boolean;
-  is_furnished?: boolean;
-  has_washing_machine?: boolean;
-  has_air_conditioning?: boolean;
-  wifi_speed?: string;
-  workspace_type?: string;
-  notes_private?: string | null;
-  is_featured: boolean;
-  view_count?: number;
-  created_at: string;
-}
+type PropertyInsert = TablesInsert<'properties'>;
+type PropertyUpdate = TablesUpdate<'properties'>;
 
 interface PropertyFormProps {
-  property?: AdminProperty | null;
+  property?: Tables<'properties'> & { property_images: Tables<'property_images'>[] } | null;
   onClose: () => void;
   onSuccess: () => void;
 }
 
 const DA_NANG_WARDS = [
-  'An Hải', 'An Khê', 'Cẩm Lệ', 'Hải Châu', 'Hải Vân', 'Hòa Cường', 
-  'Hòa Khánh', 'Hòa Minh', 'Hòa Quý', 'Hòa Thuận Đông', 'Hòa Thuận Tây', 
-  'Hòa Xuân', 'Khuê Trung', 'Liên Chiểu', 'Nam Dương', 'Ngũ Hành Sơn', 
-  'Nại Hiên Đông', 'Phước Mỹ', 'Sơn Trà', 'Thạc Gián', 'Thạch Thang', 
-  'Thanh Khê', 'Vĩnh Trung',
+  'An Hai Bac', 'An Hai Dong', 'An Hai Tay', 'An Khe', 'Binh Hien', 'Binh Thuan', 
+  'Chinh Gian', 'Da Phuoc', 'Hai Chau I', 'Hai Chau II', 'Hoa An', 'Hoa Bac', 
+  'Hoa Chau', 'Hoa Cuong Bac', 'Hoa Cuong Nam', 'Hoa Hiep Bac', 'Hoa Hiep Nam', 
+  'Hoa Hiep Trung', 'Hoa Khanh Bac', 'Hoa Khanh Nam', 'Hoa Khe', 'Hoa Lien', 
+  'Hoa Minh', 'Hoa Nghia', 'Hoa Ninh', 'Hoa Phong', 'Hoa Phu', 'Hoa Phuoc', 
+  'Hoa Quy', 'Hoa Son', 'Hoa Tien', 'Hoa Tho Dong', 'Hoa Tho Tay', 'Hoa Trung', 
+  'Hoa Vang', 'Khai Thai', 'Khu My', 'Khu Trung', 'Man Thai', 'My An', 
+  'My Đuc', 'Nam Duong', 'Nai Hien Đong', 'Ngu Hanh Son', 'Phuoc My', 
+  'Tam Thuan', 'Tan Chinh', 'Tan Gian', 'Tan Thuan Đong', 'Tan Thuan Tay', 
+  'Thach Thang', 'Thanh Binh', 'Thanh Khe Dong', 'Thanh Khe Tay', 'Thanh Loc Đan', 
+  'Tho Quang', 'Thuan Phuoc', 'Tien Sa', 'Vinh Trung', 'Xuan Ha'
 ];
 
 const HOI_AN_WARDS = [
-  'Hội An',
-  'Thanh Châu',
-  'Thanh Hà',
+  'An Bang', 'Cam An', 'Cam Chau', 'Cam Ha', 'Cam Kim', 'Cam Nam', 
+  'Cam Pho', 'Cam Thanh', 'Cua Dai', 'Minh An', 'Son Phong', 'Tan An', 
+  'Thanh Ha'
 ];
 
+const USD_TO_VND_RATE = 25000;
+
 const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSuccess }) => {
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [imageFiles, setImageFiles] = useState<FileList | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
-  const { toast } = useToast();
   
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     address: '',
-    latitude: '',
-    longitude: '',
-    city: 'Da Nang',
+    city: 'Da Nang' as 'Da Nang' | 'Hoi An',
     area: '',
-    monthly_rent_usd: '0',
-    deposit_usd: '',
+    monthly_rent_vnd: '',
+    deposit_vnd: '',
     size_sqm: '',
     bedrooms: '1',
     bathrooms: '1',
     floor_number: '',
-    status: 'available',
+    status: 'available' as 'available' | 'pending' | 'rented' | 'available_from',
+    available_from: null as Date | null,
     is_serviced: false,
     has_balcony: false,
     has_pool: false,
@@ -105,8 +81,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     is_furnished: true,
     has_washing_machine: false,
     has_air_conditioning: true,
-    wifi_speed: 'normal',
-    workspace_type: 'none',
+    wifi_speed: 'normal' as 'normal' | 'fast' | 'fiber',
+    workspace_type: 'none' as 'none' | 'simple_desk' | 'ergonomic_setup',
     notes_private: '',
     is_featured: false
   });
@@ -117,74 +93,79 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         title: property.title,
         description: property.description || '',
         address: property.address || '',
-        latitude: property.latitude?.toString() || '',
-        longitude: property.longitude?.toString() || '',
-        city: property.city,
+        city: property.city as 'Da Nang' | 'Hoi An',
         area: property.area || '',
-        monthly_rent_usd: property.monthly_rent_usd.toString(),
-        deposit_usd: property.deposit_usd?.toString() || '',
+        monthly_rent_vnd: property.monthly_rent_vnd?.toString() || '',
+        deposit_vnd: property.deposit_vnd?.toString() || '',
         size_sqm: property.size_sqm?.toString() || '',
         bedrooms: property.bedrooms.toString(),
         bathrooms: property.bathrooms.toString(),
         floor_number: property.floor_number?.toString() || '',
-        status: property.status,
-        is_serviced: !!property.is_serviced,
-        has_balcony: !!property.has_balcony,
-        has_pool: !!property.has_pool,
-        has_gym: !!property.has_gym,
-        has_tv: !!property.has_tv,
-        has_kitchen: !!property.has_kitchen,
-        is_airy: !!property.is_airy,
-        is_bright: !!property.is_bright,
-        has_parking: !!property.has_parking,
-        has_elevator: !!property.has_elevator,
-        is_furnished: !!property.is_furnished,
-        has_washing_machine: !!property.has_washing_machine,
-        has_air_conditioning: !!property.has_air_conditioning,
-        wifi_speed: property.wifi_speed || 'normal',
-        workspace_type: property.workspace_type || 'none',
+        status: property.available_from ? 'available_from' : (property.status as any) || 'available',
+        available_from: property.available_from ? new Date(property.available_from) : null,
+        is_serviced: property.is_serviced || false,
+        has_balcony: property.has_balcony || false,
+        has_pool: property.has_pool || false,
+        has_gym: property.has_gym || false,
+        has_tv: property.has_tv || false,
+        has_kitchen: property.has_kitchen || true,
+        is_airy: property.is_airy || false,
+        is_bright: property.is_bright || false,
+        has_parking: property.has_parking || false,
+        has_elevator: property.has_elevator || false,
+        is_furnished: property.is_furnished || true,
+        has_washing_machine: property.has_washing_machine || false,
+        has_air_conditioning: property.has_air_conditioning || true,
+        wifi_speed: (property.wifi_speed as any) || 'normal',
+        workspace_type: (property.workspace_type as any) || 'none',
         notes_private: property.notes_private || '',
-        is_featured: !!property.is_featured
+        is_featured: property.is_featured || false
       });
-      fetchExistingImages(property.id);
+      setExistingImages(property.property_images || []);
     }
   }, [property]);
 
-  const fetchExistingImages = async (propertyId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('property_images')
-        .select('*')
-        .eq('property_id', propertyId)
-        .order('sort_order');
-
-      if (error) throw error;
-      setExistingImages(data || []);
-    } catch (error) {
-      console.error('Error fetching existing images:', error);
-    }
-  };
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value, type } = e.target;
-    if (type === 'checkbox') {
-      const checked = (e.target as HTMLInputElement).checked;
-      setFormData(prev => ({ ...prev, [name]: checked }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
-  };
-
-  const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({
-      ...prev, 
-      [name]: value,
-      ...(name === 'city' && { area: '' })
-    }));
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleCheckboxChange = (name: string, checked: boolean) => {
     setFormData(prev => ({ ...prev, [name]: checked }));
+  };
+
+  const handleSelectChange = (name: string, value: string) => {
+    const newFormData: any = { ...formData, [name]: value };
+    if (name === 'city') {
+        newFormData.area = '';
+    }
+    if (name === 'status' && value !== 'available_from') {
+        newFormData.available_from = null;
+    }
+    setFormData(newFormData);
+  };
+  
+  const handleDateChange = (date: Date | undefined) => {
+    setFormData(prev => ({ ...prev, available_from: date || null }));
+  };
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setImageFiles(Array.from(e.target.files));
+    }
+  };
+  
+  const uploadImages = async (propertyId: string) => {
+    for (const [index, file] of imageFiles.entries()) {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${propertyId}/${Date.now()}-${index}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage.from('property-images').upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage.from('property-images').getPublicUrl(fileName);
+      await supabase.from('property_images').insert({ property_id: propertyId, image_url: publicUrl, alt_text: formData.title, sort_order: index });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -192,29 +173,27 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setIsLoading(true);
 
     try {
-      const usdToVnd = 24000;
-      const rentUsd = parseFloat(formData.monthly_rent_usd) || 0;
-      const depositUsd = formData.deposit_usd ? parseFloat(formData.deposit_usd) : null;
-      const rentVnd = rentUsd * usdToVnd;
-      const depositVnd = depositUsd ? depositUsd * usdToVnd : null;
+      const rentVnd = parseInt(formData.monthly_rent_vnd) || 0;
+      const depositVnd = formData.deposit_vnd ? parseInt(formData.deposit_vnd) : null;
+      const rentUsd = Math.round(rentVnd / USD_TO_VND_RATE);
+      const depositUsd = depositVnd ? Math.round(depositVnd / USD_TO_VND_RATE) : null;
 
-      const propertyData = {
+      const propertyData: Omit<PropertyInsert, 'id' | 'created_at' | 'updated_at' | 'view_count' | 'latitude' | 'longitude'> = {
         title: formData.title,
         description: formData.description || null,
         address: formData.address,
-        latitude: formData.latitude ? parseFloat(formData.latitude) : null,
-        longitude: formData.longitude ? parseFloat(formData.longitude) : null,
-        city: formData.city as any,
-        area: (formData.area || null) as any,
-        monthly_rent_usd: rentUsd,
+        city: formData.city,
+        area: formData.area || null,
         monthly_rent_vnd: rentVnd,
-        deposit_usd: depositUsd,
+        monthly_rent_usd: rentUsd,
         deposit_vnd: depositVnd,
+        deposit_usd: depositUsd,
         size_sqm: formData.size_sqm ? parseInt(formData.size_sqm) : null,
         bedrooms: parseInt(formData.bedrooms),
         bathrooms: parseInt(formData.bathrooms),
         floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
-        status: formData.status as any,
+        status: formData.status === 'available_from' ? 'available' : formData.status,
+        available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
         is_serviced: formData.is_serviced,
         has_balcony: formData.has_balcony,
         has_pool: formData.has_pool,
@@ -228,275 +207,135 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_furnished: formData.is_furnished,
         has_washing_machine: formData.has_washing_machine,
         has_air_conditioning: formData.has_air_conditioning,
-        wifi_speed: formData.wifi_speed as any,
-        workspace_type: formData.workspace_type as any,
+        wifi_speed: formData.wifi_speed,
+        workspace_type: formData.workspace_type,
         notes_private: formData.notes_private || null,
         is_featured: formData.is_featured
       };
 
-      let propertyId: string;
+      let propertyId = property?.id;
 
       if (property) {
-        const { error } = await supabase.from('properties').update(propertyData).eq('id', property.id);
+        const { error } = await supabase.from('properties').update(propertyData as any).eq('id', property.id);
         if (error) throw error;
-        propertyId = property.id;
       } else {
-        const { data, error } = await supabase.from('properties').insert([propertyData]).select().single();
+        const { data, error } = await supabase.from('properties').insert(propertyData as any).select().single();
         if (error) throw error;
         propertyId = data.id;
       }
 
-      if (imageFiles && imageFiles.length > 0) {
-        await uploadImages(propertyId, imageFiles);
+      if (imageFiles.length > 0 && propertyId) {
+        await uploadImages(propertyId);
       }
 
-      toast({
-        title: "Success",
-        description: property ? "Property updated successfully" : "Property created successfully",
-      });
+      toast({ title: "Success", description: `Property ${property ? 'updated' : 'created'} successfully.` });
       onSuccess();
+
     } catch (error) {
       console.error('Error saving property:', error);
-      toast({
-        title: "Error saving property:",
-        description: (error as Error).message,
-        variant: "destructive",
-      });
+      toast({ title: "Error saving property", description: (error as Error).message, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
   };
-  
-  const uploadImages = async (propertyId: string, files: FileList) => {
-    const uploadPromises = Array.from(files).map(async (file, index) => {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${propertyId}/${Date.now()}-${index}.${fileExt}`;
-      
-      const { error: uploadError } = await supabase.storage
-        .from('property-images')
-        .upload(fileName, file);
 
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('property-images')
-        .getPublicUrl(fileName);
-
-      // Insert image record
-      const { error: insertError } = await supabase
-        .from('property_images')
-        .insert({
-          property_id: propertyId,
-          image_url: publicUrl,
-          alt_text: formData.title,
-          sort_order: index
-        });
-
-      if (insertError) throw insertError;
-    });
-
-    await Promise.all(uploadPromises);
-  };
+  const currentWards = formData.city === 'Da Nang' ? DA_NANG_WARDS : HOI_AN_WARDS;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
       <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
               <CardTitle>{property ? 'Edit Property' : 'Add New Property'}</CardTitle>
-              <CardDescription>
-                {property ? 'Update property details' : 'Fill in the property information'}
-              </CardDescription>
+              <CardDescription>Fill in all the details for the property listing.</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" onClick={onClose}><X className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
           </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
+            
+            {/* Basic Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title} onChange={handleInputChange} required /></div>
               <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description} onChange={handleInputChange} rows={3} /></div>
               <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address} onChange={handleInputChange} required /></div>
               <div>
                 <Label htmlFor="city">City *</Label>
-                <Select value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Da Nang">Da Nang</SelectItem>
-                    <SelectItem value="Hanoi">Hanoi</SelectItem>
-                    <SelectItem value="Ho Chi Minh City">Ho Chi Minh City</SelectItem>
-                    <SelectItem value="Hoi An">Hoi An</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Da Nang">Da Nang</SelectItem><SelectItem value="Hoi An">Hoi An</SelectItem></SelectContent></Select>
               </div>
               <div>
-                <Label htmlFor="area">Ward</Label>
-                {formData.city === 'Da Nang' ? (
-                  <Select value={formData.area || ''} onValueChange={(value) => handleSelectChange('area', value)}>
-                    <SelectTrigger><SelectValue placeholder="Select Ward" /></SelectTrigger>
-                    <SelectContent>
-                      {DA_NANG_WARDS.map((ward) => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                ) : formData.city === 'Hoi An' ? (
-                  <Select value={formData.area || ''} onValueChange={(value) => handleSelectChange('area', value)}>
-                    <SelectTrigger><SelectValue placeholder="Select Ward" /></SelectTrigger>
-                    <SelectContent>
-                      {HOI_AN_WARDS.map((ward) => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input id="area" name="area" value={formData.area} onChange={handleInputChange} placeholder="e.g., District, Ward" />
-                )}
+                <Label htmlFor="area">Area</Label>
+                <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}><SelectTrigger><SelectValue placeholder="Select an area" /></SelectTrigger><SelectContent>{currentWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}</SelectContent></Select>
               </div>
-              <div><Label htmlFor="monthly_rent_usd">Monthly Rent (USD) *</Label><Input id="monthly_rent_usd" name="monthly_rent_usd" type="number" value={formData.monthly_rent_usd} onChange={handleInputChange} required /></div>
-              <div><Label htmlFor="deposit_usd">Deposit (USD)</Label><Input id="deposit_usd" name="deposit_usd" type="number" value={formData.deposit_usd} onChange={handleInputChange} /></div>
-              <div>
-                <Label htmlFor="bedrooms">Bedrooms *</Label>
-                <Select value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1 Bedroom</SelectItem>
-                    <SelectItem value="2">2 Bedrooms</SelectItem>
-                    <SelectItem value="3">3 Bedrooms</SelectItem>
-                    <SelectItem value="4">4+ Bedrooms</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="bathrooms">Bathrooms *</Label>
-                <Select value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1 Bathroom</SelectItem>
-                    <SelectItem value="2">2 Bathrooms</SelectItem>
-                    <SelectItem value="3">3+ Bathrooms</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd} onChange={handleInputChange} required /></div>
+              <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
               <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
               <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
-              <div>
-                <Label htmlFor="wifi_speed">WiFi Speed</Label>
-                <Select value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="normal">Normal</SelectItem>
-                    <SelectItem value="fast">Fast</SelectItem>
-                    <SelectItem value="fiber">Fiber</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="workspace_type">Workspace Type</Label>
-                <Select value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">None</SelectItem>
-                    <SelectItem value="simple_desk">Simple Desk</SelectItem>
-                    <SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <div><Label htmlFor="wifi_speed">WiFi Speed</Label><Select name="wifi_speed" value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
+              <div><Label htmlFor="workspace_type">Workspace Type</Label><Select name="workspace_type" value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
               <div>
                 <Label htmlFor="status">Status</Label>
-                <Select value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="available">Available</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="rented">Rented</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>
               </div>
+              {formData.status === 'available_from' && (
+                <div>
+                  <Label>Available From Date</Label>
+                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(formData.available_from, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
+                </div>
+              )}
             </div>
+
             {/* Amenities */}
             <div>
               <Label className="text-base font-semibold">Amenities & Features</Label>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
                 {[
-                  { key: 'is_furnished', label: 'Furnished' },
-                  { key: 'has_kitchen', label: 'Kitchen' },
-                  { key: 'has_air_conditioning', label: 'Air Conditioning' },
-                  { key: 'has_balcony', label: 'Balcony' },
-                  { key: 'has_pool', label: 'Pool' },
-                  { key: 'has_gym', label: 'Gym' },
-                  { key: 'has_tv', label: 'TV' },
-                  { key: 'is_airy', label: 'Airy' },
-                  { key: 'is_bright', label: 'Bright' },
-                  { 'key': 'has_parking', 'label': 'Parking' },
-                  { 'key': 'has_elevator', 'label': 'Elevator' },
-                  { 'key': 'has_washing_machine', 'label': 'Washing Machine' },
-                  { 'key': 'is_serviced', 'label': 'Serviced' },
-                  { 'key': 'is_featured', 'label': 'Featured Property' }
+                  { key: 'is_furnished', label: 'Furnished' }, { key: 'has_kitchen', label: 'Kitchen' },
+                  { key: 'has_air_conditioning', label: 'Air Conditioning' }, { key: 'has_balcony', label: 'Balcony' },
+                  { key: 'has_pool', label: 'Pool' }, { key: 'has_gym', label: 'Gym' },
+                  { key: 'has_parking', label: 'Parking' }, { key: 'has_elevator', label: 'Elevator' },
+                  { key: 'has_washing_machine', label: 'Washing Machine' }, { key: 'has_tv', label: 'TV' },
+                  { key: 'is_serviced', label: 'Serviced' }, { key: 'is_airy', label: 'Airy' },
+                  { key: 'is_bright', label: 'Bright' }, { key: 'is_featured', label: 'Featured Property' }
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={item.key}
-                      checked={formData[item.key as keyof typeof formData] as boolean}
-                      onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)}
-                    />
-                    <Label htmlFor={item.key} className="text-sm">{item.label}</Label>
+                    <Checkbox id={item.key} checked={formData[item.key as keyof typeof formData] as boolean} onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)} />
+                    <Label htmlFor={item.key} className="text-sm font-medium">{item.label}</Label>
                   </div>
                 ))}
               </div>
             </div>
+
             {/* Images */}
             <div>
               <Label className="text-base font-semibold">Property Images</Label>
-              {property ? (
-                <div className="mt-4">
-                  <Button type="button" variant="outline" onClick={() => setShowImageManager(true)} className="gap-2">
-                    <ImageIcon className="w-4 h-4" />
-                    Manage Images ({existingImages.length})
-                  </Button>
-                </div>
-              ) : (
-                <div className="mt-4">
-                  <div className="border-2 border-dashed border-muted rounded-lg p-6">
-                    <div className="text-center">
-                      <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
-                      <div className="mt-4">
-                        <Label htmlFor="images" className="cursor-pointer">
-                          <span className="text-primary hover:text-primary/80">Upload images</span>
-                          <Input
-                            id="images"
-                            type="file"
-                            multiple
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => setImageFiles(e.target.files)}
-                          />
-                        </Label>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          PNG, JPG up to 5MB each.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+              {property && (<div className="mt-4"><Button type="button" variant="outline" onClick={() => setShowImageManager(true)} className="gap-2"><ImageIcon className="w-4 h-4" />Manage Images ({existingImages.length})</Button></div>)}
+              <div className="mt-4 border-2 border-dashed border-muted rounded-lg p-6 text-center">
+                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                <div className="mt-4"><Label htmlFor="images" className="relative cursor-pointer"><span className="text-primary hover:text-primary/80">Upload new images</span><Input id="images" type="file" multiple accept="image/*" className="sr-only" onChange={handleImageFileChange} /></Label><p className="text-xs text-muted-foreground mt-1">PNG, JPG up to 5MB each.</p></div>
+                {imageFiles.length > 0 && <div className="mt-2 text-sm text-green-600">{imageFiles.length} new image(s) selected</div>}
+              </div>
             </div>
-            <div className="md:col-span-2"><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private} onChange={handleInputChange} rows={3} /></div>
-            <div className="flex justify-end space-x-4">
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{property ? 'Updating...' : 'Creating...'}</> : (property ? 'Update Property' : 'Create Property')}
-              </Button>
-            </div>
+
+            {/* Private Notes */}
+            <div><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private} onChange={handleInputChange} rows={3} /></div>
+
+            {/* Actions */}
+            <div className="flex justify-end space-x-4"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={isLoading}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{property ? 'Updating...' : 'Creating...'}</> : (property ? 'Update Property' : 'Create Property')}</Button></div>
           </form>
         </CardContent>
       </Card>
 
       {property && (
-        <PropertyImageManager
-          isOpen={showImageManager}
-          onClose={() => setShowImageManager(false)}
-          propertyId={property.id}
-          images={existingImages}
-          onImagesUpdate={() => fetchExistingImages(property.id)}
-        />
+        <PropertyImageManager isOpen={showImageManager} onClose={() => setShowImageManager(false)} propertyId={property.id} images={existingImages} onImagesUpdate={() => {
+            // This assumes onImagesUpdate in the child component will trigger a data refresh via `onSuccess` or similar
+            setShowImageManager(false);
+            onSuccess();
+        }} />
       )}
     </div>
   );
