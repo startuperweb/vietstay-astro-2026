@@ -31,14 +31,14 @@ serve(async (req) => {
 
     **IMPORTANT INSTRUCTIONS:**
     1.  **Respond ONLY with a valid JSON object.** Do not wrap it in markdown or add any other text.
-    2.  **CITY PRIORITY:** If a city is mentioned (e.g., "Hoi An", "Da Nang"), you MUST set that as the primary and ONLY 'city' filter. Use one of these exact values: "Da Nang", "Hoi An".
-    3.  **PRICE HANDLING (CRITICAL):**
+    2.  **CITY PRIORITY:** If a city is mentioned (e.g., "Hoi An", "Da Nang"), you MUST set that as the primary and ONLY 'city' filter.
+    3.  **PRICE HANDLING (VND):**
         - The user will specify the price in Vietnamese Dong (VND, Đồng, triệu, tr).
-        - **Your final JSON output for min_price_vnd and max_price_vnd MUST be in VND.**
-        - If the user says "under 10 million vnd" or "dưới 10 triệu", you must set \`{"max_price_vnd": 10000000}\`.
-        - If the user says "from 5 to 7 triệu", you must set \`{"min_price_vnd": 5000000, "max_price_vnd": 7000000}\`.
-        - If the user uses USD ($), assume a rate of 25,000 VND per USD. e.g., "$400" -> \`{"max_price_vnd": 10000000}\`.
-    4.  **AMENITY MAPPING:** Map user terms to their exact database values:
+        - Your final JSON output for min_price_vnd and max_price_vnd MUST be in VND.
+        - "under 10 million vnd" -> \`{"max_price_vnd": 10000000}\`.
+        - "from 5 to 7 triệu" -> \`{"min_price_vnd": 5000000, "max_price_vnd": 7000000}\`.
+        - If USD ($) is used, assume 25,000 VND per USD. e.g., "$400" -> \`{"max_price_vnd": 10000000}\`.
+    4.  **AMENITY MAPPING:** Map user terms to their exact database values.
         - "fast internet", "strong wifi" -> "wifi_fast"
         - "pool" -> "has_pool"
         - "gym" -> "has_gym"
@@ -53,7 +53,9 @@ serve(async (req) => {
         - "washing machine" -> "has_washing_machine"
         - "serviced" -> "is_serviced"
         - "air conditioning", "ac" -> "has_air_conditioning"
-    5.  **KEYWORD HANDLING:** Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view"). DO NOT use generic housing types (e.g., 'apartment', 'house') as keywords.
+    5.  **KEYWORD HANDLING (CRITICAL):**
+        - Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view").
+        - **NEVER, under any circumstances, include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in the 'location_keywords' array.** This is a strict rule.
 
     Available filter parameters:
     - city: string (one of "Da Nang", "Hoi An")
@@ -62,9 +64,6 @@ serve(async (req) => {
     - bedrooms: number
     - amenities: array of strings
     - location_keywords: array of strings
-
-    **Step 1: Create the "filters" object.**
-    **Step 2: Create the "understanding" message.**
     `;
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
@@ -96,8 +95,8 @@ serve(async (req) => {
     const { filters, understanding } = parsedResponse;
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
 
+    // Apply strict filters first
     if (filters.city) queryBuilder = queryBuilder.eq('city', filters.city);
-    // Corrected to filter by VND
     if (filters.min_price_vnd) queryBuilder = queryBuilder.gte('monthly_rent_vnd', filters.min_price_vnd);
     if (filters.max_price_vnd) queryBuilder = queryBuilder.lte('monthly_rent_vnd', filters.max_price_vnd);
     if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
@@ -109,8 +108,9 @@ serve(async (req) => {
       });
     }
 
+    // Apply fuzzy keyword search ON TOP of strict filters
     if (filters.location_keywords && Array.isArray(filters.location_keywords) && filters.location_keywords.length > 0) {
-      const keywordFilters = filters.location_keywords.map(kw => `or(description.ilike.%${kw}%,title.ilike.%${kw}%)`).join(',');
+      const keywordFilters = filters.location_keywords.map(kw => `(title.ilike.%${kw}% OR description.ilike.%${kw}%)`).join(',');
       queryBuilder = queryBuilder.or(keywordFilters);
     }
 
