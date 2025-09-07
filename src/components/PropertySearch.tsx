@@ -158,14 +158,25 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input placeholder="Search properties, neighborhoods..." value={filters.query} onChange={(e) => handleInputChange('query', e.target.value)} className="pl-10 h-12 text-base" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div className="md:col-span-1">
-              <Label className="text-sm font-medium text-foreground mb-2 block"><MapPin className="inline w-4 h-4 mr-1" />City</Label>
-              <Select value={filters.city} onValueChange={handleCityChange}>
-                <SelectTrigger><SelectValue placeholder="Select city" /></SelectTrigger>
-                <SelectContent>{CITIES.map(city => (<SelectItem key={city} value={city}>{city}</SelectItem>))}</SelectContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label className="text-sm font-medium text-foreground mb-2 block">
+                <MapPin className="inline w-4 h-4 mr-1" />
+                City
+              </label>
+              <Select value={filters.city} onValueChange={(value) => handleInputChange('city', value)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select city" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CITIES.map(city => (
+                    <SelectItem key={city} value={city}>{city}</SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div className="md:col-span-4 grid grid-cols-1 sm:grid-cols-4 gap-4">
               <Popover>
                 <PopoverTrigger asChild><Button variant="outline" className={cn("justify-start text-left font-normal h-10", !filters.checkIn && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}</Button></PopoverTrigger>

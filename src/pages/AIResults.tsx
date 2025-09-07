@@ -18,31 +18,33 @@ const AIResults = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [aiProperties, setAiProperties] = useState<any[]>([]);
   const [aiUnderstanding, setAiUnderstanding] = useState<string>('');
-  const [isAiMode, setIsAiMode] = useState(false); // Default to false
+  const [originalQuery, setOriginalQuery] = useState<string>('');
+  const [isAiMode, setIsAiMode] = useState(false);
 
   useEffect(() => {
+    const aiQuery = searchParams.get('query');
+    const aiPropertiesData = searchParams.get('properties');
+    const aiUnderstandingData = searchParams.get('understanding');
     const searchType = searchParams.get('type');
-    
-    // AI Search Path
-    if (searchParams.get('properties')) {
+
+    if (aiPropertiesData) {
       try {
-        setAiProperties(JSON.parse(decodeURIComponent(searchParams.get('properties')!)));
-        setAiUnderstanding(searchParams.get('understanding') || '');
+        setAiProperties(JSON.parse(decodeURIComponent(aiPropertiesData)));
+        setAiUnderstanding(aiUnderstandingData || '');
+        setOriginalQuery(aiQuery || '');
         setIsAiMode(true);
       } catch (e) {
         console.error("Failed to parse AI properties from URL", e);
         toast.error("Could not load AI search results.");
         navigate('/');
       }
-    } 
-    // Manual Search Path
-    else if (searchType === 'manual') {
+    } else if (searchType === 'manual') {
       setIsAiMode(false);
       const filters: SearchFilters = {
         query: searchParams.get('query') || '',
         city: searchParams.get('city') || 'Both Cities',
         area: searchParams.get('area') || '',
-        priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [200, 2000],
+        priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
         bedrooms: searchParams.get('bedrooms') || 'Any',
         bathrooms: searchParams.get('bathrooms') || 'Any',
         amenities: searchParams.get('amenities')?.split(',') || [],
@@ -54,43 +56,42 @@ const AIResults = () => {
     }
   }, [searchParams, navigate, searchProperties]);
 
-  const handleRefineSearch = async (query: string) => {
-    if (!query.trim()) return;
-
+  const handleAISearch = async (query: string) => {
     setIsSearching(true);
     try {
-      const payload = {
-        message: query,
-        propertyIds: (isAiMode ? aiProperties : manualProperties).map(p => p.id)
-      };
-
-      const { data, error } = await supabase.functions.invoke('natural-language-search', { body: payload });
-      if (error) throw error;
-      
-      const newParams = new URLSearchParams();
-      newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
-      newParams.set('understanding', data.understanding || `Refined results for: "${query}"`);
-      setSearchParams(newParams);
+        const { data, error } = await supabase.functions.invoke('natural-language-search', {
+            body: { query }
+        });
+        if (error) throw error;
+        
+        const newParams = new URLSearchParams();
+        newParams.set('query', query);
+        newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
+        newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
+        setSearchParams(newParams, { replace: true });
 
     } catch (err: any) {
-      toast.error(err.message || 'Failed to refine search.');
+        toast.error(err.message || 'Failed to perform new search.');
     } finally {
-      setIsSearching(false);
+        setIsSearching(false);
     }
+  };
+
+  const handleRefineWithSuggestion = (suggestion: string) => {
+    const combinedQuery = `${originalQuery}, ${suggestion}`;
+    handleAISearch(combinedQuery);
   };
 
   const handleManualSearch = (filters: SearchFilters) => {
     const newParams = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
-      if (value) {
-        if (Array.isArray(value)) {
-          if (value.length > 0) {
-            newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
-          }
-        } else {
-          newParams.append(key, value.toString());
+        if (value) {
+            if (Array.isArray(value)) {
+                if (value.length > 0) newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
+            } else {
+                newParams.append(key, value.toString());
+            }
         }
-      }
     });
     newParams.append('type', 'manual');
     setSearchParams(newParams);
@@ -106,33 +107,40 @@ const AIResults = () => {
           <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="flex items-center gap-2 mb-6"><ArrowLeft className="w-4 h-4" />Back to Home</Button>
 
           <div className="max-w-4xl mx-auto">
-            {isAiMode && (
-              <>
-                <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
-                {aiUnderstanding && (
-                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-8">
-                    <div className="flex items-center gap-2 mb-2"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
-                    <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
-                  </div>
-                )}
-              </>
-            )}
-
-            {!isAiMode && <h1 className="text-xl font-semibold mb-4">Search Results</h1>}
+            <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
             
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-              <Input placeholder="Refine results... e.g., 'with a balcony' or 'under $800'" value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch(refineQuery)} disabled={isSearching}/>
-              <Button variant="outline" onClick={() => handleRefineSearch(refineQuery)} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Input placeholder={originalQuery || "Refine your search..."} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleAISearch(`${originalQuery}, ${refineQuery}`)} disabled={isSearching}/>
+              <Button variant="outline" onClick={() => handleAISearch(`${originalQuery}, ${refineQuery}`)} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
+              <Button onClick={() => handleAISearch(refineQuery)} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Searching...</> : 'New Search'}</Button>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 mt-4">
+              {[
+                'Add balcony view', 'Near restaurants', 'Swimming pool', 'Under 10 million VND', 'Pet-friendly'
+              ].map((suggestion) => (
+                <Button key={suggestion} variant="ghost" size="sm" className="text-xs" onClick={() => handleRefineWithSuggestion(suggestion)} disabled={isSearching}>
+                  + {suggestion}
+                </Button>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
+      {isAiMode && aiUnderstanding && (
+        <div className="container mx-auto px-4 py-6">
+            <div className="max-w-4xl mx-auto bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-2"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
+                <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
+            </div>
+        </div>
+      )}
+
       <section className="py-8">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
-              <h3 className="text-lg font-semibold mb-4">Search Filters</h3>
+              <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
               <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} />
             </div>
           </div>

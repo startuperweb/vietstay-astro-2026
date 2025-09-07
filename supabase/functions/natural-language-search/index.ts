@@ -22,7 +22,7 @@ serve(async (req) => {
 
     const { query: message } = await req.json();
     if (!message || typeof message !== 'string') {
-      throw new Error('"message" is required and must be a string');
+      throw new Error('"query" is required and must be a string');
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -31,12 +31,18 @@ serve(async (req) => {
 
     **IMPORTANT INSTRUCTIONS:**
     1.  **Respond ONLY with a valid JSON object.** Do not wrap it in markdown or add any other text.
-    2.  **CITY PRIORITY:** If a city is explicitly mentioned (e.g., "Hoi An", "Da Nang"), you MUST set that as the primary and ONLY 'city' filter. Use one of these exact values: "Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An". Correct user input like "da nang" to "Da Nang".
-    3.  **AMENITY MAPPING:** Map user amenity terms to their exact database values. Specifically:
-        - "fast internet", "strong wifi", "very fast internet" -> "wifi_fast"
-        - "pool", "swimming" -> "has_pool"
-        - "gym", "fitness" -> "has_gym"
-        - "parking", "car" -> "has_parking"
+    2.  **CITY PRIORITY:** If a city is mentioned (e.g., "Hoi An", "Da Nang"), you MUST set that as the primary and ONLY 'city' filter. Use one of these exact values: "Da Nang", "Hoi An".
+    3.  **PRICE HANDLING (CRITICAL):**
+        - The user will specify the price in Vietnamese Dong (VND, Đồng, triệu, tr).
+        - **Your final JSON output for min_price_vnd and max_price_vnd MUST be in VND.**
+        - If the user says "under 10 million vnd" or "dưới 10 triệu", you must set \`{"max_price_vnd": 10000000}\`.
+        - If the user says "from 5 to 7 triệu", you must set \`{"min_price_vnd": 5000000, "max_price_vnd": 7000000}\`.
+        - If the user uses USD ($), assume a rate of 25,000 VND per USD. e.g., "$400" -> \`{"max_price_vnd": 10000000}\`.
+    4.  **AMENITY MAPPING:** Map user terms to their exact database values:
+        - "fast internet", "strong wifi" -> "wifi_fast"
+        - "pool" -> "has_pool"
+        - "gym" -> "has_gym"
+        - "parking" -> "has_parking"
         - "furnished" -> "is_furnished"
         - "kitchen" -> "has_kitchen"
         - "tv" -> "has_tv"
@@ -46,26 +52,19 @@ serve(async (req) => {
         - "elevator" -> "has_elevator"
         - "washing machine" -> "has_washing_machine"
         - "serviced" -> "is_serviced"
-        - "air conditioning", "ac", "aircon" -> "has_air_conditioning"
-    4.  **KEYWORD HANDLING:** Your primary job is to extract filters like city, amenities, and price. After this, analyze the remaining terms. Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view"). **CRITICALLY, do NOT use generic housing types (e.g., 'apartment', 'house', 'studio', 'property') or their misspellings as keywords.**
+        - "air conditioning", "ac" -> "has_air_conditioning"
+    5.  **KEYWORD HANDLING:** Use only descriptive or location-specific phrases for 'location_keywords' (e.g., "beach", "quiet", "river view"). DO NOT use generic housing types (e.g., 'apartment', 'house') as keywords.
 
     Available filter parameters:
-    - city: string (one of "Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An")
-    - min_price: number (in USD)
-    - max_price: number (in USD)
+    - city: string (one of "Da Nang", "Hoi An")
+    - min_price_vnd: number
+    - max_price_vnd: number
     - bedrooms: number
     - amenities: array of strings
     - location_keywords: array of strings
 
-    **Step 1: Create the "filters" object based on the user's query.**
-    **Step 2: Create the "understanding" message.** This is a single sentence explaining the search you performed.
-
-    Examples:
-    User: "da nang apartment with strong wifi"
-    Response: {"filters": {"city": "Da Nang", "amenities": ["wifi_fast"]}, "understanding": "Here are apartments in Da Nang with strong wifi."}
-
-    User: "quiet 2 bedroom property in Hoi An near the beach under $1200"
-    Response: {"filters": {"city": "Hoi An", "bedrooms": 2, "max_price": 1200, "location_keywords": ["quiet", "beach"]}, "understanding": "Here are 2-bedroom properties in Hoi An near the beach under $1200."}
+    **Step 1: Create the "filters" object.**
+    **Step 2: Create the "understanding" message.**
     `;
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
@@ -76,17 +75,12 @@ serve(async (req) => {
       body: JSON.stringify({
         contents: [{ parts: [{ text: fullPrompt }] }],
         generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 1000,
-          responseMimeType: 'application/json',
+          temperature: 0.1, maxOutputTokens: 1000, responseMimeType: 'application/json',
         }
       }),
     });
 
-    if (!aiResponse.ok) {
-      const errorText = await aiResponse.text();
-      throw new Error(`Google AI API error: ${aiResponse.status} ${errorText}`);
-    }
+    if (!aiResponse.ok) throw new Error(`Google AI API error: ${aiResponse.status} ${await aiResponse.text()}`);
 
     const aiData = await aiResponse.json();
     const jsonResponse = aiData.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
@@ -94,49 +88,33 @@ serve(async (req) => {
 
     let parsedResponse;
     try {
-      let cleanedJson = jsonResponse.replace(/```json|```/g, '').trim();
-      parsedResponse = JSON.parse(cleanedJson);
+      parsedResponse = JSON.parse(jsonResponse.replace(/```json|```/g, '').trim());
     } catch (e) {
-      console.error("Failed to parse AI JSON response:", jsonResponse);
       throw new Error("The AI failed to return valid search criteria.");
     }
 
     const { filters, understanding } = parsedResponse;
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)').eq('status', 'available');
 
-    if (filters.city) {
-      queryBuilder = queryBuilder.eq('city', filters.city);
-    }
-    if (filters.min_price) {
-      queryBuilder = queryBuilder.gte('monthly_rent_usd', filters.min_price);
-    }
-    if (filters.max_price) {
-      queryBuilder = queryBuilder.lte('monthly_rent_usd', filters.max_price);
-    }
-    if (filters.bedrooms) {
-      queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
-    }
+    if (filters.city) queryBuilder = queryBuilder.eq('city', filters.city);
+    // Corrected to filter by VND
+    if (filters.min_price_vnd) queryBuilder = queryBuilder.gte('monthly_rent_vnd', filters.min_price_vnd);
+    if (filters.max_price_vnd) queryBuilder = queryBuilder.lte('monthly_rent_vnd', filters.max_price_vnd);
+    if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
     
     if (filters.amenities && Array.isArray(filters.amenities)) {
       filters.amenities.forEach(amenity => {
-        if (amenity === 'wifi_fast') {
-          queryBuilder = queryBuilder.in('wifi_speed', ['fast', 'fiber']);
-        } else {
-          queryBuilder = queryBuilder.eq(amenity, true);
-        }
+        if (amenity === 'wifi_fast') queryBuilder = queryBuilder.in('wifi_speed', ['fast', 'fiber']);
+        else queryBuilder = queryBuilder.eq(amenity, true);
       });
     }
 
-    // Correctly handle multiple keywords with AND logic using a single .or() call
     if (filters.location_keywords && Array.isArray(filters.location_keywords) && filters.location_keywords.length > 0) {
-      const keywordFilters = filters.location_keywords.map(keyword => 
-        `or(description.ilike.%${keyword}%,title.ilike.%${keyword}%)`
-      ).join(',');
+      const keywordFilters = filters.location_keywords.map(kw => `or(description.ilike.%${kw}%,title.ilike.%${kw}%)`).join(',');
       queryBuilder = queryBuilder.or(keywordFilters);
     }
 
     const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
-
     if (error) throw error;
 
     return new Response(JSON.stringify({
