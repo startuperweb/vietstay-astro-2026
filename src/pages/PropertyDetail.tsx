@@ -325,14 +325,11 @@ const PropertyDetail = () => {
               <CardContent className="p-6">
                 <div className="text-center mb-6">
                   <div className="text-3xl font-bold text-primary">
-                    ${property.monthly_rent_usd}
+                    {property.monthly_rent_vnd.toLocaleString('vi-VN')} VND
                   </div>
-                  <div className="text-sm text-muted-foreground">
-                    ≈ {property.monthly_rent_vnd.toLocaleString()} VND / month
-                  </div>
-                  {property.deposit_usd && (
+                  {property.deposit_vnd && (
                     <div className="text-sm text-muted-foreground mt-2">
-                      Deposit: ${property.deposit_usd}
+                      Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND
                     </div>
                   )}
                 </div>

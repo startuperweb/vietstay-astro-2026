@@ -12,6 +12,7 @@ interface Property {
   area: string | null;
   address: string;
   monthly_rent_usd: number;
+  monthly_rent_vnd: number;
   bedrooms: number;
   bathrooms: number;
   size_sqm: number | null;
@@ -56,6 +57,10 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
   const primaryImage = property.property_images?.[0]?.image_url || '/placeholder.svg';
   const location = property.area ? `${property.area}, ${property.city}` : property.city;
 
+  // Format VND for display (e.g., 12,500,000 -> 12.5M)
+  const formattedVndShort = `${(property.monthly_rent_vnd / 1000000).toFixed(1)}M VND`;
+  const formattedVndLong = `${property.monthly_rent_vnd.toLocaleString('en-US')} VND`;
+
   return (
     <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer"
           onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
@@ -71,7 +76,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
           </Badge>
         )}
         <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
-          <span className="text-white text-xs font-medium">${property.monthly_rent_usd}/mo</span>
+          <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
         </div>
       </div>
       
@@ -120,7 +125,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
 
           <div className="flex items-center justify-between pt-4">
             <div>
-              <span className="text-2xl font-bold text-primary">${property.monthly_rent_usd}</span>
+              <span className="text-2xl font-bold text-primary">{formattedVndLong}</span>
               <span className="text-muted-foreground text-sm">/month</span>
             </div>
             <Button variant="outline" className="hover:bg-primary hover:text-white transition-colors">
