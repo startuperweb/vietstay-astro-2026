@@ -10,20 +10,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import PropertyForm from '@/components/admin/PropertyForm';
 import InquiryManagement from '@/components/admin/InquiryManagement';
+import { Tables } from '@/integrations/supabase/types';
 
-interface AdminProperty {
-  id: string;
-  title: string;
-  city: string;
-  area: string | null;
-  monthly_rent_usd: number;
-  bedrooms: number;
-  bathrooms: number;
-  status: 'available' | 'pending' | 'rented';
-  is_featured: boolean;
-  view_count: number;
-  created_at: string;
-}
+type AdminProperty = Tables<'properties'>;
 
 interface Inquiry {
   id: string;
@@ -95,7 +84,7 @@ const Admin = () => {
     try {
       const { data, error } = await supabase
         .from('inquiries')
-        .select('*, property:properties(title)') // Correctly fetches related property title
+        .select('*, property:properties(title)')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setInquiries(data as Inquiry[] || []);
@@ -107,31 +96,24 @@ const Admin = () => {
 
   const fetchStats = async () => {
     try {
-      const [propertiesData, inquiriesData] = await Promise.all([
-        supabase.from('properties').select('status', { count: 'exact' }),
-        supabase.from('inquiries').select('status', { count: 'exact' })
-      ]);
-      const totalProperties = propertiesData.count || 0;
-      const availableProperties = propertiesData.data?.filter(p => p.status === 'available').length || 0;
-      const totalInquiries = inquiriesData.count || 0;
-      const newInquiries = inquiriesData.data?.filter(i => i.status === 'new').length || 0;
-      setStats({ totalProperties, availableProperties, totalInquiries, newInquiries });
+      const { data: propertiesData, count: totalProperties } = await supabase.from('properties').select('status', { count: 'exact' });
+      const { count: totalInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' });
+      const { count: newInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' }).eq('status', 'new');
+      
+      const availableProperties = propertiesData?.filter(p => p.status === 'available').length || 0;
+      setStats({ totalProperties: totalProperties ?? 0, availableProperties, totalInquiries: totalInquiries ?? 0, newInquiries: newInquiries ?? 0 });
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
   };
 
-  const handleDataRefresh = () => {
-    fetchAllData();
-  }
-
   const handleDeleteProperty = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this property?')) return;
+    if (!confirm('Are you sure you want to delete this property? This action cannot be undone.')) return;
     try {
       const { error } = await supabase.from('properties').delete().eq('id', id);
       if (error) throw error;
       toast({ title: "Property deleted successfully" });
-      handleDataRefresh();
+      fetchAllData();
     } catch (error) {
       toast({ title: "Failed to delete property", variant: "destructive" });
     }
@@ -146,8 +128,8 @@ const Admin = () => {
     }
   };
 
-  if (loading) {
-    return <div className="min-h-screen bg-gradient-subtle flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  if (loading || dataLoading) {
+    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 
   if (!isAdmin) return null;
@@ -161,10 +143,10 @@ const Admin = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <Card><CardContent className="flex items-center p-6"><Building className="h-8 w-8 text-primary mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Properties</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalProperties}</p></div></CardContent></Card>
-          <Card><CardContent className="flex items-center p-6"><Eye className="h-8 w-8 text-green-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Available</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.availableProperties}</p></div></CardContent></Card>
-          <Card><CardContent className="flex items-center p-6"><MessageSquare className="h-8 w-8 text-blue-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Inquiries</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.totalInquiries}</p></div></CardContent></Card>
-          <Card><CardContent className="flex items-center p-6"><Users className="h-8 w-8 text-orange-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">New Inquiries</p><p className="text-2xl font-bold">{dataLoading ? <Loader2 className='h-5 w-5 animate-spin'/> : stats.newInquiries}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><Building className="h-8 w-8 text-primary mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Properties</p><p className="text-2xl font-bold">{stats.totalProperties}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><Eye className="h-8 w-8 text-green-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Available</p><p className="text-2xl font-bold">{stats.availableProperties}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><MessageSquare className="h-8 w-8 text-blue-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">Total Inquiries</p><p className="text-2xl font-bold">{stats.totalInquiries}</p></div></CardContent></Card>
+          <Card><CardContent className="flex items-center p-6"><Users className="h-8 w-8 text-orange-600 mr-4" /><div><p className="text-sm font-medium text-muted-foreground">New Inquiries</p><p className="text-2xl font-bold">{stats.newInquiries}</p></div></CardContent></Card>
         </div>
 
         <Tabs defaultValue="properties" onValueChange={setActiveTab}>
@@ -176,7 +158,7 @@ const Admin = () => {
           <TabsContent value="properties" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-semibold">Property Management</h2>
-              <Button onClick={() => setShowPropertyForm(true)}><Plus className="mr-2 h-4 w-4" />Add Property</Button>
+              <Button onClick={() => { setEditingProperty(null); setShowPropertyForm(true); }}><Plus className="mr-2 h-4 w-4" />Add Property</Button>
             </div>
             <div className="grid gap-4">
               {properties.map((property) => (
@@ -190,9 +172,9 @@ const Admin = () => {
                         </div>
                         <p className="text-sm text-muted-foreground mb-2">{property.area ? `${property.area}, ` : ''}{property.city}</p>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span>${property.monthly_rent_usd}/month</span>
+                          <span className="font-medium text-primary">{(property.monthly_rent_vnd ?? 0).toLocaleString('vi-VN')} VND/month</span>
                           <span>{property.bedrooms} bed, {property.bathrooms} bath</span>
-                          <Badge className={getStatusColor(property.status)}>{property.status}</Badge>
+                          <Badge className={getStatusColor(property.status ?? '')}>{property.status}</Badge>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -215,7 +197,7 @@ const Admin = () => {
           <PropertyForm
             property={editingProperty}
             onClose={() => { setShowPropertyForm(false); setEditingProperty(null); }}
-            onSuccess={() => { setShowPropertyForm(false); setEditingProperty(null); handleDataRefresh(); }}
+            onSuccess={() => { setShowPropertyForm(false); setEditingProperty(null); fetchAllData(); }}
           />
         )}
       </div>
