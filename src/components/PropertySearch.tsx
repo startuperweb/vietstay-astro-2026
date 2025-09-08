@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -37,19 +37,23 @@ interface PropertySearchProps {
 
 const CITIES = ['Da Nang', 'Hoi An', 'All Cities'];
 
-const DA_NANG_WARDS = [
-  'All of Da Nang', 'An Hải', 'An Khê', 'Cẩm Lệ', 'Hải Châu', 'Hải Vân', 'Hòa Cường', 
-  'Hòa Khánh', 'Hòa Minh', 'Hòa Quý', 'Hòa Thuận Đông', 'Hòa Thuận Tây', 'Hòa Xuân', 
-  'Khuê Trung', 'Liên Chiểu', 'Nam Dương', 'Ngũ Hành Sơn', 'Nại Hiên Đông', 
-  'Phước Mỹ', 'Sơn Trà', 'Thạc Gián', 'Thạch Thang', 'Thanh Khê', 'Vĩnh Trung'
-];
+const DA_NANG_AREAS = {
+  'Beach Side': ['Sơn Trà', 'Ngũ Hành Sơn'],
+  'City Side': ['Hải Châu', 'Thanh Khê'],
+  'Others': [
+    'An Hải', 'An Khê', 'Cẩm Lệ', 'Hải Vân', 'Hòa Cường', 'Hòa Khánh', 
+    'Hòa Minh', 'Hòa Quý', 'Hòa Thuận Đông', 'Hòa Thuận Tây', 'Hòa Xuân', 
+    'Khuê Trung', 'Liên Chiểu', 'Nam Dương', 'Nại Hiên Đông', 'Phước Mỹ', 
+    'Thạc Gián', 'Thạch Thang', 'Vĩnh Trung'
+  ]
+};
 
-const HOI_AN_WARDS = [ 'All of Hoi An', 'Hội An', 'Thanh Châu', 'Thanh Hà' ];
+const HOI_AN_WARDS = [ 'All Wards', 'Hội An', 'Thanh Châu', 'Thanh Hà' ];
 
 const AREAS: { [key: string]: string[] } = {
-  'Da Nang': DA_NANG_WARDS,
+  'Da Nang': Object.values(DA_NANG_AREAS).flat(),
   'Hoi An': HOI_AN_WARDS,
-  'All Cities': ['All Areas']
+  'All Cities': ['All Wards']
 };
 
 const AMENITIES = [
@@ -66,25 +70,17 @@ const AMENITIES = [
   { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
   { id: 'is_airy', label: 'Airy', icon: AirConditioning },
   { id: 'is_bright', label: 'Bright', icon: Sun },
-  { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint }, // New pet-friendly amenity
+  { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
 ];
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) => {
   const [filters, setFilters] = useState<SearchFilters>({
-    query: '',
-    city: 'All Cities',
-    area: 'All Areas',
-    priceRange: [1000000, 50000000],
-    bedrooms: 'Any',
-    bathrooms: 'Any',
-    amenities: [],
-    wifi_speed: 'Any',
-    workspace_type: 'Any',
-    checkIn: null,
-    checkOut: null,
-    guests: 1
+    query: '', city: 'All Cities', area: 'All Wards', priceRange: [1000000, 50000000],
+    bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
+    checkIn: null, checkOut: null, guests: 1
   });
-
+  
+  const [daNangArea, setDaNangArea] = useState('All');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const handleInputChange = (field: keyof SearchFilters, value: any) => {
@@ -92,8 +88,14 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
   };
 
   const handleCityChange = (city: string) => {
-    setFilters(prev => ({ ...prev, city, area: city === 'All Cities' ? 'All Areas' : `All of ${city}` }));
+    setFilters(prev => ({ ...prev, city, area: 'All Wards' }));
+    setDaNangArea('All');
   }
+
+  const handleDaNangAreaChange = (area: string) => {
+    setDaNangArea(area);
+    setFilters(prev => ({ ...prev, area: 'All Wards' })); // Reset ward selection
+  };
 
   const toggleAmenity = (amenityId: string) => {
     setFilters(prev => ({
@@ -106,16 +108,29 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
 
   const clearFilters = () => {
     const clearedFilters: SearchFilters = {
-      query: '', city: 'All Cities', area: 'All Areas', priceRange: [1000000, 50000000],
+      query: '', city: 'All Cities', area: 'All Wards', priceRange: [1000000, 50000000],
       bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
       checkIn: null, checkOut: null, guests: 1
     };
     setFilters(clearedFilters);
+    setDaNangArea('All');
     onSearch(clearedFilters);
   };
 
   const handleSearch = () => onSearch(filters);
-  const selectedAreas = filters.city ? AREAS[filters.city] || [] : [];
+
+  let availableWards: string[] = [];
+  if (filters.city === 'Da Nang') {
+    if (daNangArea === 'All') {
+      availableWards = ['All Wards', ...Object.values(DA_NANG_AREAS).flat()];
+    } else {
+      availableWards = [`All Wards`, ...DA_NANG_AREAS[daNangArea as keyof typeof DA_NANG_AREAS]];
+    }
+  } else if (filters.city === 'Hoi An') {
+    availableWards = HOI_AN_WARDS;
+  } else {
+    availableWards = ['All Wards'];
+  }
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-xl overflow-hidden border-2 border-primary/10">
@@ -133,6 +148,20 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
                 <SelectContent>{CITIES.map(city => (<SelectItem key={city} value={city}>{city}</SelectItem>))}</SelectContent>
               </Select>
             </div>
+            {filters.city === 'Da Nang' && (
+              <div>
+                <Label className="text-sm font-medium text-foreground mb-2 block"><b>Area</b></Label>
+                <Select value={daNangArea} onValueChange={handleDaNangAreaChange}>
+                  <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Areas</SelectItem>
+                    <SelectItem value="Beach Side">Beach Side</SelectItem>
+                    <SelectItem value="City Side">City Side</SelectItem>
+                    <SelectItem value="Others">Others</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("justify-start text-left font-normal h-10", !filters.checkIn && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filters.checkIn || undefined} onSelect={(date) => handleInputChange('checkIn', date || null)} disabled={(date) => date < new Date()} initialFocus /></PopoverContent></Popover>
@@ -148,7 +177,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
         {showAdvanced && (
           <div className="space-y-6 pt-6 border-t">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div><Label>Ward (Area)</Label><Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)} disabled={!filters.city || filters.city === 'All Cities'}><SelectTrigger><SelectValue placeholder="Select a city first" /></SelectTrigger><SelectContent>{selectedAreas.map(area => (<SelectItem key={area} value={area}>{area}</SelectItem>))}</SelectContent></Select></div>
+              <div><Label>Ward</Label><Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)} disabled={filters.city === 'All Cities'}><SelectTrigger><SelectValue placeholder="Select a city first" /></SelectTrigger><SelectContent>{availableWards.map(ward => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}</SelectContent></Select></div>
               <div><Label>Bedrooms</Label><Select value={filters.bedrooms} onValueChange={(value) => handleInputChange('bedrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3</SelectItem><SelectItem value="4">4+</SelectItem></SelectContent></Select></div>
               <div><Label>Bathrooms</Label><Select value={filters.bathrooms} onValueChange={(value) => handleInputChange('bathrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3+</SelectItem></SelectContent></Select></div>
               <div><Label>WiFi Speed</Label><Select value={filters.wifi_speed} onValueChange={(value) => handleInputChange('wifi_speed', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
