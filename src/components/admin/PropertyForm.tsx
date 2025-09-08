@@ -151,8 +151,97 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setFormData(prev => ({ ...prev, area: '' })); // Reset ward selection
   };
   
-  // ... (rest of the component logic)
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setImageFiles(Array.from(e.target.files));
+    }
+  };
+  
+  const uploadImages = async (propertyId: string) => {
+    for (const [index, file] of imageFiles.entries()) {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${propertyId}/${Date.now()}-${index}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage.from('property-images').upload(fileName, file);
 
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage.from('property-images').getPublicUrl(fileName);
+      await supabase.from('property_images').insert({ property_id: propertyId, image_url: publicUrl, alt_text: formData.title, sort_order: index });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const rentVnd = parseInt(formData.monthly_rent_vnd) || 0;
+      const depositVnd = formData.deposit_vnd ? parseInt(formData.deposit_vnd) : null;
+      const rentUsd = Math.round(rentVnd / USD_TO_VND_RATE);
+      const depositUsd = depositVnd ? Math.round(depositVnd / USD_TO_VND_RATE) : null;
+
+      const propertyData: Omit<PropertyInsert, 'id' | 'created_at' | 'updated_at' | 'view_count' | 'latitude' | 'longitude'> = {
+        title: formData.title,
+        description: formData.description || null,
+        address: formData.address,
+        city: formData.city,
+        area: formData.area || null,
+        monthly_rent_vnd: rentVnd,
+        monthly_rent_usd: rentUsd,
+        deposit_vnd: depositVnd,
+        deposit_usd: depositUsd,
+        size_sqm: formData.size_sqm ? parseInt(formData.size_sqm) : null,
+        bedrooms: parseInt(formData.bedrooms),
+        bathrooms: parseInt(formData.bathrooms),
+        floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
+        status: formData.status === 'available_from' ? 'available' : formData.status,
+        available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
+        is_serviced: formData.is_serviced,
+        has_balcony: formData.has_balcony,
+        has_pool: formData.has_pool,
+        has_gym: formData.has_gym,
+        has_tv: formData.has_tv,
+        has_kitchen: formData.has_kitchen,
+        is_airy: formData.is_airy,
+        is_bright: formData.is_bright,
+        has_parking: formData.has_parking,
+        has_elevator: formData.has_elevator,
+        is_furnished: formData.is_furnished,
+        has_washing_machine: formData.has_washing_machine,
+        has_air_conditioning: formData.has_air_conditioning,
+        is_pet_friendly: formData.is_pet_friendly,
+        wifi_speed: formData.wifi_speed,
+        workspace_type: formData.workspace_type,
+        notes_private: formData.notes_private || null,
+        is_featured: formData.is_featured
+      };
+
+      let propertyId = property?.id;
+
+      if (property) {
+        const { error } = await supabase.from('properties').update(propertyData as any).eq('id', property.id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.from('properties').insert(propertyData as any).select().single();
+        if (error) throw error;
+        propertyId = data.id;
+      }
+
+      if (imageFiles.length > 0 && propertyId) {
+        await uploadImages(propertyId);
+      }
+
+      toast({ title: "Success", description: `Property ${property ? 'updated' : 'created'} successfully.` });
+      onSuccess();
+
+    } catch (error) {
+      console.error('Error saving property:', error);
+      toast({ title: "Error saving property", description: (error as Error).message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
   let availableWards: string[] = [];
   if (formData.city === 'Da Nang') {
     if (daNangArea === 'All') {
@@ -177,7 +266,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
           </div>
         </CardHeader>
         <CardContent>
-          <form className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title} onChange={handleInputChange} required /></div>
               <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description} onChange={handleInputChange} rows={3} /></div>
@@ -207,12 +296,70 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   <SelectContent>{availableWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              {/* ... (rest of the form fields) */}
+              <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd} onChange={handleInputChange} required /></div>
+              <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="wifi_speed">WiFi Speed</Label><Select name="wifi_speed" value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
+              <div><Label htmlFor="workspace_type">Workspace Type</Label><Select name="workspace_type" value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
+              <div>
+                <Label htmlFor="status">Status</Label>
+                <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>
+              </div>
+              {formData.status === 'available_from' && (
+                <div>
+                  <Label>Available From Date</Label>
+                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(formData.available_from, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
+                </div>
+              )}
             </div>
-            {/* ... (rest of the form) */}
+
+            <div>
+              <Label className="text-base font-semibold">Amenities & Features</Label>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+                {[
+                  { key: 'is_furnished', label: 'Furnished' }, { key: 'has_kitchen', label: 'Kitchen' },
+                  { key: 'has_air_conditioning', label: 'Air Conditioning' }, { key: 'has_balcony', label: 'Balcony' },
+                  { key: 'has_pool', label: 'Pool' }, { key: 'has_gym', label: 'Gym' },
+                  { key: 'has_parking', label: 'Parking' }, { key: 'has_elevator', label: 'Elevator' },
+                  { key: 'has_washing_machine', label: 'Washing Machine' }, { key: 'has_tv', label: 'TV' },
+                  { key: 'is_serviced', label: 'Serviced' }, { key: 'is_airy', label: 'Airy' },
+                  { key: 'is_bright', label: 'Bright' }, { key: 'is_featured', label: 'Featured Property' },
+                  { key: 'is_pet_friendly', label: 'Pet-friendly' }
+                ].map((item) => (
+                  <div key={item.key} className="flex items-center space-x-2">
+                    <Checkbox id={item.key} checked={formData[item.key as keyof typeof formData] as boolean} onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)} />
+                    <Label htmlFor={item.key} className="text-sm font-medium">{item.label}</Label>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-base font-semibold">Property Images</Label>
+              {property && (<div className="mt-4"><Button type="button" variant="outline" onClick={() => setShowImageManager(true)} className="gap-2"><ImageIcon className="w-4 h-4" />Manage Images ({existingImages.length})</Button></div>)}
+              <div className="mt-4 border-2 border-dashed border-muted rounded-lg p-6 text-center">
+                <Upload className="mx-auto h-12 w-12 text-muted-foreground" />
+                <div className="mt-4"><Label htmlFor="images" className="relative cursor-pointer"><span className="text-primary hover:text-primary/80">Upload new images</span><Input id="images" type="file" multiple accept="image/*" className="sr-only" onChange={handleImageFileChange} /></Label><p className="text-xs text-muted-foreground mt-1">PNG, JPG up to 5MB each.</p></div>
+                {imageFiles.length > 0 && <div className="mt-2 text-sm text-green-600">{imageFiles.length} new image(s) selected</div>}
+              </div>
+            </div>
+
+            <div><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private} onChange={handleInputChange} rows={3} /></div>
+
+            <div className="flex justify-end space-x-4"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={isLoading}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{property ? 'Updating...' : 'Creating...'}</> : (property ? 'Update Property' : 'Create Property')}</Button></div>
           </form>
         </CardContent>
       </Card>
+
+      {property && (
+        <PropertyImageManager isOpen={showImageManager} onClose={() => setShowImageManager(false)} propertyId={property.id} images={existingImages} onImagesUpdate={() => {
+            setShowImageManager(false);
+            onSuccess();
+        }} />
+      )}
     </div>
   );
 };
