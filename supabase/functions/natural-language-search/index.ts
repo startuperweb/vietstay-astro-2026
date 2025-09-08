@@ -30,8 +30,8 @@ serve(async (req) => {
     const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Respond ONLY with a valid JSON object.
     
     Filter Parameters:
-    - city: "Da Nang" or "Hoi An"
-    - min_price_vnd / max_price_vnd: number (assume 25,000 VND per USD if needed)
+    - city: string or array of strings (one or more of "Da Nang", "Hoi An"). If multiple cities are mentioned, return them as an array of strings. If only one, return a single string.
+    - min_price_vnd / max_price_vnd: number
     - bedrooms: number
     - amenities: array of ["wifi_fast", "has_pool", "has_gym", "has_parking", "is_furnished", "has_kitchen", "has_tv", "has_balcony", "is_airy", "is_bright", "has_elevator", "has_washing_machine", "is_serviced", "has_air_conditioning", "is_pet_friendly"]
     - location_keywords: array of descriptive phrases (e.g., "beach", "quiet"). 
@@ -72,51 +72,53 @@ serve(async (req) => {
       ? understanding
       : `I understood your query as: "${message}"`;
 
-    // --- START OF ROBUST QUERY CONSTRUCTION ---
+    // --- START: IDIOMATIC SUPABASE QUERY BUILDER ---
 
-    const filterConditions: string[] = [];
+    let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)');
 
-    // 1. Always start with the base filter
-    filterConditions.push(`status.eq.available`);
+    // 1. Apply all strict filters. Chained methods are implicitly joined with AND.
+    queryBuilder = queryBuilder.eq('status', 'available');
 
-    // 2. Add all strict AND filters to the array
-    if (filters.city) filterConditions.push(`city.eq.${filters.city}`);
-    if (filters.min_price_vnd) filterConditions.push(`monthly_rent_vnd.gte.${filters.min_price_vnd}`);
-    if (filters.max_price_vnd) filterConditions.push(`monthly_rent_vnd.lte.${filters.max_price_vnd}`);
-    if (filters.bedrooms) filterConditions.push(`bedrooms.gte.${filters.bedrooms}`);
+    if (filters.city) {
+      if (Array.isArray(filters.city) && filters.city.length > 0) {
+        const validCities = filters.city.filter(c => typeof c === 'string' && c);
+        if (validCities.length > 0) {
+          queryBuilder = queryBuilder.in('city', validCities);
+        }
+      } else if (typeof filters.city === 'string') {
+        queryBuilder = queryBuilder.eq('city', filters.city);
+      }
+    }
+    
+    if (filters.min_price_vnd) queryBuilder = queryBuilder.gte('monthly_rent_vnd', filters.min_price_vnd);
+    if (filters.max_price_vnd) queryBuilder = queryBuilder.lte('monthly_rent_vnd', filters.max_price_vnd);
+    if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
 
-    // 3. Add amenity filters, sanitizing the data first
     const validAmenities = (Array.isArray(filters.amenities) ? filters.amenities : []).filter(a => typeof a === 'string' && a);
     validAmenities.forEach(amenity => {
       if (amenity === 'wifi_fast') {
-        filterConditions.push(`wifi_speed.in.(fast,fiber)`); // Note: no quotes inside .in()
+        queryBuilder = queryBuilder.in('wifi_speed', ['fast', 'fiber']);
       } else {
-        filterConditions.push(`${amenity}.eq.true`);
+        queryBuilder = queryBuilder.eq(amenity, true);
       }
     });
 
-    // 4. Sanitize generic keywords and add the keyword OR group as a single AND condition
+    // 2. Sanitize keywords and apply the OR filter for them at the end.
     const genericHousingTerms = new Set(['apartment', 'apartments', 'house', 'houses', 'studio', 'studios', 'property', 'properties', 'place', 'places', 'home', 'homes']);
     const validKeywords = (Array.isArray(filters.location_keywords) ? filters.location_keywords : []).filter(kw => typeof kw === 'string' && kw);
     const cleanedKeywords = validKeywords.filter(kw => !genericHousingTerms.has(kw.toLowerCase()));
 
     if (cleanedKeywords.length > 0) {
-      const keywordOrParts = cleanedKeywords.flatMap(kw => [
+      // Create the OR string just for the keywords
+      const keywordOrFilter = cleanedKeywords.flatMap(kw => [
         `title.ilike.%${kw}%`,
         `description.ilike.%${kw}%`
-      ]);
-      // Add the entire OR group as one item to the main AND array
-      filterConditions.push(`or(${keywordOrParts.join(',')})`);
+      ]).join(',');
+      // Chain the .or() method. It will be ANDed with all previous filters.
+      queryBuilder = queryBuilder.or(keywordOrFilter);
     }
 
-    // 5. Build the final query
-    let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)');
-    
-    // Combine all conditions into a single, logically correct 'and' string
-    const finalFilterString = `and(${filterConditions.join(',')})`;
-    queryBuilder = queryBuilder.filter(finalFilterString);
-
-    // --- END OF ROBUST QUERY CONSTRUCTION ---
+    // --- END: IDIOMATIC SUPABASE QUERY BUILDER ---
 
     const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
     if (error) throw error;
