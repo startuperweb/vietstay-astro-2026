@@ -39,13 +39,17 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       timestamp: new Date()
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
     setMessage('');
     
     // Get AI response
     try {
       const { data, error } = await supabase.functions.invoke('ai-chat', {
-        body: { message: userMessage.content }
+        body: { 
+          message: userMessage.content, 
+          history: newMessages.slice(0, -1) // Send history, excluding the current message
+        }
       });
 
       if (error) throw error;
@@ -65,18 +69,15 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       if (data.properties !== undefined || data.searchCriteria) {
         console.log('Redirecting to AI results with data:', data); // Debug log
         
-        // Use React Router navigate instead of window.location
         const searchParams = new URLSearchParams();
         searchParams.set('query', userMessage.content);
         searchParams.set('properties', JSON.stringify(data.properties || []));
         searchParams.set('understanding', data.understanding || data.response || '');
         
-        // Navigate to AI results page with data
         window.location.href = `/ai-results?${searchParams.toString()}`;
         return;
       }
       
-      // For regular chat, notify parent component if there are properties
       if (data.properties && data.properties.length > 0 && onPropertiesFound) {
         onPropertiesFound(data.properties);
       }
