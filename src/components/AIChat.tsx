@@ -4,6 +4,10 @@ import { Input } from '@/components/ui/input';
 import { MessageCircle, Send, X, Minimize2, Maximize2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
+// --- AI CHAT DISABLED FOR MVP ---
+// The entire component is disabled and will not render.
+// To re-enable, remove the initial 'return null;' line.
+
 interface Message {
   id: string;
   type: 'ai' | 'user';
@@ -17,6 +21,11 @@ interface AIChatProps {
 }
 
 const AIChat = ({ onPropertiesFound }: AIChatProps) => {
+  // Temporarily disabled for MVP. The component will render nothing.
+  return null;
+
+  /*
+  // Original component code is preserved below for easy re-activation.
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [message, setMessage] = useState('');
@@ -43,7 +52,6 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
     setMessages(newMessages);
     setMessage('');
     
-    // Get AI response
     try {
       const { data, error } = await supabase.functions.invoke('ai-chat', {
         body: { 
@@ -54,8 +62,6 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
 
       if (error) throw error;
 
-      console.log('AI response data:', data); // Debug log
-
       const aiResponse: Message = {
         id: (Date.now() + 1).toString(),
         type: 'ai',
@@ -65,10 +71,7 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       };
       setMessages(prev => [...prev, aiResponse]);
       
-      // If this was a property search, redirect to AI results page
       if (data.properties !== undefined || data.searchCriteria) {
-        console.log('Redirecting to AI results with data:', data); // Debug log
-        
         const searchParams = new URLSearchParams();
         searchParams.set('query', userMessage.content);
         searchParams.set('properties', JSON.stringify(data.properties || []));
@@ -110,7 +113,6 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
     <div className={`fixed bottom-6 right-6 z-50 bg-card rounded-2xl shadow-elegant border border-border transition-all duration-300 ${
       isMinimized ? 'w-80 h-16' : 'w-80 h-96'
     }`}>
-      {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-border">
         <div className="flex items-center space-x-2">
           <div className="w-8 h-8 bg-gradient-primary rounded-full flex items-center justify-center">
@@ -144,7 +146,6 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
 
       {!isMinimized && (
         <>
-          {/* Messages */}
           <div className="flex-1 p-4 space-y-4 max-h-64 overflow-y-auto">
             {messages.map((msg) => (
               <div
@@ -169,7 +170,6 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
             ))}
           </div>
 
-          {/* Input */}
           <div className="p-4 border-t border-border">
             <div className="flex space-x-2">
               <Input
@@ -193,6 +193,7 @@ const AIChat = ({ onPropertiesFound }: AIChatProps) => {
       )}
     </div>
   );
+  */
 };
 
 export default AIChat;
