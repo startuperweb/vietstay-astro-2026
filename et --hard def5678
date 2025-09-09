@@ -1,0 +1,39 @@
+[33m147b795[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{0}: reset: moving to origin/main
+[33m850e730[m HEAD@{1}: commit: AI made a mistake in previous version where it deleted a lot of fields in the property Form but they have now been restored.
+[33mbd4b0cc[m HEAD@{2}: commit: Added extra fields such as option to choose between Beach Side, City Side and Other when choosing Da Nang and only the wards related to these area can be chosen in Ward dropdown. Both in Advance Filters and Property Form.
+[33m37abd0a[m HEAD@{3}: commit: Fixed another issue where the ai search didn't allow sentences including both cities
+[33mce32338[m HEAD@{4}: commit: working code that fixed both the issues with max/min price, pet-friendly places and quiet apartments.
+[33m89acba6[m HEAD@{5}: commit: Fixed the issue with sorting by key words not present in the creteria or features picked in the property form when creating a property card such as 'quiet apartment'. However we have accidently removed another solution that solved 'Pet-friendly places'.
+[33mf4167a8[m HEAD@{6}: commit: I have updated the backend function. It now includes a check to ensure the understanding field from the AI is always a string. If the AI returns an object, the function will create a safe fallback message instead, preventing the [object Object] error on the frontend.
+[33m8314057[m HEAD@{7}: commit: Deployed new rules to the database making the max price work with ai search. However Met another issue when using +swimmingpol as refinement. Showing [objec Objec]
+[33mb44eb00[m HEAD@{8}: commit: Changed in the admin backend to display the property cards in VND
+[33m6877dd5[m HEAD@{9}: commit: Fixed the filter by adding all the features already in the property form and some adjustments in ai search however still not working optimal
+[33m77e80d5[m HEAD@{10}: commit: Changed default value of city to All Cities
+[33mdc76d4e[m HEAD@{11}: commit: Fixed some design issues caused by Gemini where it removed elements from AI search and moved city choice option in normal search to below. Now the only thing missing is to make the AI refinement option to be more accurate.
+[33mbc4d685[m HEAD@{12}: commit: Made adjustments in the search functionality as well as the property creation page where I added the correct ward, labeleld Ward(area) with drop down for both Da Nang and Hoi An. Also changed the Monthly Rent Range to VND, ranging from 1M - 50M.
+[33mf257c8d[m HEAD@{13}: commit: Made so normal search also redirects to the dedicated search result page where you can continue refinement using advance filtering. However some adjustments needs to be made. It seems the refinement with ai search doesn't work and advance filtering is still in dollars and have not updated the wards.
+[33mc2fbb01[m HEAD@{14}: commit: Added the back to results after you made a search and viewed one of the apartments in the result.
+[33ma747f0f[m HEAD@{15}: commit: Added the VND price to the cards and detail page as well and hidd the approximation in usd.
+[33md747ac7[m HEAD@{16}: commit: Fixed design issues with missing fields in PropertyForm and design and structural difference between the searh form on home page and original search form.
+[33mf438203[m HEAD@{17}: commit: The AI did some mistakes such as mess the design of the hero section by removing search property and meesed up the design of the detail page. It also messed up the dedicated result page by modifying the search property as well. All those things were fixed and a summary of the issues saved to issues_fixes.md but still ai search still not behaving right and dedicated page missing some buttons.
+[33m2aef7ec[m HEAD@{18}: commit: Fixed bug by letting search find keywords such as 'airy' but when viewing property details in search result, there is no way of clicking back to search result.
+[33mbaafe9a[m HEAD@{19}: commit: Added a Negative Constraint: I gave the AI a crucial new rule: "CRITICALLY, do NOT use generic housing types (e.g., 'apartment', 'house', 'studio', 'property') or their misspellings as keywords." Purpose to make it smarter without being to specific with the words.
+[33ma4303d6[m HEAD@{20}: commit: Added all wards for Hoi An as well to the backend
+[33m1d22518[m HEAD@{21}: commit: Added all the new wards to area_type, removed the old ones and added Hoi An to city_type
+[33m707e02f[m HEAD@{22}: commit: This commit introduces "Hoi An" as a searchable city and resolves several critical bugs that were causing the AI search to fail.
+[33ma4b9a1b[m HEAD@{23}: commit: Ai search functional but limited.
+[33m6de53c9[m HEAD@{24}: revert: Revert "Fixed Incorrect JSON Parsing & Invalid Database Query"
+[33m0f0ae02[m HEAD@{25}: commit: Fixed Incorrect JSON Parsing & Invalid Database Query
+[33mc5e9883[m HEAD@{26}: commit: Set up Supabase integration & dev.nix update
+[33md781e84[m HEAD@{27}: reset: moving to HEAD~1
+[33ma0823fe[m HEAD@{28}: reset: moving to HEAD~1
+[33m7adca2b[m HEAD@{29}: revert: Revert "added useful docs"
+[33ma0823fe[m HEAD@{30}: reset: moving to a0823fe
+[33md781e84[m HEAD@{31}: reset: moving to d781e84
+[33m147b795[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{32}: reset: moving to HEAD~1
+[33md781e84[m HEAD@{33}: reset: moving to HEAD~1
+[33ma0823fe[m HEAD@{34}: reset: moving to a0823fe
+[33ma0823fe[m HEAD@{35}: checkout: moving from main to main
+[33ma0823fe[m HEAD@{36}: commit: added useful docs
+[33md781e84[m HEAD@{37}: commit: Fixing deno issues
+[33m147b795[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m HEAD@{38}: clone: from https://github.com/vibecodding/danangdream-rentals

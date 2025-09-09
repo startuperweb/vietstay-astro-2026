@@ -30,14 +30,34 @@ serve(async (req) => {
     const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Respond ONLY with a valid JSON object.
     
     Filter Parameters:
-    - city: string or array of strings (one or more of "Da Nang", "Hoi An"). If multiple cities are mentioned, return them as an array of strings. If only one, return a single string.
+    - city: string or array of strings (one or more of "Da Nang", "Hoi An").
     - min_price_vnd / max_price_vnd: number
     - bedrooms: number
-    - amenities: array of ["wifi_fast", "has_pool", "has_gym", "has_parking", "is_furnished", "has_kitchen", "has_tv", "has_balcony", "is_airy", "is_bright", "has_elevator", "has_washing_machine", "is_serviced", "has_air_conditioning", "is_pet_friendly"]
-    - location_keywords: array of descriptive phrases (e.g., "beach", "quiet"). 
-    - **CRITICAL RULE:** NEVER include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in the 'location_keywords' array.
+    - amenities: array of strings.
+    - location_keywords: array of descriptive phrases.
 
-    Response format is a single JSON object: {"filters": {...}, "understanding": "A single sentence in English."}`;
+    Amenity Mapping Instructions:
+    - For "airy", "breezy", or "ventilated", use "is_airy".
+    - For "pet-friendly", "pets allowed", or "dog-friendly", use "is_pet_friendly".
+    - For "bright", "lots of light", or "sunny", use "is_bright".
+    - For "pool", use "has_pool".
+    - For "gym", use "has_gym".
+    - For "parking", use "has_parking".
+    - For "furnished", use "is_furnished".
+    - For "kitchen", use "has_kitchen".
+    - For "TV", use "has_tv".
+    - For "balcony", use "has_balcony".
+    - For "elevator", use "has_elevator".
+    - For "washing machine", use "has_washing_machine".
+    - For "serviced", use "is_serviced".
+    - For "air conditioning", "AC", use "has_air_conditioning".
+    - For "fast wifi", "good internet", use "wifi_fast".
+
+    Critical Rules:
+    1. NEVER include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in the 'location_keywords' array.
+    2. Respond with a single, valid JSON object and nothing else.
+
+    Response format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
@@ -72,11 +92,8 @@ serve(async (req) => {
       ? understanding
       : `I understood your query as: "${message}"`;
 
-    // --- START: IDIOMATIC SUPABASE QUERY BUILDER ---
-
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)');
 
-    // 1. Apply all strict filters. Chained methods are implicitly joined with AND.
     queryBuilder = queryBuilder.eq('status', 'available');
 
     if (filters.city) {
@@ -103,22 +120,17 @@ serve(async (req) => {
       }
     });
 
-    // 2. Sanitize keywords and apply the OR filter for them at the end.
     const genericHousingTerms = new Set(['apartment', 'apartments', 'house', 'houses', 'studio', 'studios', 'property', 'properties', 'place', 'places', 'home', 'homes']);
     const validKeywords = (Array.isArray(filters.location_keywords) ? filters.location_keywords : []).filter(kw => typeof kw === 'string' && kw);
     const cleanedKeywords = validKeywords.filter(kw => !genericHousingTerms.has(kw.toLowerCase()));
 
     if (cleanedKeywords.length > 0) {
-      // Create the OR string just for the keywords
       const keywordOrFilter = cleanedKeywords.flatMap(kw => [
         `title.ilike.%${kw}%`,
         `description.ilike.%${kw}%`
       ]).join(',');
-      // Chain the .or() method. It will be ANDed with all previous filters.
       queryBuilder = queryBuilder.or(keywordOrFilter);
     }
-
-    // --- END: IDIOMATIC SUPABASE QUERY BUILDER ---
 
     const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
     if (error) throw error;
