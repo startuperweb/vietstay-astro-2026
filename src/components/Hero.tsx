@@ -77,7 +77,7 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
           alt="Beautiful Da Nang coastal apartments" 
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/30"></div>
+        <div className="absolute inset-0 bg-black/55"></div>
       </div>
 
       {/* Content */}

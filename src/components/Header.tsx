@@ -41,7 +41,7 @@ const Header = () => {
         <div className="flex items-center space-x-4">
           {user ? <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button variant="ghost-avatar" className="relative h-8 w-8 rounded-full">
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={profile?.avatar_url || ''} alt={profile?.full_name || ''} />
                     <AvatarFallback>
