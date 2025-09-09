@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-control-allow-origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
@@ -27,6 +27,7 @@ serve(async (req) => {
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+    // --- START: ENHANCED SYSTEM PROMPT WITH ADVANCED PRICE HANDLING ---
     const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Respond ONLY with a valid JSON object.
     
     Filter Parameters:
@@ -36,28 +37,38 @@ serve(async (req) => {
     - amenities: array of strings.
     - location_keywords: array of descriptive phrases.
 
+    Price Instructions:
+    - For queries like "over X", "above X", "from X", or "at least X", use "min_price_vnd".
+    - For queries like "under X", "below X", "up to X", or "less than X", use "max_price_vnd".
+    - For queries like "between X and Y", use both "min_price_vnd" and "max_price_vnd".
+
     Amenity Mapping Instructions:
-    - For "airy", "breezy", or "ventilated", use "is_airy".
-    - For "pet-friendly", "pets allowed", or "dog-friendly", use "is_pet_friendly".
-    - For "bright", "lots of light", or "sunny", use "is_bright".
-    - For "pool", use "has_pool".
-    - For "gym", use "has_gym".
-    - For "parking", use "has_parking".
-    - For "furnished", use "is_furnished".
-    - For "kitchen", use "has_kitchen".
-    - For "TV", use "has_tv".
-    - For "balcony", use "has_balcony".
-    - For "elevator", use "has_elevator".
-    - For "washing machine", use "has_washing_machine".
-    - For "serviced", use "is_serviced".
-    - For "air conditioning", "AC", use "has_air_conditioning".
-    - For "fast wifi", "good internet", use "wifi_fast".
+    - This is your highest priority. If a query contains any of the following terms, you MUST map them to the corresponding amenity value.
+    - For "pet-friendly", use "is_pet_friendly".
+    - For "airy", use "is_airy".
+    - For "bright", use "is_bright".
+    - For "pool", use "has_pool"; "gym", use "has_gym"; "parking", use "has_parking"; "furnished", use "is_furnished"; "kitchen", use "has_kitchen"; "TV", use "has_tv"; "balcony", use "has_balcony"; "elevator", use "has_elevator"; "washing machine", use "has_washing_machine"; "serviced", use "is_serviced"; "air conditioning" or "AC", use "has_air_conditioning"; "fast wifi", use "wifi_fast".
+
+    Keyword Instructions:
+    - Use 'location_keywords' for descriptive terms NOT covered by Amenity Mapping (e.g., "quiet", "beachfront").
+
+    **Examples of Correct Behavior:**
+    - User: "pet-friendly places under 10 million"
+    - You MUST respond: {"filters": {"amenities": ["is_pet_friendly"], "max_price_vnd": 10000000}, "understanding": "Searching for pet-friendly places under 10 million."}
+    
+    - User: "furnished apartments over 20 million in Hoi An"
+    - You MUST respond: {"filters": {"amenities": ["is_furnished"], "min_price_vnd": 20000000, "city": "Hoi An"}, "understanding": "Searching for furnished apartments over 20 million in Hoi An."}
+
+    - User: "2 bedroom house between 15 and 25 million"
+    - You MUST respond: {"filters": {"bedrooms": 2, "min_price_vnd": 15000000, "max_price_vnd": 25000000}, "understanding": "Searching for 2 bedroom houses between 15 and 25 million."}
 
     Critical Rules:
-    1. NEVER include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in the 'location_keywords' array.
-    2. Respond with a single, valid JSON object and nothing else.
+    1. NEVER include generic housing types like 'apartment', 'house', 'place', 'home' in 'location_keywords'.
+    2. ALWAYS prioritize Amenity and Price instructions.
+    3. Respond with a single, valid JSON object and nothing else.
 
     Response format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
+    // --- END: ENHANCED SYSTEM PROMPT ---
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
@@ -82,11 +93,14 @@ serve(async (req) => {
     try {
       parsedResponse = JSON.parse(jsonResponse.replace(/```json|```/g, '').trim());
     } catch (e) {
+      console.error("Failed to parse AI response:", jsonResponse); // Added for better debugging
       throw new Error("The AI failed to return valid search criteria.");
     }
 
     const filters = parsedResponse.filters || {};
     const understanding = parsedResponse.understanding;
+    
+    console.log("AI FILTERS RECEIVED:", JSON.stringify(filters, null, 2));
 
     const understandingText = typeof understanding === 'string'
       ? understanding
