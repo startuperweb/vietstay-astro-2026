@@ -1,6 +1,6 @@
 -- Create enum types for various property attributes
 CREATE TYPE property_status AS ENUM ('available', 'pending', 'rented');
-CREATE TYPE city_type AS ENUM ('Da Nang', 'Hanoi', 'Ho Chi Minh City');
+CREATE TYPE city_type AS ENUM ('Da Nang', 'Hoi An', 'Ho Chi Minh City');
 CREATE TYPE area_type AS ENUM ('An Thuong', 'Son Tra', 'My Khe', 'Han Market', 'Hoan Kiem', 'Ba Dinh', 'Tay Ho', 'District 1', 'District 3', 'District 7');
 CREATE TYPE wifi_speed AS ENUM ('normal', 'fast', 'fiber');
 CREATE TYPE workspace_type AS ENUM ('none', 'simple_desk', 'ergonomic_setup');

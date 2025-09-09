@@ -15,7 +15,7 @@ const Features = () => {
     {
       icon: MapPin,
       title: 'Local Expertise',
-      description: 'Get insider knowledge about the best neighborhoods in Da Nang and Hanoi from our local team'
+      description: 'Get insider knowledge about the best neighborhoods in Da Nang and Hoi An from our local team'
     },
     {
       icon: Headphones,

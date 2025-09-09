@@ -23,13 +23,13 @@ const Footer = () => {
           <div>
             <h3 className="font-semibold text-foreground mb-4">Contact Us</h3>
             <div className="space-y-3">
-              <a href="https://wa.me/84123456789?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
+              <a href="https://wa.me/84777803109?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <MessageCircle className="w-4 h-4 mr-3 text-green-600" />
-                <span>WhatsApp: +84 123 456 789</span>
+                <span>WhatsApp: +84 777 803 109</span>
               </a>
-              <a href="tel:+84123456789" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
+              <a href="tel:+84777803109" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <Phone className="w-4 h-4 mr-3" />
-                <span>Phone: +84 123 456 789</span>
+                <span>Phone: +84 777 803 109</span>
               </a>
               <a href="mailto:hello@vietnstay.com" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <Mail className="w-4 h-4 mr-3" />

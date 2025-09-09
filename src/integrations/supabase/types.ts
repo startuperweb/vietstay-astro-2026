@@ -418,7 +418,7 @@ export type Database = {
         | "District 1"
         | "District 3"
         | "District 7"
-      city_type: "Da Nang" | "Hanoi" | "Ho Chi Minh City"
+      city_type: "Da Nang" | "Hoi An" | "Ho Chi Minh City"
       property_status: "available" | "pending" | "rented"
       user_role: "tenant" | "admin"
       wifi_speed: "normal" | "fast" | "fiber"
@@ -562,7 +562,7 @@ export const Constants = {
         "District 3",
         "District 7",
       ],
-      city_type: ["Da Nang", "Hanoi", "Ho Chi Minh City"],
+      city_type: ["Da Nang", "Hoi An", "Ho Chi Minh City"],
       property_status: ["available", "pending", "rented"],
       user_role: ["tenant", "admin"],
       wifi_speed: ["normal", "fast", "fiber"],

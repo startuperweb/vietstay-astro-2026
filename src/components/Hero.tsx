@@ -69,7 +69,7 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
   };
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+    <section className="relative min-h-screen flex justify-center overflow-hidden pt-24">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0">
         <img 
@@ -83,7 +83,7 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
       {/* Content */}
       <div className="relative z-10 container mx-auto px-4 text-center">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight">
+          <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 leading-tight">
             Discover Your Perfect
             <span className="block bg-gradient-to-r from-primary-glow to-secondary bg-clip-text text-transparent">
               Vietnamese Home
@@ -132,7 +132,7 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
           </div>
 
           {/* Quick Suggestions */}
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <div className="mt-8 flex flex-wrap justify-center gap-3 pb-8 md:pb-0">
             {[
               'Beachfront apartments',
               'City center locations',

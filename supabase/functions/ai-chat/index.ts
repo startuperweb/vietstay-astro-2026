@@ -61,7 +61,7 @@ Latest User Message: "${message}"
 If the user is looking for properties, respond with ONLY a JSON object containing relevant search criteria.
 {
   "searchProperties": true,
-  "city": "Da Nang|Hoi An|Hanoi|Ho Chi Minh City|all",
+  "city": "Da Nang|Hoi An|Ho Chi Minh City|all",
   "area": "specific area/district name if mentioned or null",
   "maxPrice": number (in USD),
   "minPrice": number (in USD),
