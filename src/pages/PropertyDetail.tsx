@@ -176,12 +176,16 @@ const PropertyDetail = () => {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle className="text-lg">Property Features</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex justify-between items-center"><span className="text-sm">Property Type</span><span className="text-sm font-medium">{property.is_serviced ? 'Serviced' : 'Regular'}</span></div>
-                <div className="flex justify-between items-center"><span className="text-sm">WiFi Speed</span><span className="text-sm font-medium capitalize">{property.wifi_speed}</span></div>
-                <div className="flex justify-between items-center"><span className="text-sm">Furnished</span><span className="text-sm font-medium">{property.is_furnished ? 'Yes' : 'No'}</span></div>
-                {property.view_count > 0 && <div className="flex justify-between items-center"><span className="text-sm">Views</span><span className="text-sm font-medium">{property.view_count}</span></div>}
+              <CardHeader><CardTitle className="text-lg">Amenities & Features</CardTitle></CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-3">
+                  {getAmenities().map((amenity, index) => (
+                    <div key={index} className="flex items-center space-x-2">
+                      {getAmenityIcon(amenity)}
+                      <span className="text-sm">{amenity}</span>
+                    </div>
+                  ))}
+                </div>
               </CardContent>
             </Card>
             <AgencyContact />

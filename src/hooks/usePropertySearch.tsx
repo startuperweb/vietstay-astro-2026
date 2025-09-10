@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { SearchFilters } from '@/components/PropertySearch';
 import { Tables } from '@/integrations/supabase/types';
+import { format } from 'date-fns';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
@@ -16,6 +17,12 @@ interface UsePropertySearchResult {
   loadMore: () => void;
   hasMore: boolean;
 }
+
+const DA_NANG_AREAS = {
+  'Beach Side': ['Sơn Trà', 'Ngũ Hành Sơn'],
+  'City Side': ['Hải Châu', 'Thanh Khê'],
+  'Others': ['Cẩm Lệ', 'Liên Chiểu', 'Hòa Vang']
+};
 
 const ITEMS_PER_PAGE = 12;
 
@@ -39,57 +46,95 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         .from('properties')
         .select(`*, property_images(*)`, { count: 'exact' });
 
+      // --- Base Status Filter ---
+      // The property must be 'available' to be considered in any search.
+      query = query.eq('status', 'available');
+
+      // --- Date Availability Filter ---
+      // This is ANDed with the status. It checks if available_from is null (available now) OR in the past.
+      if (filters.checkIn) {
+        const checkInDate = format(filters.checkIn, 'yyyy-MM-dd');
+        query = query.or(`available_from.is.null,available_from.lte.${checkInDate}`);
+      } else {
+        const today = format(new Date(), 'yyyy-MM-dd');
+        query = query.or(`available_from.is.null,available_from.lte.${today}`);
+      }
+      
+      // --- Keyword Search ---
       if (filters.query) {
         query = query.or(`title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`);
       }
+
+      // --- Location Filters ---
       if (filters.city && filters.city !== 'All Cities') {
         query = query.eq('city', filters.city);
       }
-      if (filters.area && filters.area !== 'All Areas' && !filters.area.includes('All of')) {
-        query = query.eq('area', filters.area);
+      
+      if (filters.area && filters.area !== 'All Wards') {
+        if (filters.city === 'Da Nang' && DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]) {
+          query = query.in('area', DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]);
+        } else {
+          query = query.eq('area', filters.area);
+        }
       }
-      if (filters.priceRange) {
+
+      // --- Price Range Filter ---
+      if (filters.priceRange && (filters.priceRange[0] > 1000000 || filters.priceRange[1] < 50000000)) {
         query = query.gte('monthly_rent_vnd', filters.priceRange[0]);
         query = query.lte('monthly_rent_vnd', filters.priceRange[1]);
       }
+
+      // --- Bedroom/Bathroom Filters ---
       if (filters.bedrooms && filters.bedrooms !== 'Any') {
         query = query.gte('bedrooms', parseInt(filters.bedrooms.replace('+', ''), 10));
       }
       if (filters.bathrooms && filters.bathrooms !== 'Any') {
         query = query.gte('bathrooms', parseInt(filters.bathrooms.replace('+', ''), 10));
       }
+
+      // --- Specific Feature Filters ---
       if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
         query = query.eq('wifi_speed', filters.wifi_speed);
       }
       if (filters.workspace_type && filters.workspace_type !== 'Any') {
         query = query.eq('workspace_type', filters.workspace_type);
       }
+
+      // --- Amenities Filter ---
       if (filters.amenities && filters.amenities.length > 0) {
         filters.amenities.forEach(amenity => {
           query = query.eq(amenity, true);
         });
       }
 
+      // --- Execute Final Query ---
       const { data, error: searchError, count } = await query
-        .eq('status', 'available')
         .order('is_featured', { ascending: false })
         .order('created_at', { ascending: false })
         .range(0, ITEMS_PER_PAGE - 1);
 
-      if (searchError) throw searchError;
+      if (searchError) {
+        console.error("Supabase Search Error:", searchError);
+        throw searchError;
+      }
 
       setProperties(data as Property[] || []);
       setTotal(count || 0);
       setHasMore((data?.length || 0) >= ITEMS_PER_PAGE);
+
     } catch (err: any) {
-      setError(err.message || 'An error occurred');
+      console.error("Caught Search Error:", err);
+      setError(err.message || 'An unexpected error occurred during the search.');
+      setProperties([]);
+      setTotal(0);
+      setHasMore(false);
     } finally {
       setLoading(false);
     }
   }, []);
 
   const loadMore = useCallback(async () => {
-    // Load more logic can be implemented here if needed
+    // Load more logic will be implemented here
   }, [currentFilters, loading, hasMore, page]);
 
   return { properties, loading, error, total, searchProperties, loadMore, hasMore };

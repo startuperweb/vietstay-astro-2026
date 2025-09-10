@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -87,6 +87,12 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
     setFilters(prev => ({ ...prev, [field]: value }));
   };
 
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
   const handleCityChange = (city: string) => {
     setFilters(prev => ({ ...prev, city, area: 'All Wards' }));
     setDaNangArea('All');
@@ -138,7 +144,13 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
         <div className="space-y-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <Input placeholder="Search properties, neighborhoods..." value={filters.query} onChange={(e) => handleInputChange('query', e.target.value)} className="pl-10 h-12 text-base" />
+            <Input 
+              placeholder="Search properties, neighborhoods..." 
+              value={filters.query} 
+              onChange={(e) => handleInputChange('query', e.target.value)} 
+              onKeyPress={handleKeyPress}
+              className="pl-10 h-12 text-base" 
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
