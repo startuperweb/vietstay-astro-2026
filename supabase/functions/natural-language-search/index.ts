@@ -1,9 +1,10 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { format } from "https://deno.land/std@0.208.0/datetime/mod.ts";
 
 const corsHeaders = {
-  'Access-control-allow-origin': '*',
+  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
@@ -26,9 +27,11 @@ serve(async (req) => {
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    
+    const today = new Date();
+    const currentDate = format(today, "yyyy-MM-dd");
 
-    // --- START: ENHANCED SYSTEM PROMPT WITH ADVANCED PRICE HANDLING ---
-    const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Respond ONLY with a valid JSON object.
+    const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
     
     Filter Parameters:
     - city: string or array of strings (one or more of "Da Nang", "Hoi An").
@@ -36,39 +39,27 @@ serve(async (req) => {
     - bedrooms: number
     - amenities: array of strings.
     - location_keywords: array of descriptive phrases.
+    - available_after: string (format: YYYY-MM-DD).
 
-    Price Instructions:
-    - For queries like "over X", "above X", "from X", or "at least X", use "min_price_vnd".
-    - For queries like "under X", "below X", "up to X", or "less than X", use "max_price_vnd".
-    - For queries like "between X and Y", use both "min_price_vnd" and "max_price_vnd".
+    Date Instructions:
+    - If the user specifies a date, you MUST convert it to YYYY-MM-DD format and place it in 'available_after'.
+    - Examples:
+      - "available next month" -> calculate the first day of next month.
+      - "in September" -> calculate the first day of the upcoming September.
+      - "after October 15th" -> calculate the date for the upcoming Oct 15.
+      - "available now" or no date mentioned -> DO NOT include 'available_after'.
 
     Amenity Mapping Instructions:
-    - This is your highest priority. If a query contains any of the following terms, you MUST map them to the corresponding amenity value.
-    - For "pet-friendly", use "is_pet_friendly".
+    - For "pet-friendly", "pets allowed", or "dog-friendly", use "is_pet_friendly".
     - For "airy", use "is_airy".
     - For "bright", use "is_bright".
-    - For "pool", use "has_pool"; "gym", use "has_gym"; "parking", use "has_parking"; "furnished", use "is_furnished"; "kitchen", use "has_kitchen"; "TV", use "has_tv"; "balcony", use "has_balcony"; "elevator", use "has_elevator"; "washing machine", use "has_washing_machine"; "serviced", use "is_serviced"; "air conditioning" or "AC", use "has_air_conditioning"; "fast wifi", use "wifi_fast".
-
-    Keyword Instructions:
-    - Use 'location_keywords' for descriptive terms NOT covered by Amenity Mapping (e.g., "quiet", "beachfront").
-
-    **Examples of Correct Behavior:**
-    - User: "pet-friendly places under 10 million"
-    - You MUST respond: {"filters": {"amenities": ["is_pet_friendly"], "max_price_vnd": 10000000}, "understanding": "Searching for pet-friendly places under 10 million."}
-    
-    - User: "furnished apartments over 20 million in Hoi An"
-    - You MUST respond: {"filters": {"amenities": ["is_furnished"], "min_price_vnd": 20000000, "city": "Hoi An"}, "understanding": "Searching for furnished apartments over 20 million in Hoi An."}
-
-    - User: "2 bedroom house between 15 and 25 million"
-    - You MUST respond: {"filters": {"bedrooms": 2, "min_price_vnd": 15000000, "max_price_vnd": 25000000}, "understanding": "Searching for 2 bedroom houses between 15 and 25 million."}
+    - For "pool", use "has_pool"; "gym", use "has_gym"; "parking", use "has_parking"; "furnished", use "is_furnished"; "kitchen", use "has_kitchen"; "TV", use "has_tv"; "balcony", use "has_balcony"; "elevator", use "has_elevator"; "washing machine", use "has_washing_machine"; "serviced", use "is_serviced"; "air conditioning", use "has_air_conditioning"; "fast wifi", use "wifi_fast".
 
     Critical Rules:
-    1. NEVER include generic housing types like 'apartment', 'house', 'place', 'home' in 'location_keywords'.
-    2. ALWAYS prioritize Amenity and Price instructions.
-    3. Respond with a single, valid JSON object and nothing else.
+    1. NEVER include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in 'location_keywords'.
+    2. Respond with a single, valid JSON object and nothing else.
 
     Response format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
-    // --- END: ENHANCED SYSTEM PROMPT ---
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
@@ -93,14 +84,11 @@ serve(async (req) => {
     try {
       parsedResponse = JSON.parse(jsonResponse.replace(/```json|```/g, '').trim());
     } catch (e) {
-      console.error("Failed to parse AI response:", jsonResponse); // Added for better debugging
       throw new Error("The AI failed to return valid search criteria.");
     }
 
     const filters = parsedResponse.filters || {};
     const understanding = parsedResponse.understanding;
-    
-    console.log("AI FILTERS RECEIVED:", JSON.stringify(filters, null, 2));
 
     const understandingText = typeof understanding === 'string'
       ? understanding
@@ -108,8 +96,19 @@ serve(async (req) => {
 
     let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)');
 
-    queryBuilder = queryBuilder.eq('status', 'available');
+    // --- CORE AVAILABILITY LOGIC ---
+    queryBuilder = queryBuilder.in('status', ['available', 'available_from']);
+    
+    // Date filter: Only apply if the AI extracts a specific date.
+    if (filters.available_after) {
+      // This correctly includes properties that are available now (available_from is null)
+      // OR properties that become available on or before the specified date.
+      queryBuilder = queryBuilder.or(`available_from.is.null,available_from.lte.${filters.available_after}`);
+    } else {
+      // If no date is specified, we include all properties with status 'available' or 'available_from' (past, present, or future)
+    }
 
+    // --- OTHER FILTERS (chained as AND) ---
     if (filters.city) {
       if (Array.isArray(filters.city) && filters.city.length > 0) {
         const validCities = filters.city.filter(c => typeof c === 'string' && c);
