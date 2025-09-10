@@ -9,16 +9,18 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square,
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint,
   ChevronLeft, ChevronRight, Loader2, Eye
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
 import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
 import { Tables } from '@/integrations/supabase/types';
+import { format as formatDate } from 'date-fns';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
+  available_from?: string | null; // Added available_from to the type definition
 };
 
 const PropertyDetail = () => {
@@ -47,7 +49,7 @@ const PropertyDetail = () => {
         .from('properties')
         .select(`*, property_images (*)`)
         .eq('id', id)
-        .eq('status', 'available')
+        // Removed status filter here as it's handled by availability logic
         .single();
 
       if (error) {
@@ -80,6 +82,7 @@ const PropertyDetail = () => {
       'Kitchen': <Utensils className="w-4 h-4" />, 'TV': <Tv className="w-4 h-4" />,
       'Washing Machine': <WashingMachine className="w-4 h-4" />, 'Air Conditioning': <Snowflake className="w-4 h-4" />,
       'Elevator': <Building className="w-4 h-4" />,
+      'Pet-friendly': <PawPrint className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
   };
@@ -98,6 +101,7 @@ const PropertyDetail = () => {
     if (property.has_washing_machine) amenities.push('Washing Machine');
     if (property.has_air_conditioning) amenities.push('Air Conditioning');
     if (property.has_elevator) amenities.push('Elevator');
+    if (property.is_pet_friendly) amenities.push('Pet-friendly');
     return amenities;
   };
 
@@ -106,6 +110,16 @@ const PropertyDetail = () => {
 
   const images = property.property_images?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
   const backButtonText = fromSource === 'ai-results' ? "Back to Results" : "Back to Properties";
+
+  const displayStatus = () => {
+    if (property.status === 'available_from' && property.available_from) {
+      return <Badge variant="secondary" className="bg-orange-100 text-orange-800">Available from {formatDate(new Date(property.available_from), 'MMM dd, yyyy')}</Badge>;
+    } else if (property.status === 'available') {
+      return <Badge variant="secondary" className="bg-green-100 text-green-800">Available Now</Badge>;
+    } else {
+      return <Badge variant="destructive">Status: {property.status}</Badge>;
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-subtle">
@@ -140,8 +154,14 @@ const PropertyDetail = () => {
                   <div>
                     <CardTitle className="text-2xl">{property.title}</CardTitle>
                     <CardDescription className="flex items-center mt-2"><MapPin className="w-4 h-4 mr-1" />{property.area ? `${property.area}, ` : ''}{property.city}</CardDescription>
+                    {property.status === 'available_from' && property.available_from && (
+                      <div className="flex items-center text-sm text-muted-foreground mt-2">
+                        <CalendarClock className="w-4 h-4 mr-1" />
+                        Available from {formatDate(new Date(property.available_from), 'MMM dd, yyyy')}
+                      </div>
+                    )}
                   </div>
-                  <Badge variant="secondary" className="bg-green-100 text-green-800">Available</Badge>
+                  {displayStatus()}
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -172,19 +192,6 @@ const PropertyDetail = () => {
                   <Button className="w-full" size="lg" onClick={() => setShowBookingModal(true)}><DollarSign className="w-4 h-4 mr-2" />Book Now</Button>
                   <Button className="w-full" size="lg" variant="outline" onClick={() => setShowViewingRequest(true)}><Eye className="w-4 h-4 mr-2" />Request Viewing</Button>
                   <div className="text-xs text-center text-muted-foreground">VietStay handles all bookings • No hidden fees</div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle className="text-lg">Amenities & Features</CardTitle></CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-3">
-                  {getAmenities().map((amenity, index) => (
-                    <div key={index} className="flex items-center space-x-2">
-                      {getAmenityIcon(amenity)}
-                      <span className="text-sm">{amenity}</span>
-                    </div>
-                  ))}
                 </div>
               </CardContent>
             </Card>

@@ -179,6 +179,7 @@ export type Database = {
         Row: {
           address: string
           area: Database["public"]["Enums"]["area_type"] | null
+          available_from: string | null
           bathrooms: number
           bedrooms: number
           city: Database["public"]["Enums"]["city_type"]
@@ -201,6 +202,7 @@ export type Database = {
           is_bright: boolean | null
           is_featured: boolean | null
           is_furnished: boolean | null
+          is_pet_friendly: boolean | null
           is_serviced: boolean | null
           latitude: number | null
           longitude: number | null
@@ -218,6 +220,7 @@ export type Database = {
         Insert: {
           address: string
           area?: Database["public"]["Enums"]["area_type"] | null
+          available_from?: string | null
           bathrooms?: number
           bedrooms?: number
           city: Database["public"]["Enums"]["city_type"]
@@ -240,6 +243,7 @@ export type Database = {
           is_bright?: boolean | null
           is_featured?: boolean | null
           is_furnished?: boolean | null
+          is_pet_friendly?: boolean | null
           is_serviced?: boolean | null
           latitude?: number | null
           longitude?: number | null
@@ -257,6 +261,7 @@ export type Database = {
         Update: {
           address?: string
           area?: Database["public"]["Enums"]["area_type"] | null
+          available_from?: string | null
           bathrooms?: number
           bedrooms?: number
           city?: Database["public"]["Enums"]["city_type"]
@@ -279,6 +284,7 @@ export type Database = {
           is_bright?: boolean | null
           is_featured?: boolean | null
           is_furnished?: boolean | null
+          is_pet_friendly?: boolean | null
           is_serviced?: boolean | null
           latitude?: number | null
           longitude?: number | null
@@ -398,6 +404,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      binary_quantize: {
+        Args: { "": string } | { "": unknown }
+        Returns: unknown
+      }
       get_public_profile_info: {
         Args: { profile_user_id: string }
         Returns: {
@@ -405,21 +415,125 @@ export type Database = {
           user_id: string
         }[]
       }
+      halfvec_avg: {
+        Args: { "": number[] }
+        Returns: unknown
+      }
+      halfvec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      halfvec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      halfvec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      hnsw_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_sparsevec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnswhandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflathandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      l2_norm: {
+        Args: { "": unknown } | { "": unknown }
+        Returns: number
+      }
+      l2_normalize: {
+        Args: { "": string } | { "": unknown } | { "": unknown }
+        Returns: unknown
+      }
+      sparsevec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      sparsevec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      sparsevec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      vector_avg: {
+        Args: { "": number[] }
+        Returns: string
+      }
+      vector_dims: {
+        Args: { "": string } | { "": unknown }
+        Returns: number
+      }
+      vector_norm: {
+        Args: { "": string }
+        Returns: number
+      }
+      vector_out: {
+        Args: { "": string }
+        Returns: unknown
+      }
+      vector_send: {
+        Args: { "": string }
+        Returns: string
+      }
+      vector_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
     }
     Enums: {
       area_type:
-        | "An Thuong"
-        | "Son Tra"
-        | "My Khe"
-        | "Han Market"
-        | "Hoan Kiem"
-        | "Ba Dinh"
-        | "Tay Ho"
-        | "District 1"
-        | "District 3"
-        | "District 7"
-      city_type: "Da Nang" | "Hoi An" | "Ho Chi Minh City"
-      property_status: "available" | "pending" | "rented"
+        | "An Hải"
+        | "An Khê"
+        | "Cẩm Lệ"
+        | "Hải Châu"
+        | "Hải Vân"
+        | "Hòa Cường"
+        | "Hòa Khánh"
+        | "Hòa Minh"
+        | "Hòa Quý"
+        | "Hòa Thuận Đông"
+        | "Hòa Thuận Tây"
+        | "Hòa Xuân"
+        | "Khuê Trung"
+        | "Liên Chiểu"
+        | "Nam Dương"
+        | "Ngũ Hành Sơn"
+        | "Nại Hiên Đông"
+        | "Phước Mỹ"
+        | "Sơn Trà"
+        | "Thạc Gián"
+        | "Thạch Thang"
+        | "Thanh Khê"
+        | "Vĩnh Trung"
+        | "Hội An"
+        | "Thanh Châu"
+        | "Thanh Hà"
+      city_type: "Da Nang" | "Hanoi" | "Ho Chi Minh City" | "Hoi An"
+      property_status: "available" | "pending" | "rented" | "available_from"
       user_role: "tenant" | "admin"
       wifi_speed: "normal" | "fast" | "fiber"
       workspace_type: "none" | "simple_desk" | "ergonomic_setup"
@@ -551,22 +665,40 @@ export const Constants = {
   public: {
     Enums: {
       area_type: [
-        "An Thuong",
-        "Son Tra",
-        "My Khe",
-        "Han Market",
-        "Hoan Kiem",
-        "Ba Dinh",
-        "Tay Ho",
-        "District 1",
-        "District 3",
-        "District 7",
+        "An Hải",
+        "An Khê",
+        "Cẩm Lệ",
+        "Hải Châu",
+        "Hải Vân",
+        "Hòa Cường",
+        "Hòa Khánh",
+        "Hòa Minh",
+        "Hòa Quý",
+        "Hòa Thuận Đông",
+        "Hòa Thuận Tây",
+        "Hòa Xuân",
+        "Khuê Trung",
+        "Liên Chiểu",
+        "Nam Dương",
+        "Ngũ Hành Sơn",
+        "Nại Hiên Đông",
+        "Phước Mỹ",
+        "Sơn Trà",
+        "Thạc Gián",
+        "Thạch Thang",
+        "Thanh Khê",
+        "Vĩnh Trung",
+        "Hội An",
+        "Thanh Châu",
+        "Thanh Hà",
       ],
-      city_type: ["Da Nang", "Hoi An", "Ho Chi Minh City"],
-      property_status: ["available", "pending", "rented"],
+      city_type: ["Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An"],
+      property_status: ["available", "pending", "rented", "available_from"],
       user_role: ["tenant", "admin"],
       wifi_speed: ["normal", "fast", "fiber"],
       workspace_type: ["none", "simple_desk", "ergonomic_setup"],
     },
   },
 } as const
+A new version of Supabase CLI is available: v2.40.7 (currently installed v2.39.2)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

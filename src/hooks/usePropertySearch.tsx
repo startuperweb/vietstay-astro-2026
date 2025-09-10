@@ -46,30 +46,32 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         .from('properties')
         .select(`*, property_images(*)`, { count: 'exact' });
 
-      // --- Base Status Filter ---
-      // The property must be 'available' to be considered in any search.
-      query = query.eq('status', 'available');
+      // --- CORE AVAILABILITY LOGIC ---
+      // 1. Base filter: Exclude properties that are definitely not available.
+      // This is the correct base query for all searches.
+      query = query.in('status', ['available', 'available_from']);
 
-      // --- Date Availability Filter ---
-      // This is ANDed with the status. It checks if available_from is null (available now) OR in the past.
+      // 2. Date filter: If a check-in date is provided, filter out properties that become available AFTER that date.
+      // This correctly includes properties that are available now (available_from is null).
       if (filters.checkIn) {
         const checkInDate = format(filters.checkIn, 'yyyy-MM-dd');
         query = query.or(`available_from.is.null,available_from.lte.${checkInDate}`);
-      } else {
-        const today = format(new Date(), 'yyyy-MM-dd');
-        query = query.or(`available_from.is.null,available_from.lte.${today}`);
       }
-      
-      // --- Keyword Search ---
+      // If no check-in date is provided, we do NOT add any more date/status filters, 
+      // which means all properties with status 'available' or 'available_from' (past, present, or future) will be included.
+
+      // --- OTHER FILTERS (chained as AND) ---
+
+      // Keyword Search
       if (filters.query) {
-        query = query.or(`title.ilike.%${filters.query}%,description.ilike.%${filters.query}%`);
+        const escapedQuery = filters.query.replace(/'/g, "''");
+        query = query.or(`title.ilike.%${escapedQuery}%,description.ilike.%${escapedQuery}%`);
       }
 
-      // --- Location Filters ---
+      // Location Filters
       if (filters.city && filters.city !== 'All Cities') {
         query = query.eq('city', filters.city);
       }
-      
       if (filters.area && filters.area !== 'All Wards') {
         if (filters.city === 'Da Nang' && DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]) {
           query = query.in('area', DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]);
@@ -78,13 +80,13 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         }
       }
 
-      // --- Price Range Filter ---
+      // Price Range Filter
       if (filters.priceRange && (filters.priceRange[0] > 1000000 || filters.priceRange[1] < 50000000)) {
         query = query.gte('monthly_rent_vnd', filters.priceRange[0]);
         query = query.lte('monthly_rent_vnd', filters.priceRange[1]);
       }
 
-      // --- Bedroom/Bathroom Filters ---
+      // Bedroom/Bathroom Filters
       if (filters.bedrooms && filters.bedrooms !== 'Any') {
         query = query.gte('bedrooms', parseInt(filters.bedrooms.replace('+', ''), 10));
       }
@@ -92,7 +94,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.gte('bathrooms', parseInt(filters.bathrooms.replace('+', ''), 10));
       }
 
-      // --- Specific Feature Filters ---
+      // Specific Feature Filters
       if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
         query = query.eq('wifi_speed', filters.wifi_speed);
       }
@@ -100,7 +102,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.eq('workspace_type', filters.workspace_type);
       }
 
-      // --- Amenities Filter ---
+      // Amenities Filter
       if (filters.amenities && filters.amenities.length > 0) {
         filters.amenities.forEach(amenity => {
           query = query.eq(amenity, true);

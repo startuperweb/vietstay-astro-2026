@@ -194,7 +194,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         bedrooms: parseInt(formData.bedrooms),
         bathrooms: parseInt(formData.bathrooms),
         floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
-        status: formData.status === 'available_from' ? 'available' : formData.status,
+        status: formData.status,
         available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
         is_serviced: formData.is_serviced,
         has_balcony: formData.has_balcony,
@@ -302,8 +302,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
               <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
               <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="wifi_speed">WiFi Speed</Label><Select name="wifi_speed" value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
-              <div><Label htmlFor="workspace_type">Workspace Type</Label><Select name="workspace_type" value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
               <div>
                 <Label htmlFor="status">Status</Label>
                 <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>

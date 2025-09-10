@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
+import { format as formatDate } from 'date-fns';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
+  available_from?: string | null; // Added available_from to the type definition
 };
 
 interface PropertyCardProps {
@@ -51,6 +53,12 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
         <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
           <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
         </div>
+        {property.status === 'available_from' && property.available_from && (
+          <div className="absolute bottom-3 left-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 flex items-center space-x-1">
+            <CalendarClock className="w-3 h-3 text-white" />
+            <span className="text-white text-xs font-medium">From {formatDate(new Date(property.available_from), 'MMM dd')}</span>
+          </div>
+        )}
       </div>
       
       <CardContent className="p-6">
