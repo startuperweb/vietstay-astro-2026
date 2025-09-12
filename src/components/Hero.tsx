@@ -41,8 +41,8 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
       if (data.properties !== undefined) {
         const queryParams = new URLSearchParams({
           query: query,
-          properties: encodeURIComponent(JSON.stringify(data.properties || [])),
-          understanding: data.understanding || `Showing results for: "${query}"`
+          understanding: data.understanding || `Showing results for: "${query}"`,
+          type: 'ai'
         });
         navigate(`/ai-results?${queryParams.toString()}`);
         

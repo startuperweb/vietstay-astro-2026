@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,92 +22,96 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(false);
   const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
 
-  useEffect(() => {
-    const aiQuery = searchParams.get('query');
-    const aiPropertiesData = searchParams.get('properties');
-    const aiUnderstandingData = searchParams.get('understanding');
-    const searchType = searchParams.get('type');
-
-    const filters: SearchFilters = {
-      query: searchParams.get('query') || '',
-      city: searchParams.get('city') || 'All Cities',
-      area: searchParams.get('area') || 'All Areas',
-      priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
-      bedrooms: searchParams.get('bedrooms') || 'Any',
-      bathrooms: searchParams.get('bathrooms') || 'Any',
-      amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
-      wifi_speed: searchParams.get('wifi_speed') || 'Any',
-      workspace_type: searchParams.get('workspace_type') || 'Any',
-      checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
-      checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
-      guests: Number(searchParams.get('guests')) || 1,
-      max_tenants: searchParams.get('max_tenants') || 'Any',
-    };
-    
-    setInitialFilters(filters);
-    searchProperties(filters);
-
-    if (searchType === 'ai' && aiPropertiesData) {
-      try {
-        setAiProperties(JSON.parse(decodeURIComponent(aiPropertiesData)));
-        setAiUnderstanding(aiUnderstandingData || '');
-        setOriginalQuery(aiQuery || '');
-        setIsAiMode(true);
-      } catch (e) {
-        console.error("Failed to parse AI properties from URL", e);
-        toast.error("Could not load AI search results.");
-        navigate('/');
-      }
-    } else {
-      setIsAiMode(false);
-      setOriginalQuery(aiQuery || '');
-    }
-  }, [searchParams, navigate, searchProperties]);
-
-  const performAISearch = async (query: string) => {
+  const performAISearch = useCallback(async (query: string, isInitialSearch: boolean) => {
+    if (!query) return;
     setIsSearching(true);
-    try {
-        const { data, error } = await supabase.functions.invoke('natural-language-search', {
-            body: { query }
-        });
-        if (error) throw error;
-        
-        const newParams = new URLSearchParams();
-        newParams.set('query', query);
-        newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
-        newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
-        newParams.set('type', 'ai');
-        setSearchParams(newParams, { replace: true });
-        setRefineQuery('');
-    } catch (err: any) {
-        toast.error(err.message || 'Failed to perform new search.');
-    } finally {
-        setIsSearching(false);
+    if (isInitialSearch) {
+        setIsAiMode(true);
     }
-  };
+    try {
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
+        body: { query }
+      });
+
+      if (error) throw error;
+      
+      const newParams = new URLSearchParams();
+      newParams.set('query', query);
+      newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
+      newParams.set('type', 'ai');
+      
+      setAiProperties(data.properties || []);
+      setAiUnderstanding(data.understanding || '');
+      setOriginalQuery(query);
+      
+      // Update URL without re-triggering this useEffect's AI search part
+      setSearchParams(newParams, { replace: true });
+
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to perform AI search.');
+      setAiProperties([]);
+    } finally {
+      setIsSearching(false);
+    }
+  }, [setSearchParams]);
+
+  useEffect(() => {
+    const query = searchParams.get('query') || '';
+    const type = searchParams.get('type');
+    const understanding = searchParams.get('understanding');
+
+    // Only run AI search on initial load if it's an AI-triggered navigation
+    if (type === 'ai' && query && !isAiMode) {
+      setOriginalQuery(query);
+      setAiUnderstanding(understanding || '');
+      performAISearch(query, true);
+    } else if (type !== 'ai') {
+      setIsAiMode(false);
+      const filters: SearchFilters = {
+        query: searchParams.get('query') || '',
+        city: searchParams.get('city') || 'All Cities',
+        area: searchParams.get('area') || 'All Areas',
+        priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
+        bedrooms: searchParams.get('bedrooms') || 'Any',
+        bathrooms: searchParams.get('bathrooms') || 'Any',
+        amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
+        wifi_speed: searchParams.get('wifi_speed') || 'Any',
+        workspace_type: searchParams.get('workspace_type') || 'Any',
+        checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
+        checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
+        guests: Number(searchParams.get('guests')) || 1,
+        max_tenants: searchParams.get('max_tenants') || 'Any',
+      };
+      setInitialFilters(filters);
+      searchProperties(filters);
+    }
+  }, [searchParams, performAISearch, searchProperties, isAiMode]);
 
   const handleRefineSearch = () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
-    performAISearch(combinedQuery);
+    performAISearch(combinedQuery, false);
   };
   
   const handleNewSearch = () => {
     if (!refineQuery.trim()) return;
-    performAISearch(refineQuery);
+    performAISearch(refineQuery, false);
   };
 
   const handleRefineWithSuggestion = (suggestion: string) => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
-    performAISearch(combinedQuery);
+    performAISearch(combinedQuery, false);
   };
 
   const handleManualSearch = (filters: SearchFilters) => {
+    setIsAiMode(false);
     const newParams = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
         if (value) {
             if (Array.isArray(value)) {
                 if (value.length > 0) newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
+            } else if (value instanceof Date) {
+                newParams.append(key, value.toISOString());
             } else {
                 newParams.append(key, value.toString());
             }
@@ -116,7 +120,7 @@ const AIResults = () => {
     newParams.append('type', 'manual');
     setSearchParams(newParams);
   };
-
+  
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
 
@@ -161,7 +165,7 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              {initialFilters && <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={initialFilters} />}
+              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={initialFilters} />}
             </div>
           </div>
 
