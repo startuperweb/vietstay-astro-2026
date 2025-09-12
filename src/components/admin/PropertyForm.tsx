@@ -14,7 +14,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
-import { TablesInsert, TablesUpdate } from '@/integrations/supabase/types';
+import { TablesInsert, TablesUpdate, Tables } from '@/integrations/supabase/types';
 
 type PropertyInsert = TablesInsert<'properties'>;
 type PropertyUpdate = TablesUpdate<'properties'>;
@@ -25,18 +25,27 @@ interface PropertyFormProps {
   onSuccess: () => void;
 }
 
-const DA_NANG_AREAS = {
-  'Beach Side': ['Sơn Trà', 'Ngũ Hành Sơn'],
-  'City Side': ['Hải Châu', 'Thanh Khê'],
-  'Others': [
-    'An Hải', 'An Khê', 'Cẩm Lệ', 'Hải Vân', 'Hòa Cường', 'Hòa Khánh', 
-    'Hòa Minh', 'Hòa Quý', 'Hòa Thuận Đông', 'Hòa Thuận Tây', 'Hòa Xuân', 
-    'Khuê Trung', 'Liên Chiểu', 'Nam Dương', 'Nại Hiên Đông', 'Phước Mỹ', 
-    'Thạc Gián', 'Thạch Thang', 'Vĩnh Trung'
-  ]
-};
+const DA_NANG_WARDS = [
+  'An Hai (An Hai Bac)', 'An Hai (An Hai Nam)', 'An Hai (Phuoc My)', 'An Khe (An Khe)', 'An Khe (Hoa An)', 'An Khe (Hoa Phat)',
+  'Cam Le (Hoa Tho Tay)', 'Cam Le (Hoa Tho Dong)', 'Cam Le (Khue Trung)',
+  'Hai Chau (Hai Chau)', 'Hai Chau (Phuoc Ninh)', 'Hai Chau (Thach Thang)', 'Hai Chau (Thanh Binh)', 'Hai Chau (Thuan Phuoc)',
+  'Hai Van (Hoa Bac)', 'Hai Van (Hoa Hiep Bac)', 'Hai Van (Hoa Hiep Nam)',
+  'Hoa Cuong (Binh Thuan)', 'Hoa Cuong (Hoa Cuong Bac)', 'Hoa Cuong (Hoa Cuong Nam)', 'Hoa Cuong (Hoa Thuan Tay)',
+  'Hoa Xuan (Hoa Xuan)', 'Hoa Xuan (Hoa Chau)', 'Hoa Xuan (Hoa Phuoc)',
+  'Lien Chieu (Hoa Khanh Bac)', 'Lien Chieu (Hoa Lien)',
+  'Ngu Hanh Son (Hoa Hai)', 'Ngu Hanh Son (Hoa Quy)', 'Ngu Hanh Son (Khue My)', 'Ngu Hanh Son (My An)',
+  'Son Tra (Man Thai)', 'Son Tra (Nai Hien Dong)', 'Son Tra (Tho Quang)',
+  'Thanh Khe(Chinh Gian)', 'Thanh Khe(Thac Gian)', 'Thanh Khe(Thanh Khe Dong)', 'Thanh Khe(Thanh Khe Tay)', 'Thanh Khe(Xuan Ha)'
+];
 
-const HOI_AN_WARDS = [ 'Hội An', 'Thanh Châu', 'Thanh Hà' ];
+const HOI_AN_WARDS = [
+  'Hoi An Dong (Cam Chau)', 'Hoi An Dong (Cua Dai)', 'Hoi An Dong (Cam Thanh)',
+  'Hoi An Tay (Thanh Ha)', 'Hoi An Tay (Tan An)', 'Hoi An Tay (Cam An)', 'Hoi An Tay (Cam Ha)',
+  'Hoi An (Minh An)', 'Hoi An (Cam Pho)', 'Hoi An (Son Phong)', 'Hoi An (Cam Nam)', 'Hoi An (Cam Kim)',
+  'Tan Hiep (Cu Lao Cham island)'
+];
+
+const ALL_WARDS = [...DA_NANG_WARDS, ...HOI_AN_WARDS];
 
 const USD_TO_VND_RATE = 25000;
 
@@ -46,7 +55,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
-  const [daNangArea, setDaNangArea] = useState('All');
+  const [selectedArea, setSelectedArea] = useState('All');
   
   const [formData, setFormData] = useState({
     title: '',
@@ -60,6 +69,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     bedrooms: '1',
     bathrooms: '1',
     floor_number: '',
+    max_tenants: '',
     status: 'available' as 'available' | 'pending' | 'rented' | 'available_from',
     available_from: null as Date | null,
     is_serviced: false,
@@ -84,18 +94,28 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
 
   useEffect(() => {
     if (property) {
+      const isValidArea = property.area && ALL_WARDS.includes(property.area);
+      if (!isValidArea && property.area) {
+        toast({
+          title: "Outdated Ward/Area",
+          description: `The property's previous ward '${property.area}' is no longer valid. Please select a new one.`,
+          variant: "destructive"
+        });
+      }
+
       setFormData({
         title: property.title,
         description: property.description || '',
         address: property.address || '',
         city: property.city as 'Da Nang' | 'Hoi An',
-        area: property.area || '',
+        area: isValidArea ? property.area || '' : '',
         monthly_rent_vnd: property.monthly_rent_vnd?.toString() || '',
         deposit_vnd: property.deposit_vnd?.toString() || '',
         size_sqm: property.size_sqm?.toString() || '',
         bedrooms: property.bedrooms.toString(),
         bathrooms: property.bathrooms.toString(),
         floor_number: property.floor_number?.toString() || '',
+        max_tenants: property.max_tenants?.toString() || '',
         status: property.available_from ? 'available_from' : (property.status as any) || 'available',
         available_from: property.available_from ? new Date(property.available_from) : null,
         is_serviced: property.is_serviced || false,
@@ -119,7 +139,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       });
       setExistingImages(property.property_images || []);
     }
-  }, [property]);
+  }, [property, toast]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -134,7 +154,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     const newFormData: any = { ...formData, [name]: value };
     if (name === 'city') {
         newFormData.area = '';
-        setDaNangArea('All');
+        setSelectedArea('All');
     }
     if (name === 'status' && value !== 'available_from') {
         newFormData.available_from = null;
@@ -146,9 +166,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setFormData(prev => ({ ...prev, available_from: date || null }));
   };
   
-  const handleDaNangAreaChange = (area: string) => {
-    setDaNangArea(area);
-    setFormData(prev => ({ ...prev, area: '' })); // Reset ward selection
+  const handleAreaChange = (area: string) => {
+    setSelectedArea(area);
   };
   
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -194,6 +213,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         bedrooms: parseInt(formData.bedrooms),
         bathrooms: parseInt(formData.bathrooms),
         floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
+        max_tenants: formData.max_tenants ? parseInt(formData.max_tenants) : null,
         status: formData.status,
         available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
         is_serviced: formData.is_serviced,
@@ -243,13 +263,12 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   };
   
   let availableWards: string[] = [];
+  let areaOptions: string[] = [];
   if (formData.city === 'Da Nang') {
-    if (daNangArea === 'All') {
-      availableWards = Object.values(DA_NANG_AREAS).flat();
-    } else {
-      availableWards = DA_NANG_AREAS[daNangArea as keyof typeof DA_NANG_AREAS];
-    }
+    areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
+    availableWards = DA_NANG_WARDS;
   } else if (formData.city === 'Hoi An') {
+    areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
     availableWards = HOI_AN_WARDS;
   }
 
@@ -275,16 +294,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 <Label htmlFor="city">City *</Label>
                 <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Da Nang">Da Nang</SelectItem><SelectItem value="Hoi An">Hoi An</SelectItem></SelectContent></Select>
               </div>
-              {formData.city === 'Da Nang' && (
+              {(formData.city === 'Da Nang' || formData.city === 'Hoi An') && (
                 <div>
-                  <Label htmlFor="daNangArea"><b>Area</b></Label>
-                  <Select name="daNangArea" value={daNangArea} onValueChange={handleDaNangAreaChange}>
+                  <Label htmlFor="area_group"><b>Area</b></Label>
+                  <Select name="area_group" value={selectedArea} onValueChange={handleAreaChange}>
                     <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="All">All Areas</SelectItem>
-                      <SelectItem value="Beach Side">Beach Side</SelectItem>
-                      <SelectItem value="City Side">City Side</SelectItem>
-                      <SelectItem value="Others">Others</SelectItem>
+                      {areaOptions.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -302,6 +318,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
               <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
               <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="max_tenants">Max Tenants</Label><Input id="max_tenants" name="max_tenants" type="number" value={formData.max_tenants} onChange={handleInputChange} /></div>
               <div>
                 <Label htmlFor="status">Status</Label>
                 <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>

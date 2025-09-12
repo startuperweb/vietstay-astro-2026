@@ -53,6 +53,7 @@ const AIResults = () => {
         checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
         checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
         guests: Number(searchParams.get('guests')) || 1,
+        max_tenants: searchParams.get('max_tenants') || 'Any',
       };
       searchProperties(filters);
     }

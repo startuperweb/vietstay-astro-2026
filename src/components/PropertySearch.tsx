@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { 
+import {
   Search, MapPin, X, CalendarIcon, Users, Plus, Minus, Wifi, Car, Utensils,
   Tv, Dumbbell, Waves, Wind as AirConditioning, Building2 as Elevator, Sun,
   Sparkles, Package, WashingMachine, Sofa, PawPrint
@@ -28,6 +28,7 @@ export interface SearchFilters {
   checkIn: Date | null;
   checkOut: Date | null;
   guests: number;
+  max_tenants: string;
 }
 
 interface PropertySearchProps {
@@ -37,24 +38,25 @@ interface PropertySearchProps {
 
 const CITIES = ['Da Nang', 'Hoi An', 'All Cities'];
 
-const DA_NANG_AREAS = {
-  'Beach Side': ['Sơn Trà', 'Ngũ Hành Sơn'],
-  'City Side': ['Hải Châu', 'Thanh Khê'],
-  'Others': [
-    'An Hải', 'An Khê', 'Cẩm Lệ', 'Hải Vân', 'Hòa Cường', 'Hòa Khánh', 
-    'Hòa Minh', 'Hòa Quý', 'Hòa Thuận Đông', 'Hòa Thuận Tây', 'Hòa Xuân', 
-    'Khuê Trung', 'Liên Chiểu', 'Nam Dương', 'Nại Hiên Đông', 'Phước Mỹ', 
-    'Thạc Gián', 'Thạch Thang', 'Vĩnh Trung'
-  ]
-};
+const DA_NANG_WARDS = [
+  'An Hai (An Hai Bac)', 'An Hai (An Hai Nam)', 'An Hai (Phuoc My)', 'An Khe (An Khe)', 'An Khe (Hoa An)', 'An Khe (Hoa Phat)',
+  'Cam Le (Hoa Tho Tay)', 'Cam Le (Hoa Tho Dong)', 'Cam Le (Khue Trung)',
+  'Hai Chau (Hai Chau)', 'Hai Chau (Phuoc Ninh)', 'Hai Chau (Thach Thang)', 'Hai Chau (Thanh Binh)', 'Hai Chau (Thuan Phuoc)',
+  'Hai Van (Hoa Bac)', 'Hai Van (Hoa Hiep Bac)', 'Hai Van (Hoa Hiep Nam)',
+  'Hoa Cuong (Binh Thuan)', 'Hoa Cuong (Hoa Cuong Bac)', 'Hoa Cuong (Hoa Cuong Nam)', 'Hoa Cuong (Hoa Thuan Tay)',
+  'Hoa Xuan (Hoa Xuan)', 'Hoa Xuan (Hoa Chau)', 'Hoa Xuan (Hoa Phuoc)',
+  'Lien Chieu (Hoa Khanh Bac)', 'Lien Chieu (Hoa Lien)',
+  'Ngu Hanh Son (Hoa Hai)', 'Ngu Hanh Son (Hoa Quy)', 'Ngu Hanh Son (Khue My)', 'Ngu Hanh Son (My An)',
+  'Son Tra (Man Thai)', 'Son Tra (Nai Hien Dong)', 'Son Tra (Tho Quang)',
+  'Thanh Khe(Chinh Gian)', 'Thanh Khe(Thac Gian)', 'Thanh Khe(Thanh Khe Dong)', 'Thanh Khe(Thanh Khe Tay)', 'Thanh Khe(Xuan Ha)'
+];
 
-const HOI_AN_WARDS = [ 'All Wards', 'Hội An', 'Thanh Châu', 'Thanh Hà' ];
-
-const AREAS: { [key: string]: string[] } = {
-  'Da Nang': Object.values(DA_NANG_AREAS).flat(),
-  'Hoi An': HOI_AN_WARDS,
-  'All Cities': ['All Wards']
-};
+const HOI_AN_WARDS = [
+  'Hoi An Dong (Cam Chau)', 'Hoi An Dong (Cua Dai)', 'Hoi An Dong (Cam Thanh)',
+  'Hoi An Tay (Thanh Ha)', 'Hoi An Tay (Tan An)', 'Hoi An Tay (Cam An)', 'Hoi An Tay (Cam Ha)',
+  'Hoi An (Minh An)', 'Hoi An (Cam Pho)', 'Hoi An (Son Phong)', 'Hoi An (Cam Nam)', 'Hoi An (Cam Kim)',
+  'Tan Hiep (Cu Lao Cham island)'
+];
 
 const AMENITIES = [
   { id: 'is_furnished', label: 'Furnished', icon: Sofa },
@@ -75,12 +77,11 @@ const AMENITIES = [
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) => {
   const [filters, setFilters] = useState<SearchFilters>({
-    query: '', city: 'All Cities', area: 'All Wards', priceRange: [1000000, 50000000],
+    query: '', city: 'All Cities', area: 'All Areas', priceRange: [1000000, 50000000],
     bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
-    checkIn: null, checkOut: null, guests: 1
+    checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
   });
   
-  const [daNangArea, setDaNangArea] = useState('All');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const handleInputChange = (field: keyof SearchFilters, value: any) => {
@@ -94,14 +95,8 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
   };
 
   const handleCityChange = (city: string) => {
-    setFilters(prev => ({ ...prev, city, area: 'All Wards' }));
-    setDaNangArea('All');
+    setFilters(prev => ({ ...prev, city, area: 'All Areas' }));
   }
-
-  const handleDaNangAreaChange = (area: string) => {
-    setDaNangArea(area);
-    setFilters(prev => ({ ...prev, area: 'All Wards' })); // Reset ward selection
-  };
 
   const toggleAmenity = (amenityId: string) => {
     setFilters(prev => ({
@@ -114,12 +109,11 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
 
   const clearFilters = () => {
     const clearedFilters: SearchFilters = {
-      query: '', city: 'All Cities', area: 'All Wards', priceRange: [1000000, 50000000],
+      query: '', city: 'All Cities', area: 'All Areas', priceRange: [1000000, 50000000],
       bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
-      checkIn: null, checkOut: null, guests: 1
+      checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
     };
     setFilters(clearedFilters);
-    setDaNangArea('All');
     onSearch(clearedFilters);
   };
 
@@ -127,16 +121,12 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
 
   let availableWards: string[] = [];
   if (filters.city === 'Da Nang') {
-    if (daNangArea === 'All') {
-      availableWards = ['All Wards', ...Object.values(DA_NANG_AREAS).flat()];
-    } else {
-      availableWards = [`All Wards`, ...DA_NANG_AREAS[daNangArea as keyof typeof DA_NANG_AREAS]];
-    }
+    availableWards = ['All Wards', ...DA_NANG_WARDS];
   } else if (filters.city === 'Hoi An') {
-    availableWards = HOI_AN_WARDS;
-  } else {
-    availableWards = ['All Wards'];
+    availableWards = ['All Wards', ...HOI_AN_WARDS];
   }
+
+  const areaOptions = ['All Areas', 'Beach Side', 'City Side', 'Country Side'];
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-xl overflow-hidden border-2 border-primary/10">
@@ -144,12 +134,12 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
         <div className="space-y-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-            <Input 
-              placeholder="Search properties, neighborhoods..." 
-              value={filters.query} 
-              onChange={(e) => handleInputChange('query', e.target.value)} 
+            <Input
+              placeholder="Search properties, neighborhoods..."
+              value={filters.query}
+              onChange={(e) => handleInputChange('query', e.target.value)}
               onKeyPress={handleKeyPress}
-              className="pl-10 h-12 text-base" 
+              className="pl-10 h-12 text-base"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -160,16 +150,13 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
                 <SelectContent>{CITIES.map(city => (<SelectItem key={city} value={city}>{city}</SelectItem>))}</SelectContent>
               </Select>
             </div>
-            {filters.city === 'Da Nang' && (
+            {(filters.city === 'Da Nang' || filters.city === 'Hoi An') && (
               <div>
                 <Label className="text-sm font-medium text-foreground mb-2 block"><b>Area</b></Label>
-                <Select value={daNangArea} onValueChange={handleDaNangAreaChange}>
+                <Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)}>
                   <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="All">All Areas</SelectItem>
-                    <SelectItem value="Beach Side">Beach Side</SelectItem>
-                    <SelectItem value="City Side">City Side</SelectItem>
-                    <SelectItem value="Others">Others</SelectItem>
+                    {areaOptions.map(area => (<SelectItem key={area} value={area}>{area}</SelectItem>))}
                   </SelectContent>
                 </Select>
               </div>
@@ -194,9 +181,10 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
               <div><Label>Bathrooms</Label><Select value={filters.bathrooms} onValueChange={(value) => handleInputChange('bathrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3+</SelectItem></SelectContent></Select></div>
               <div><Label>WiFi Speed</Label><Select value={filters.wifi_speed} onValueChange={(value) => handleInputChange('wifi_speed', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
               <div><Label>Workspace</Label><Select value={filters.workspace_type} onValueChange={(value) => handleInputChange('workspace_type', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
+              <div><Label>Max Tenants</Label><Input type="number" value={filters.max_tenants} onChange={(e) => handleInputChange('max_tenants', e.target.value)} placeholder="Any" /></div>
             </div>
             <div>
-              <Label>Monthly Rent Range: {(filters.priceRange[0]/1000000).toFixed(1)}M - {(filters.priceRange[1]/1000000).toFixed(1)}M VND</Label>
+              <Label>Monthly Rent Range: {(filters.priceRange[0] / 1000000).toFixed(1)}M - {(filters.priceRange[1] / 1000000).toFixed(1)}M VND</Label>
               <Slider value={filters.priceRange} onValueChange={(value) => handleInputChange('priceRange', value)} max={50000000} min={1000000} step={1000000} className="w-full mt-2" />
               <div className="flex justify-between text-xs text-muted-foreground mt-1"><span>1M VND</span><span>50M+ VND</span></div>
             </div>

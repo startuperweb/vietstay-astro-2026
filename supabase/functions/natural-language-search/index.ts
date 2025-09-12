@@ -34,12 +34,21 @@ serve(async (req) => {
     const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
     
     Filter Parameters:
-    - city: string or array of strings (one or more of "Da Nang", "Hoi An").
+    - city: string ('Da Nang' or 'Hoi An').
+    - area: string ('Beach Side', 'City Side', 'Country Side', or a specific ward name).
     - min_price_vnd / max_price_vnd: number
     - bedrooms: number
     - amenities: array of strings.
     - location_keywords: array of descriptive phrases.
     - available_after: string (format: YYYY-MM-DD).
+
+    Area Mapping Instructions:
+    - If the query mentions 'beach side' or 'near the beach' in Da Nang, set city to 'Da Nang' and area to 'Beach Side'.
+    - If the query mentions 'city side' or 'downtown' in Da Nang, set city to 'Da Nang' and area to 'City Side'.
+    - If the query mentions 'country side' in Da Nang, set city to 'Da Nang' and area to 'Country Side'.
+    - If the query mentions 'beach side' in Hoi An, set city to 'Hoi An' and area to 'Beach Side'.
+    - If the query mentions 'city side' or 'ancient town' in Hoi An, set city to 'Hoi An' and area to 'City Side'.
+    - If the query mentions 'country side' or 'rural' in Hoi An, set city to 'Hoi An' and area to 'Country Side'.
 
     Date Instructions:
     - If the user specifies a date, you MUST convert it to YYYY-MM-DD format and place it in 'available_after'.
@@ -54,6 +63,11 @@ serve(async (req) => {
     - For "airy", use "is_airy".
     - For "bright", use "is_bright".
     - For "pool", use "has_pool"; "gym", use "has_gym"; "parking", use "has_parking"; "furnished", use "is_furnished"; "kitchen", use "has_kitchen"; "TV", use "has_tv"; "balcony", use "has_balcony"; "elevator", use "has_elevator"; "washing machine", use "has_washing_machine"; "serviced", use "is_serviced"; "air conditioning", use "has_air_conditioning"; "fast wifi", use "wifi_fast".
+
+    Descriptive Keyword Mapping:
+    - For "quiet", "calm", "peaceful", or "serene", use the keyword "quiet".
+    - For "spacious", "roomy", or "large", use the keyword "spacious".
+    - For "beachfront", "beach front", use the keyword "beachfront".
 
     Critical Rules:
     1. NEVER include generic housing types like 'apartment', 'house', 'studio', 'property', 'place', 'home', or their plurals in 'location_keywords'.
@@ -94,58 +108,8 @@ serve(async (req) => {
       ? understanding
       : `I understood your query as: "${message}"`;
 
-    let queryBuilder = supabase.from('properties').select('*, property_images(image_url, alt_text)');
+    const { data: properties, error } = await supabase.rpc('search_properties_new', { filters });
 
-    // --- CORE AVAILABILITY LOGIC ---
-    queryBuilder = queryBuilder.in('status', ['available', 'available_from']);
-    
-    // Date filter: Only apply if the AI extracts a specific date.
-    if (filters.available_after) {
-      // This correctly includes properties that are available now (available_from is null)
-      // OR properties that become available on or before the specified date.
-      queryBuilder = queryBuilder.or(`available_from.is.null,available_from.lte.${filters.available_after}`);
-    } else {
-      // If no date is specified, we include all properties with status 'available' or 'available_from' (past, present, or future)
-    }
-
-    // --- OTHER FILTERS (chained as AND) ---
-    if (filters.city) {
-      if (Array.isArray(filters.city) && filters.city.length > 0) {
-        const validCities = filters.city.filter(c => typeof c === 'string' && c);
-        if (validCities.length > 0) {
-          queryBuilder = queryBuilder.in('city', validCities);
-        }
-      } else if (typeof filters.city === 'string') {
-        queryBuilder = queryBuilder.eq('city', filters.city);
-      }
-    }
-    
-    if (filters.min_price_vnd) queryBuilder = queryBuilder.gte('monthly_rent_vnd', filters.min_price_vnd);
-    if (filters.max_price_vnd) queryBuilder = queryBuilder.lte('monthly_rent_vnd', filters.max_price_vnd);
-    if (filters.bedrooms) queryBuilder = queryBuilder.gte('bedrooms', filters.bedrooms);
-
-    const validAmenities = (Array.isArray(filters.amenities) ? filters.amenities : []).filter(a => typeof a === 'string' && a);
-    validAmenities.forEach(amenity => {
-      if (amenity === 'wifi_fast') {
-        queryBuilder = queryBuilder.in('wifi_speed', ['fast', 'fiber']);
-      } else {
-        queryBuilder = queryBuilder.eq(amenity, true);
-      }
-    });
-
-    const genericHousingTerms = new Set(['apartment', 'apartments', 'house', 'houses', 'studio', 'studios', 'property', 'properties', 'place', 'places', 'home', 'homes']);
-    const validKeywords = (Array.isArray(filters.location_keywords) ? filters.location_keywords : []).filter(kw => typeof kw === 'string' && kw);
-    const cleanedKeywords = validKeywords.filter(kw => !genericHousingTerms.has(kw.toLowerCase()));
-
-    if (cleanedKeywords.length > 0) {
-      const keywordOrFilter = cleanedKeywords.flatMap(kw => [
-        `title.ilike.%${kw}%`,
-        `description.ilike.%${kw}%`
-      ]).join(',');
-      queryBuilder = queryBuilder.or(keywordOrFilter);
-    }
-
-    const { data: properties, error } = await queryBuilder.order('is_featured', { ascending: false });
     if (error) throw error;
 
     return new Response(JSON.stringify({

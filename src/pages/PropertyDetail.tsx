@@ -9,8 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint,
-  ChevronLeft, ChevronRight, Loader2, Eye
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
@@ -20,7 +19,7 @@ import { format as formatDate } from 'date-fns';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
-  available_from?: string | null; // Added available_from to the type definition
+  available_from?: string | null;
 };
 
 const PropertyDetail = () => {
@@ -49,7 +48,6 @@ const PropertyDetail = () => {
         .from('properties')
         .select(`*, property_images (*)`)
         .eq('id', id)
-        // Removed status filter here as it's handled by availability logic
         .single();
 
       if (error) {
@@ -170,6 +168,7 @@ const PropertyDetail = () => {
                   <div className="flex items-center space-x-2"><Bath className="w-5 h-5 text-muted-foreground" /><span>{property.bathrooms} {property.bathrooms === 1 ? 'Bathroom' : 'Bathrooms'}</span></div>
                   {property.size_sqm && <div className="flex items-center space-x-2"><Square className="w-5 h-5 text-muted-foreground" /><span>{property.size_sqm} m²</span></div>}
                   {property.floor_number && <div className="flex items-center space-x-2"><Building className="w-5 h-5 text-muted-foreground" /><span>Floor {property.floor_number}</span></div>}
+                  {property.max_tenants && <div className="flex items-center space-x-2"><Users className="w-5 h-5 text-muted-foreground" /><span>Max {property.max_tenants} Tenants</span></div>}
                 </div>
                 {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>

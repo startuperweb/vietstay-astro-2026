@@ -206,6 +206,7 @@ export type Database = {
           is_serviced: boolean | null
           latitude: number | null
           longitude: number | null
+          max_tenants: number | null
           monthly_rent_usd: number
           monthly_rent_vnd: number
           notes_private: string | null
@@ -247,6 +248,7 @@ export type Database = {
           is_serviced?: boolean | null
           latitude?: number | null
           longitude?: number | null
+          max_tenants?: number | null
           monthly_rent_usd: number
           monthly_rent_vnd: number
           notes_private?: string | null
@@ -288,6 +290,7 @@ export type Database = {
           is_serviced?: boolean | null
           latitude?: number | null
           longitude?: number | null
+          max_tenants?: number | null
           monthly_rent_usd?: number
           monthly_rent_vnd?: number
           notes_private?: string | null
@@ -467,6 +470,26 @@ export type Database = {
         Args: { "": string } | { "": unknown } | { "": unknown }
         Returns: unknown
       }
+      search_properties_new: {
+        Args: { filters: Json }
+        Returns: {
+          address: string
+          area: Database["public"]["Enums"]["area_type"]
+          available_from: string
+          bathrooms: number
+          bedrooms: number
+          city: Database["public"]["Enums"]["city_type"]
+          created_at: string
+          description: string
+          id: string
+          is_featured: boolean
+          monthly_rent_vnd: number
+          property_images: Json
+          size_sqm: number
+          status: Database["public"]["Enums"]["property_status"]
+          title: string
+        }[]
+      }
       sparsevec_out: {
         Args: { "": unknown }
         Returns: unknown
@@ -532,6 +555,63 @@ export type Database = {
         | "Hội An"
         | "Thanh Châu"
         | "Thanh Hà"
+        | "An Hai (An Hai Bac)"
+        | "An Hai (An Hai Nam)"
+        | "An Hai (Phuoc My)"
+        | "An Khe (An Khe)"
+        | "An Khe (Hoa An)"
+        | "An Khe (Hoa Phat)"
+        | "Cam Le"
+        | "Hai Chau (Hai Chau)"
+        | "Hai Chau (Phuoc Ninh)"
+        | "Hai Chau (Thach Thang)"
+        | "Hai Chau (Thanh Binh)"
+        | "Hai Chau (Thuan Phuoc)"
+        | "Hai Van (Hoa Bac)"
+        | "Hai Van (Hoa Hiep Bac)"
+        | "Hai Van (Hoa Hiep Nam)"
+        | "Hoa Cuong (Binh Thuan)"
+        | "Hoa Cuong (Hoa Cuong Bac)"
+        | "Hoa Cuong (Hoa Cuong Nam)"
+        | "Hoa Cuong (Hoa Thuan Tay)"
+        | "Hoa Khanh"
+        | "Hoa Minh"
+        | "Hoa Quy"
+        | "Hoa Thuan Dong"
+        | "Hoa Thuan Tay)"
+        | "Hoa Xuan"
+        | "Khue Trung"
+        | "Lien Chieu"
+        | "Nam Duong"
+        | "Nai Hien Dong"
+        | "Ngu Hanh Son (Hoa Hai)"
+        | "Ngu Hanh Son (Khue My)"
+        | "Ngu Hanh Son (My An)"
+        | "Phuoc My"
+        | "Son Tra (Man Thai)"
+        | "Son Tra (Nai Hien Dong)"
+        | "Son Tra (Tho Quang)"
+        | "Thac Gian"
+        | "Thach Thang"
+        | "Thanh Khe (Chinh Gian)"
+        | "Thanh Khe (Thac Gian)"
+        | "Thanh Khe (Thanh Khe Dong)"
+        | "Thanh Khe (Thanh Khe Tay)"
+        | "Thanh Khe (Xuan Ha)"
+        | "Vinh Trung"
+        | "Hoi An (Minh An)"
+        | "Hoi An (Son Phong)"
+        | "Hoi An (Cam Pho)"
+        | "Hoi An (Cam Nam)"
+        | "Hoi An (Cam Kim)"
+        | "Thanh Chau (Cam Chau)"
+        | "Thanh Chau (Cua Dai)"
+        | "Thanh Chau (Cam Thanh)"
+        | "Thanh Ha (Cam Ha)"
+        | "Thanh Ha (Thanh Ha)"
+        | "Thanh Ha (Tan An)"
+        | "Thanh Ha (Cam An)"
+        | "Tan Hiep (Cu Lao Cham island)"
       city_type: "Da Nang" | "Hanoi" | "Ho Chi Minh City" | "Hoi An"
       property_status: "available" | "pending" | "rented" | "available_from"
       user_role: "tenant" | "admin"
@@ -691,6 +771,63 @@ export const Constants = {
         "Hội An",
         "Thanh Châu",
         "Thanh Hà",
+        "An Hai (An Hai Bac)",
+        "An Hai (An Hai Nam)",
+        "An Hai (Phuoc My)",
+        "An Khe (An Khe)",
+        "An Khe (Hoa An)",
+        "An Khe (Hoa Phat)",
+        "Cam Le",
+        "Hai Chau (Hai Chau)",
+        "Hai Chau (Phuoc Ninh)",
+        "Hai Chau (Thach Thang)",
+        "Hai Chau (Thanh Binh)",
+        "Hai Chau (Thuan Phuoc)",
+        "Hai Van (Hoa Bac)",
+        "Hai Van (Hoa Hiep Bac)",
+        "Hai Van (Hoa Hiep Nam)",
+        "Hoa Cuong (Binh Thuan)",
+        "Hoa Cuong (Hoa Cuong Bac)",
+        "Hoa Cuong (Hoa Cuong Nam)",
+        "Hoa Cuong (Hoa Thuan Tay)",
+        "Hoa Khanh",
+        "Hoa Minh",
+        "Hoa Quy",
+        "Hoa Thuan Dong",
+        "Hoa Thuan Tay)",
+        "Hoa Xuan",
+        "Khue Trung",
+        "Lien Chieu",
+        "Nam Duong",
+        "Nai Hien Dong",
+        "Ngu Hanh Son (Hoa Hai)",
+        "Ngu Hanh Son (Khue My)",
+        "Ngu Hanh Son (My An)",
+        "Phuoc My",
+        "Son Tra (Man Thai)",
+        "Son Tra (Nai Hien Dong)",
+        "Son Tra (Tho Quang)",
+        "Thac Gian",
+        "Thach Thang",
+        "Thanh Khe (Chinh Gian)",
+        "Thanh Khe (Thac Gian)",
+        "Thanh Khe (Thanh Khe Dong)",
+        "Thanh Khe (Thanh Khe Tay)",
+        "Thanh Khe (Xuan Ha)",
+        "Vinh Trung",
+        "Hoi An (Minh An)",
+        "Hoi An (Son Phong)",
+        "Hoi An (Cam Pho)",
+        "Hoi An (Cam Nam)",
+        "Hoi An (Cam Kim)",
+        "Thanh Chau (Cam Chau)",
+        "Thanh Chau (Cua Dai)",
+        "Thanh Chau (Cam Thanh)",
+        "Thanh Ha (Cam Ha)",
+        "Thanh Ha (Thanh Ha)",
+        "Thanh Ha (Tan An)",
+        "Thanh Ha (Cam An)",
+        "Tan Hiep (Cu Lao Cham island)",
       ],
       city_type: ["Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An"],
       property_status: ["available", "pending", "rented", "available_from"],
