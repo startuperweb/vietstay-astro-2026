@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +19,7 @@ export interface SearchFilters {
   query: string;
   city: string;
   area: string;
+  ward: string; // New field for ward
   priceRange: [number, number];
   bedrooms: string;
   bathrooms: string;
@@ -34,10 +35,12 @@ export interface SearchFilters {
 interface PropertySearchProps {
   onSearch: (filters: SearchFilters) => void;
   isLoading?: boolean;
+  initialFilters?: SearchFilters | null;
 }
 
 const CITIES = ['Da Nang', 'Hoi An', 'All Cities'];
 
+// These are now only for the UI dropdown, not for search logic
 const DA_NANG_WARDS = [
   'An Hai (An Hai Bac)', 'An Hai (An Hai Nam)', 'An Hai (Phuoc My)', 'An Khe (An Khe)', 'An Khe (Hoa An)', 'An Khe (Hoa Phat)',
   'Cam Le (Hoa Tho Tay)', 'Cam Le (Hoa Tho Dong)', 'Cam Le (Khue Trung)',
@@ -59,30 +62,34 @@ const HOI_AN_WARDS = [
 ];
 
 const AMENITIES = [
-  { id: 'is_furnished', label: 'Furnished', icon: Sofa },
-  { id: 'has_kitchen', label: 'Kitchen', icon: Utensils },
-  { id: 'has_air_conditioning', label: 'Air Conditioning', icon: AirConditioning },
-  { id: 'has_balcony', label: 'Balcony', icon: Sun },
-  { id: 'has_pool', label: 'Pool', icon: Waves },
-  { id: 'has_gym', label: 'Gym', icon: Dumbbell },
-  { id: 'has_parking', label: 'Parking', icon: Car },
-  { id: 'has_elevator', label: 'Elevator', icon: Elevator },
-  { id: 'has_washing_machine', label: 'Washing Machine', icon: WashingMachine },
-  { id: 'has_tv', label: 'TV', icon: Tv },
-  { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
-  { id: 'is_airy', label: 'Airy', icon: AirConditioning },
-  { id: 'is_bright', label: 'Bright', icon: Sun },
-  { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
+    { id: 'is_furnished', label: 'Furnished', icon: Sofa },
+    { id: 'has_kitchen', label: 'Kitchen', icon: Utensils },
+    { id: 'has_air_conditioning', label: 'Air Conditioning', icon: AirConditioning },
+    { id: 'has_balcony', label: 'Balcony', icon: Sun },
+    { id: 'has_pool', label: 'Pool', icon: Waves },
+    { id: 'has_gym', label: 'Gym', icon: Dumbbell },
+    { id: 'has_parking', label: 'Parking', icon: Car },
+    { id: 'has_elevator', label: 'Elevator', icon: Elevator },
+    { id: 'has_washing_machine', label: 'Washing Machine', icon: WashingMachine },
+    { id: 'has_tv', label: 'TV', icon: Tv },
+    { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
+    { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
 ];
 
-const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) => {
-  const [filters, setFilters] = useState<SearchFilters>({
-    query: '', city: 'All Cities', area: 'All Areas', priceRange: [1000000, 50000000],
+const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, initialFilters }) => {
+  const [filters, setFilters] = useState<SearchFilters>(initialFilters || {
+    query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
     bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
     checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
   });
   
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  useEffect(() => {
+    if (initialFilters) {
+      setFilters(initialFilters);
+    }
+  }, [initialFilters]);
 
   const handleInputChange = (field: keyof SearchFilters, value: any) => {
     setFilters(prev => ({ ...prev, [field]: value }));
@@ -95,7 +102,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
   };
 
   const handleCityChange = (city: string) => {
-    setFilters(prev => ({ ...prev, city, area: 'All Areas' }));
+    setFilters(prev => ({ ...prev, city, ward: 'All Wards' })); // Reset ward on city change
   }
 
   const toggleAmenity = (amenityId: string) => {
@@ -109,7 +116,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
 
   const clearFilters = () => {
     const clearedFilters: SearchFilters = {
-      query: '', city: 'All Cities', area: 'All Areas', priceRange: [1000000, 50000000],
+      query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
       bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
       checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
     };
@@ -135,7 +142,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input
-              placeholder="Search properties, neighborhoods..."
+              placeholder="Search properties, neighborhoods, wards..."
               value={filters.query}
               onChange={(e) => handleInputChange('query', e.target.value)}
               onKeyPress={handleKeyPress}
@@ -174,7 +181,13 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
         {showAdvanced && (
           <div className="space-y-6 pt-6 border-t">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div><Label>Ward</Label><Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)} disabled={filters.city === 'All Cities'}><SelectTrigger><SelectValue placeholder="Select a city first" /></SelectTrigger><SelectContent>{availableWards.map(ward => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}</SelectContent></Select></div>
+              <div>
+                <Label>Ward</Label>
+                <Select value={filters.ward} onValueChange={(value) => handleInputChange('ward', value)} disabled={filters.city === 'All Cities'}>
+                    <SelectTrigger><SelectValue placeholder="Select a city first" /></SelectTrigger>
+                    <SelectContent>{availableWards.map(ward => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}</SelectContent>
+                </Select>
+              </div>
               <div><Label>Bedrooms</Label><Select value={filters.bedrooms} onValueChange={(value) => handleInputChange('bedrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3</SelectItem><SelectItem value="4">4+</SelectItem></SelectContent></Select></div>
               <div><Label>Bathrooms</Label><Select value={filters.bathrooms} onValueChange={(value) => handleInputChange('bathrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3+</SelectItem></SelectContent></Select></div>
               <div><Label>WiFi Speed</Label><Select value={filters.wifi_speed} onValueChange={(value) => handleInputChange('wifi_speed', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>

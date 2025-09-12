@@ -41,11 +41,11 @@ BEGIN
   WHERE
     (p.status IN ('available', 'available_from')) AND
     (filters->>'available_after' IS NULL OR p.available_from IS NULL OR p.available_from >= (filters->>'available_after')::date) AND
-    (filters->>'city' IS NULL OR p.city = (filters->>'city')::city_type) AND
+    (filters->>'city' IS NULL OR filters->>'city' = 'All Cities' OR p.city = (filters->>'city')::city_type) AND
     (filters->>'area' IS NULL OR filters->>'area' = 'All Areas' OR p.area = (filters->>'area')::area_type) AND
     (filters->>'min_price_vnd' IS NULL OR p.monthly_rent_vnd >= (filters->>'min_price_vnd')::integer) AND
     (filters->>'max_price_vnd' IS NULL OR p.monthly_rent_vnd <= (filters->>'max_price_vnd')::integer) AND
-    (filters->>'bedrooms' IS NULL OR p.bedrooms >= (filters->>'bedrooms')::integer) AND
+    (filters->>'bedrooms' IS NULL OR filters->>'bedrooms' = 'Any' OR p.bedrooms >= (filters->>'bedrooms')::integer) AND
     (filters->'amenities' IS NULL OR (NOT (filters->'amenities' @> '["is_pet_friendly"]')) OR (p.is_pet_friendly = true)) AND
     (filters->'location_keywords' IS NULL OR 
       (p.title ILIKE ANY (SELECT '%' || elem || '%' FROM jsonb_array_elements_text(filters->'location_keywords') AS elem) OR

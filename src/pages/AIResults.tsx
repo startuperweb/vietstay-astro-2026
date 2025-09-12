@@ -20,6 +20,7 @@ const AIResults = () => {
   const [aiUnderstanding, setAiUnderstanding] = useState<string>('');
   const [originalQuery, setOriginalQuery] = useState<string>('');
   const [isAiMode, setIsAiMode] = useState(false);
+  const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
 
   useEffect(() => {
     const aiQuery = searchParams.get('query');
@@ -27,7 +28,26 @@ const AIResults = () => {
     const aiUnderstandingData = searchParams.get('understanding');
     const searchType = searchParams.get('type');
 
-    if (aiPropertiesData) {
+    const filters: SearchFilters = {
+      query: searchParams.get('query') || '',
+      city: searchParams.get('city') || 'All Cities',
+      area: searchParams.get('area') || 'All Areas',
+      priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
+      bedrooms: searchParams.get('bedrooms') || 'Any',
+      bathrooms: searchParams.get('bathrooms') || 'Any',
+      amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
+      wifi_speed: searchParams.get('wifi_speed') || 'Any',
+      workspace_type: searchParams.get('workspace_type') || 'Any',
+      checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
+      checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
+      guests: Number(searchParams.get('guests')) || 1,
+      max_tenants: searchParams.get('max_tenants') || 'Any',
+    };
+    
+    setInitialFilters(filters);
+    searchProperties(filters);
+
+    if (searchType === 'ai' && aiPropertiesData) {
       try {
         setAiProperties(JSON.parse(decodeURIComponent(aiPropertiesData)));
         setAiUnderstanding(aiUnderstandingData || '');
@@ -38,24 +58,9 @@ const AIResults = () => {
         toast.error("Could not load AI search results.");
         navigate('/');
       }
-    } else if (searchType === 'manual') {
+    } else {
       setIsAiMode(false);
-      const filters: SearchFilters = {
-        query: searchParams.get('query') || '',
-        city: searchParams.get('city') || 'All Cities',
-        area: searchParams.get('area') || '',
-        priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
-        bedrooms: searchParams.get('bedrooms') || 'Any',
-        bathrooms: searchParams.get('bathrooms') || 'Any',
-        amenities: searchParams.get('amenities')?.split(',') || [],
-        wifi_speed: searchParams.get('wifi_speed') || 'Any',
-        workspace_type: searchParams.get('workspace_type') || 'Any',
-        checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
-        checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
-        guests: Number(searchParams.get('guests')) || 1,
-        max_tenants: searchParams.get('max_tenants') || 'Any',
-      };
-      searchProperties(filters);
+      setOriginalQuery(aiQuery || '');
     }
   }, [searchParams, navigate, searchProperties]);
 
@@ -71,6 +76,7 @@ const AIResults = () => {
         newParams.set('query', query);
         newParams.set('properties', encodeURIComponent(JSON.stringify(data.properties || [])));
         newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
+        newParams.set('type', 'ai');
         setSearchParams(newParams, { replace: true });
         setRefineQuery('');
     } catch (err: any) {
@@ -155,7 +161,7 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} />
+              {initialFilters && <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={initialFilters} />}
             </div>
           </div>
 

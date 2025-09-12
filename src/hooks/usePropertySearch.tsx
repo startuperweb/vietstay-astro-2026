@@ -18,12 +18,6 @@ interface UsePropertySearchResult {
   hasMore: boolean;
 }
 
-const DA_NANG_AREAS = {
-  'Beach Side': ['Sơn Trà', 'Ngũ Hành Sơn'],
-  'City Side': ['Hải Châu', 'Thanh Khê'],
-  'Others': ['Cẩm Lệ', 'Liên Chiểu', 'Hòa Vang']
-};
-
 const ITEMS_PER_PAGE = 12;
 
 export const usePropertySearch = (): UsePropertySearchResult => {
@@ -57,19 +51,21 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       // --- OTHER FILTERS (chained as AND) ---
       if (filters.query) {
         const escapedQuery = filters.query.replace(/'/g, "''");
-        query = query.or(`title.ilike.%${escapedQuery}%,description.ilike.%${escapedQuery}%`);
+        query = query.or(`title.ilike.%${escapedQuery}%,description.ilike.%${escapedQuery}%,ward.ilike.%${escapedQuery}%`);
       }
 
       if (filters.city && filters.city !== 'All Cities') {
         query = query.eq('city', filters.city);
       }
       
-      if (filters.area && filters.area !== 'All Wards') {
-        if (filters.city === 'Da Nang' && DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]) {
-          query = query.in('area', DA_NANG_AREAS[filters.area as keyof typeof DA_NANG_AREAS]);
-        } else {
-          query = query.eq('area', filters.area);
-        }
+      // Correct, dynamic filtering for Area
+      if (filters.area && filters.area !== 'All Areas') {
+        query = query.eq('area', filters.area);
+      }
+      
+      // Correct, dynamic filtering for Ward
+      if (filters.ward && filters.ward !== 'All Wards') {
+        query = query.eq('ward', filters.ward);
       }
 
       if (filters.priceRange && (filters.priceRange[0] > 1000000 || filters.priceRange[1] < 50000000)) {

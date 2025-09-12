@@ -25,6 +25,7 @@ interface PropertyFormProps {
   onSuccess: () => void;
 }
 
+// These ward lists are now correctly used only for populating the UI dropdown.
 const DA_NANG_WARDS = [
   'An Hai (An Hai Bac)', 'An Hai (An Hai Nam)', 'An Hai (Phuoc My)', 'An Khe (An Khe)', 'An Khe (Hoa An)', 'An Khe (Hoa Phat)',
   'Cam Le (Hoa Tho Tay)', 'Cam Le (Hoa Tho Dong)', 'Cam Le (Khue Trung)',
@@ -45,8 +46,6 @@ const HOI_AN_WARDS = [
   'Tan Hiep (Cu Lao Cham island)'
 ];
 
-const ALL_WARDS = [...DA_NANG_WARDS, ...HOI_AN_WARDS];
-
 const USD_TO_VND_RATE = 25000;
 
 const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSuccess }) => {
@@ -55,14 +54,14 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
-  const [selectedArea, setSelectedArea] = useState('All');
-  
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     address: '',
     city: 'Da Nang' as 'Da Nang' | 'Hoi An',
-    area: '',
+    area: '' as 'Beach Side' | 'City Side' | 'Country Side' | '', // State for the conceptual Area
+    ward: '', // State for the specific Ward
     monthly_rent_vnd: '',
     deposit_vnd: '',
     size_sqm: '',
@@ -93,22 +92,15 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   });
 
   useEffect(() => {
+    // This effect runs when the 'property' prop changes (i.e., when editing a property)
     if (property) {
-      const isValidArea = property.area && ALL_WARDS.includes(property.area);
-      if (!isValidArea && property.area) {
-        toast({
-          title: "Outdated Ward/Area",
-          description: `The property's previous ward '${property.area}' is no longer valid. Please select a new one.`,
-          variant: "destructive"
-        });
-      }
-
       setFormData({
         title: property.title,
         description: property.description || '',
         address: property.address || '',
         city: property.city as 'Da Nang' | 'Hoi An',
-        area: isValidArea ? property.area || '' : '',
+        area: (property.area as any) || '', // Correctly loads the conceptual area from the 'area' column
+        ward: (property.ward as string) || '', // Correctly loads the specific ward from the 'ward' column
         monthly_rent_vnd: property.monthly_rent_vnd?.toString() || '',
         deposit_vnd: property.deposit_vnd?.toString() || '',
         size_sqm: property.size_sqm?.toString() || '',
@@ -139,7 +131,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       });
       setExistingImages(property.property_images || []);
     }
-  }, [property, toast]);
+  }, [property]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -153,21 +145,17 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const handleSelectChange = (name: string, value: string) => {
     const newFormData: any = { ...formData, [name]: value };
     if (name === 'city') {
-        newFormData.area = '';
-        setSelectedArea('All');
+      // When the city changes, reset the ward selection
+      newFormData.ward = '';
     }
     if (name === 'status' && value !== 'available_from') {
-        newFormData.available_from = null;
+      newFormData.available_from = null;
     }
     setFormData(newFormData);
   };
   
   const handleDateChange = (date: Date | undefined) => {
     setFormData(prev => ({ ...prev, available_from: date || null }));
-  };
-  
-  const handleAreaChange = (area: string) => {
-    setSelectedArea(area);
   };
   
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,12 +187,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       const rentUsd = Math.round(rentVnd / USD_TO_VND_RATE);
       const depositUsd = depositVnd ? Math.round(depositVnd / USD_TO_VND_RATE) : null;
 
-      const propertyData: Omit<PropertyInsert, 'id' | 'created_at' | 'updated_at' | 'view_count' | 'latitude' | 'longitude'> = {
+      const propertyData = {
         title: formData.title,
         description: formData.description || null,
         address: formData.address,
         city: formData.city,
-        area: formData.area || null,
+        area: formData.area || null, // Saves 'Beach Side', etc. into the 'area' column
+        ward: formData.ward || null, // Saves 'An Hai (Phuoc My)', etc. into the 'ward' column
         monthly_rent_vnd: rentVnd,
         monthly_rent_usd: rentUsd,
         deposit_vnd: depositVnd,
@@ -239,10 +228,12 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       let propertyId = property?.id;
 
       if (property) {
-        const { error } = await supabase.from('properties').update(propertyData as any).eq('id', property.id);
+        // Update existing property
+        const { error } = await supabase.from('properties').update(propertyData).eq('id', property.id);
         if (error) throw error;
       } else {
-        const { data, error } = await supabase.from('properties').insert(propertyData as any).select().single();
+        // Insert new property
+        const { data, error } = await supabase.from('properties').insert(propertyData).select().single();
         if (error) throw error;
         propertyId = data.id;
       }
@@ -269,7 +260,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     availableWards = HOI_AN_WARDS;
   }
 
-  const areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
+  const areaOptions = ['Beach Side', 'City Side', 'Country Side'];
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -289,26 +280,38 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title} onChange={handleInputChange} required /></div>
               <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description} onChange={handleInputChange} rows={3} /></div>
               <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address} onChange={handleInputChange} required /></div>
+              
+              {/* --- City, Area, and Ward Selection --- */}
               <div>
                 <Label htmlFor="city">City *</Label>
-                <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Da Nang">Da Nang</SelectItem><SelectItem value="Hoi An">Hoi An</SelectItem></SelectContent></Select>
+                <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Da Nang">Da Nang</SelectItem>
+                    <SelectItem value="Hoi An">Hoi An</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div>
-                <Label htmlFor="area_group"><b>Area</b></Label>
-                <Select name="area_group" value={selectedArea} onValueChange={handleAreaChange}>
-                  <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
+                <Label htmlFor="area"><b>Area</b></Label>
+                <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}>
+                  <SelectTrigger><SelectValue placeholder="Select an area" /></SelectTrigger>
                   <SelectContent>
                     {areaOptions.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label htmlFor="area">Ward</Label>
-                <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}>
+                <Label htmlFor="ward">Ward</Label>
+                <Select name="ward" value={formData.ward} onValueChange={(value) => handleSelectChange('ward', value)}>
                   <SelectTrigger><SelectValue placeholder="Select a ward" /></SelectTrigger>
-                  <SelectContent>{availableWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}</SelectContent>
+                  <SelectContent>
+                    {availableWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}
+                  </SelectContent>
                 </Select>
               </div>
+              {/* --- End Selection Section --- */}
+              
               <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd} onChange={handleInputChange} required /></div>
               <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd} onChange={handleInputChange} /></div>
               <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
@@ -323,7 +326,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               {formData.status === 'available_from' && (
                 <div>
                   <Label>Available From Date</Label>
-                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(formData.available_from, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
+                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(formData.available_from, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from || undefined} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
                 </div>
               )}
             </div>
