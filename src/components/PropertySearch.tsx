@@ -150,17 +150,15 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading }) 
                 <SelectContent>{CITIES.map(city => (<SelectItem key={city} value={city}>{city}</SelectItem>))}</SelectContent>
               </Select>
             </div>
-            {(filters.city === 'Da Nang' || filters.city === 'Hoi An') && (
-              <div>
-                <Label className="text-sm font-medium text-foreground mb-2 block"><b>Area</b></Label>
-                <Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)}>
-                  <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
-                  <SelectContent>
-                    {areaOptions.map(area => (<SelectItem key={area} value={area}>{area}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div>
+              <Label className="text-sm font-medium text-foreground mb-2 block"><b>Area</b></Label>
+              <Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)}>
+                <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
+                <SelectContent>
+                  {areaOptions.map(area => (<SelectItem key={area} value={area}>{area}</SelectItem>))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("justify-start text-left font-normal h-10", !filters.checkIn && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filters.checkIn || undefined} onSelect={(date) => handleInputChange('checkIn', date || null)} disabled={(date) => date < new Date()} initialFocus /></PopoverContent></Popover>

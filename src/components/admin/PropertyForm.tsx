@@ -263,14 +263,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   };
   
   let availableWards: string[] = [];
-  let areaOptions: string[] = [];
   if (formData.city === 'Da Nang') {
-    areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
     availableWards = DA_NANG_WARDS;
   } else if (formData.city === 'Hoi An') {
-    areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
     availableWards = HOI_AN_WARDS;
   }
+
+  const areaOptions = ['All', 'Beach Side', 'City Side', 'Country Side'];
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -294,17 +293,15 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 <Label htmlFor="city">City *</Label>
                 <Select name="city" value={formData.city} onValueChange={(value) => handleSelectChange('city', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Da Nang">Da Nang</SelectItem><SelectItem value="Hoi An">Hoi An</SelectItem></SelectContent></Select>
               </div>
-              {(formData.city === 'Da Nang' || formData.city === 'Hoi An') && (
-                <div>
-                  <Label htmlFor="area_group"><b>Area</b></Label>
-                  <Select name="area_group" value={selectedArea} onValueChange={handleAreaChange}>
-                    <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
-                    <SelectContent>
-                      {areaOptions.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <div>
+                <Label htmlFor="area_group"><b>Area</b></Label>
+                <Select name="area_group" value={selectedArea} onValueChange={handleAreaChange}>
+                  <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
+                  <SelectContent>
+                    {areaOptions.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div>
                 <Label htmlFor="area">Ward</Label>
                 <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}>
