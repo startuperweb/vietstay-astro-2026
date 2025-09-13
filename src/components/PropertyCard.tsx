@@ -41,7 +41,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       amenities.push({ name: 'Pet-friendly', icon: <PawPrint className="w-3 h-3" /> });
     }
     if (property.is_beachfront) {
-      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); // Changed icon to Umbrella
+      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); // Reverted icon to Umbrella
     }
     if (property.is_riverfront) {
       amenities.push({ name: 'Riverfront', icon: <Waves className="w-3 h-3" /> });

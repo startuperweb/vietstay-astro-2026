@@ -9,11 +9,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
 import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
+import PropertyForm from '@/components/admin/PropertyForm'; // Import PropertyForm
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 
@@ -30,12 +31,14 @@ const PropertyDetail = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
+  const { isAdmin } = useAuth(); // Use useAuth to check admin status
 
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [showViewingRequest, setShowViewingRequest] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
+  const [showEditPropertyModal, setShowEditPropertyModal] = useState(false); // State for edit modal
   
   const fromSource = searchParams.get('from');
 
@@ -90,7 +93,7 @@ const PropertyDetail = () => {
       'Air Conditioning': <Snowflake className="w-4 h-4" />,
       'Elevator': <Building className="w-4 h-4" />,
       'Pet-friendly': <PawPrint className="w-4 h-4" />,
-      'Beachfront': <Umbrella className="w-4 h-4" />, // Changed icon to Umbrella
+      'Beachfront': <Umbrella className="w-4 h-4" />, // Reverted icon to Umbrella
       'Riverfront': <Waves className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
@@ -133,13 +136,26 @@ const PropertyDetail = () => {
     }
   };
 
+  const handleEditSuccess = () => {
+    setShowEditPropertyModal(false);
+    fetchProperty(); // Re-fetch property data to update the view
+  };
+
   return (
     <div className="min-h-screen bg-gradient-subtle">
       <div className="container mx-auto px-4 py-8">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
-          <ChevronLeft className="w-4 h-4 mr-2" />
-          {backButtonText}
-        </Button>
+        <div className="flex justify-between items-center mb-6">
+          <Button variant="ghost" onClick={() => navigate(-1)}>
+            <ChevronLeft className="w-4 h-4 mr-2" />
+            {backButtonText}
+          </Button>
+          {isAdmin && property && (
+            <Button onClick={() => setShowEditPropertyModal(true)}>
+              <Edit className="w-4 h-4 mr-2" />
+              Edit Property
+            </Button>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
@@ -214,6 +230,15 @@ const PropertyDetail = () => {
 
         <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{id: property.id, title: property.title, address: property.address}} />
         <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{id: property.id, title: property.title, address: property.address, monthly_rent_usd: property.monthly_rent_usd, monthly_rent_vnd: property.monthly_rent_vnd, deposit_usd: property.deposit_usd, deposit_vnd: property.deposit_vnd}} />
+        
+        {/* Property Edit Modal */}
+        {showEditPropertyModal && property && (
+          <PropertyForm
+            property={property}
+            onClose={() => setShowEditPropertyModal(false)}
+            onSuccess={handleEditSuccess}
+          />
+        )}
       </div>
     </div>
   );
