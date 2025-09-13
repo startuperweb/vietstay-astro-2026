@@ -176,7 +176,13 @@ const PropertyDetail = () => {
   if (!property) return <div className="min-h-screen flex items-center justify-center"><h1 className="text-2xl font-bold">Property Not Found</h1></div>;
 
   const images = property.property_images?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
-  const backButtonText = fromSource === 'ai-results' ? "Back to Results" : "Back to Properties";
+  
+  let backButtonText = "Back to Properties";
+  if (fromSource === 'ai-results') {
+    backButtonText = "Back to Results";
+  } else if (fromSource === 'dashboard-favorites') {
+    backButtonText = "Back to Dashboard";
+  }
 
   const displayStatus = () => {
     if (property.status === 'available_from' && property.available_from) {
