@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -57,12 +57,7 @@ const ViewingRequestModal: React.FC<ViewingRequestModalProps> = ({ isOpen, onClo
         email,
         phone_number: phoneNumber,
         property_id: property.id,
-        message: `VIEWING REQUEST
-        
-Preferred Date: ${preferredDate ? format(preferredDate, 'PPP') : 'Not specified'}
-Preferred Time: ${preferredTime || 'Not specified'}
-
-Additional Message: ${message}`,
+        message: `VIEWING REQUEST\n        \nPreferred Date: ${preferredDate ? format(preferredDate, 'PPP') : 'Not specified'}\nPreferred Time: ${preferredTime || 'Not specified'}\n\nAdditional Message: ${message}`,
         status: 'new',
         user_id: user.id
       });
@@ -70,21 +65,7 @@ Additional Message: ${message}`,
       if (error) throw error;
 
       // Generate WhatsApp message
-      const whatsappMessage = `New Viewing Request - VietStay
-
-Property: ${property.title}
-Address: ${property.address}
-
-Client Details:
-• Name: ${fullName}
-• Email: ${email}
-• Phone: ${phoneNumber}
-
-Preferred Viewing:
-• Date: ${preferredDate ? format(preferredDate, 'PPP') : 'Flexible'}
-• Time: ${preferredTime || 'Flexible'}
-
-Message: ${message}`;
+      const whatsappMessage = `New Viewing Request - VietStay\n\nProperty: ${property.title}\nAddress: ${property.address}\n\nClient Details:\n• Name: ${fullName}\n• Email: ${email}\n• Phone: ${phoneNumber}\n\nPreferred Viewing:\n• Date: ${preferredDate ? format(preferredDate, 'PPP') : 'Flexible'}\n• Time: ${preferredTime || 'Flexible'}\n\nMessage: ${message}`;
 
       const whatsappNumber = "+84777803109"; // Replace with actual number
       const encodedMessage = encodeURIComponent(whatsappMessage);
@@ -127,6 +108,9 @@ Message: ${message}`;
             <CalendarIcon className="w-5 h-5 text-primary" />
             Request Property Viewing
           </DialogTitle>
+          <DialogDescription>
+            Fill out the form below to request a viewing for this property.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -84,13 +84,7 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
         total_amount_usd: total.usd,
         total_amount_vnd: total.vnd,
         status: 'pending',
-        notes: `Booking Request from Website
-        
-Contact: ${fullName}
-Email: ${email}
-Phone: ${phoneNumber}
-
-Additional Notes: ${message}`
+        notes: `Booking Request from Website\n        \nContact: ${fullName}\nEmail: ${email}\nPhone: ${phoneNumber}\n\nAdditional Notes: ${message}`
       });
 
       if (bookingError) throw bookingError;
@@ -101,14 +95,7 @@ Additional Notes: ${message}`
         email,
         phone_number: phoneNumber,
         property_id: property.id,
-        message: `BOOKING REQUEST
-        
-Start Date: ${format(startDate, 'PPP')}
-End Date: ${format(endDate, 'PPP')}
-Duration: ${total.months} months
-Total Cost: $${total.usd} USD (${total.vnd.toLocaleString()} VND)
-
-Additional Message: ${message}`,
+        message: `BOOKING REQUEST\n        \nStart Date: ${format(startDate, 'PPP')}\nEnd Date: ${format(endDate, 'PPP')}\nDuration: ${total.months} months\nTotal Cost: $${total.usd} USD (${total.vnd.toLocaleString()} VND)\n\nAdditional Message: ${message}`,
         status: 'new',
         user_id: user.id
       });
@@ -116,25 +103,9 @@ Additional Message: ${message}`,
       if (inquiryError) throw inquiryError;
 
       // Generate WhatsApp message for immediate agency notification
-      const whatsappMessage = `New Booking Request - VietStay
-
-Property: ${property.title}
-Address: ${property.address}
-
-Client Details:
-• Name: ${fullName}
-• Email: ${email}
-• Phone: ${phoneNumber}
-
-Booking Details:
-• Start: ${format(startDate, 'PPP')}
-• End: ${format(endDate, 'PPP')}
-• Duration: ${total.months} months
-• Total: $${total.usd} USD
-• Deposit: $${property.deposit_usd || 'TBD'}
-
-Message: ${message}
-
+      const whatsappMessage = `New Booking Request - VietStay\n\nProperty: ${property.title}\nAddress: ${property.address}\n\nClient Details:\n• Name: ${fullName}\n• Email: ${email}\n• Phone: ${phoneNumber}\n
+Booking Details:\n• Start: ${format(startDate, 'PPP')}\n• End: ${format(endDate, 'PPP')}\n• Duration: ${total.months} months\n• Total: $${total.usd} USD\n• Deposit: $${property.deposit_usd || 'TBD'}\n
+Message: ${message}\n
 Please process this booking request and contact the client within 4 hours.`;
 
       const whatsappNumber = "+84777803109"; // Replace with actual number
@@ -178,6 +149,9 @@ Please process this booking request and contact the client within 4 hours.`;
             <DollarSign className="w-5 h-5 text-primary" />
             Book Property
           </DialogTitle>
+          <DialogDescription>
+            Fill out the form below to submit a booking request for this property.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
