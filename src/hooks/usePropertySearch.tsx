@@ -3,9 +3,11 @@ import { supabase } from '@/integrations/supabase/client';
 import type { SearchFilters } from '@/components/PropertySearch';
 import { Tables } from '@/integrations/supabase/types';
 import { format } from 'date-fns';
+import { useAuth } from '@/hooks/useAuth';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
+  is_favorited?: boolean; // Added for favorite status
 };
 
 interface UsePropertySearchResult {
@@ -28,6 +30,30 @@ export const usePropertySearch = (): UsePropertySearchResult => {
   const [currentFilters, setCurrentFilters] = useState<SearchFilters | null>(null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
+  const { user } = useAuth(); // Get logged-in user
+
+  const augmentPropertiesWithFavorites = useCallback(async (props: Property[]) => {
+    if (!user || props.length === 0) return props;
+
+    const propertyIds = props.map(p => p.id);
+    const { data: favorites, error } = await supabase
+      .from('user_favorites')
+      .select('property_id')
+      .eq('user_id', user.id)
+      .in('property_id', propertyIds);
+    
+    if (error) {
+      console.error('Error fetching favorites for properties:', error);
+      return props; // Return original properties if there's an error
+    }
+
+    const favoritedPropertyIds = new Set(favorites?.map(f => f.property_id));
+
+    return props.map(p => ({
+      ...p,
+      is_favorited: favoritedPropertyIds.has(p.id)
+    }));
+  }, [user]);
 
   const searchProperties = useCallback(async (filters: SearchFilters) => {
     setLoading(true);
@@ -84,6 +110,11 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.not('max_tenants', 'is', null).gte('max_tenants', filters.guests);
       }
 
+      // New amenity filters
+      if (filters.has_moped_parking) query = query.eq('has_moped_parking', true);
+      if (filters.is_beachfront) query = query.eq('is_beachfront', true);
+      if (filters.is_riverfront) query = query.eq('is_riverfront', true);
+
       if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
         query = query.eq('wifi_speed', filters.wifi_speed);
       }
@@ -106,8 +137,10 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         console.error("Supabase Search Error:", searchError);
         throw searchError;
       }
+      
+      const augmentedProperties = await augmentPropertiesWithFavorites(data as Property[] || []);
 
-      setProperties(data as Property[] || []);
+      setProperties(augmentedProperties);
       setTotal(count || 0);
       setHasMore((data?.length || 0) >= ITEMS_PER_PAGE);
 
@@ -120,7 +153,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user, augmentPropertiesWithFavorites]);
 
   const loadMore = useCallback(async () => {
     // Load more logic will be implemented here

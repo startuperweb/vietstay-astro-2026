@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit, Heart
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
@@ -17,6 +17,9 @@ import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
 import PropertyForm from '@/components/admin/PropertyForm'; // Import PropertyForm
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { toast as sonnerToast } from 'sonner';
+
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
@@ -24,6 +27,7 @@ type Property = Tables<'properties'> & {
   has_moped_parking?: boolean; // New amenity
   is_beachfront?: boolean; // New amenity
   is_riverfront?: boolean; // New amenity
+  is_favorited?: boolean; // Added for favorite status
 };
 
 const PropertyDetail = () => {
@@ -31,7 +35,7 @@ const PropertyDetail = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { isAdmin } = useAuth(); // Use useAuth to check admin status
+  const { isAdmin, user } = useAuth(); // Use useAuth to check admin status and get user
 
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +43,7 @@ const PropertyDetail = () => {
   const [showViewingRequest, setShowViewingRequest] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showEditPropertyModal, setShowEditPropertyModal] = useState(false); // State for edit modal
+  const [isFavorited, setIsFavorited] = useState(false); // State for favorite status
   
   const fromSource = searchParams.get('from');
 
@@ -46,7 +51,7 @@ const PropertyDetail = () => {
     if (id) {
       fetchProperty();
     }
-  }, [id]);
+  }, [id, user]); // Re-fetch when user changes to update favorite status
 
   const fetchProperty = async () => {
     try {
@@ -60,6 +65,21 @@ const PropertyDetail = () => {
         if (error.code === 'PGRST116') navigate('/404');
         else throw error;
         return;
+      }
+
+      // Check if favorited by current user
+      if (user) {
+        const { data: favoriteData, error: favoriteError } = await supabase
+          .from('user_favorites')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('property_id', id)
+          .single();
+        
+        if (favoriteError && favoriteError.code !== 'PGRST116') throw favoriteError; // PGRST116 means no row found, which is fine
+        setIsFavorited(!!favoriteData);
+      } else {
+        setIsFavorited(false);
       }
 
       setProperty(data as Property);
@@ -78,6 +98,38 @@ const PropertyDetail = () => {
     }
   };
 
+  const handleFavoriteToggle = async () => {
+    if (!user) {
+      sonnerToast.info('Please log in to save properties to your favorites.');
+      navigate('/auth');
+      return;
+    }
+
+    try {
+      if (isFavorited) {
+        // Remove from favorites
+        const { error } = await supabase
+          .from('user_favorites')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('property_id', id);
+        if (error) throw error;
+        sonnerToast.success('Property removed from favorites.');
+      } else {
+        // Add to favorites
+        const { error } = await supabase
+          .from('user_favorites')
+          .insert({ user_id: user.id, property_id: id });
+        if (error) throw error;
+        sonnerToast.success('Property added to favorites!');
+      }
+      setIsFavorited(!isFavorited);
+    } catch (error) {
+      console.error('Error toggling favorite status:', error);
+      sonnerToast.error('Failed to update favorite status.');
+    }
+  };
+
   const getAmenityIcon = (amenity: string) => {
     const icons: { [key: string]: React.ReactNode } = {
       'Strong WiFi': <Wifi className="w-4 h-4" />, 
@@ -93,7 +145,7 @@ const PropertyDetail = () => {
       'Air Conditioning': <Snowflake className="w-4 h-4" />,
       'Elevator': <Building className="w-4 h-4" />,
       'Pet-friendly': <PawPrint className="w-4 h-4" />,
-      'Beachfront': <Umbrella className="w-4 h-4" />, // Reverted icon to Umbrella
+      'Beachfront': <Umbrella className="w-4 h-4" />, 
       'Riverfront': <Waves className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
@@ -171,6 +223,16 @@ const PropertyDetail = () => {
                         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)}/>))}</div>
                       </>
                     )}
+                    {user && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
+                        onClick={handleFavoriteToggle}
+                      >
+                        <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -229,7 +291,7 @@ const PropertyDetail = () => {
         </div>
 
         <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{id: property.id, title: property.title, address: property.address}} />
-        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{id: property.id, title: property.title, address: property.address, monthly_rent_usd: property.monthly_rent_usd, monthly_rent_vnd: property.monthly_rent_vnd, deposit_usd: property.deposit_usd, deposit_vnd: property.deposit_vnd}} />
+        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{id: property.id, title: property.title, address: property.address, monthly_rent_vnd: property.monthly_rent_vnd, deposit_vnd: property.deposit_vnd}} />
         
         {/* Property Edit Modal */}
         {showEditPropertyModal && property && (

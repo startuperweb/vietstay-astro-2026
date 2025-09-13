@@ -67,8 +67,8 @@ serve(async (req) => {
   - "pool" -> "has_pool"; "gym" -> "has_gym";
   - "car parking" -> "has_parking";
   - "moped parking" -> "has_moped_parking";
-  - "riverfront" -> "is_riverfront";
-  - "beachfront" -> "is_beachfront"; etc.
+  - "riverfront", "river views", "next to the river", "riverside" -> "is_riverfront";
+  - "beachfront", "oceanfront", "seafront", "on the beach", "near the beach", "apartments with beachfront views", "beach side" -> "is_beachfront";
 
   Descriptive Keyword Mapping:
   - "quiet", "peaceful" -> "quiet".

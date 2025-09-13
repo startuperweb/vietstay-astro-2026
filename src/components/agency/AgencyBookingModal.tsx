@@ -17,9 +17,7 @@ interface Property {
   id: string;
   title: string;
   address: string;
-  monthly_rent_usd: number;
   monthly_rent_vnd: number;
-  deposit_usd?: number;
   deposit_vnd?: number;
 }
 
@@ -40,13 +38,12 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const calculateTotal = () => {
-    if (!startDate || !endDate) return { usd: 0, vnd: 0, months: 0 };
+    if (!startDate || !endDate) return { vnd: 0, months: 0 };
     
     const days = differenceInDays(endDate, startDate);
     const months = Math.max(1, Math.round(days / 30)); // Minimum 1 month
     
     return {
-      usd: property.monthly_rent_usd * months,
       vnd: property.monthly_rent_vnd * months,
       months
     };
@@ -81,7 +78,6 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
         user_id: user.id,
         start_date: format(startDate, 'yyyy-MM-dd'),
         end_date: format(endDate, 'yyyy-MM-dd'),
-        total_amount_usd: total.usd,
         total_amount_vnd: total.vnd,
         status: 'pending',
         notes: `Booking Request from Website\n        \nContact: ${fullName}\nEmail: ${email}\nPhone: ${phoneNumber}\n\nAdditional Notes: ${message}`
@@ -95,7 +91,7 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
         email,
         phone_number: phoneNumber,
         property_id: property.id,
-        message: `BOOKING REQUEST\n        \nStart Date: ${format(startDate, 'PPP')}\nEnd Date: ${format(endDate, 'PPP')}\nDuration: ${total.months} months\nTotal Cost: $${total.usd} USD (${total.vnd.toLocaleString()} VND)\n\nAdditional Message: ${message}`,
+        message: `BOOKING REQUEST\n        \nStart Date: ${format(startDate, 'PPP')}\nEnd Date: ${format(endDate, 'PPP')}\nDuration: ${total.months} months\nTotal Cost: ${total.vnd.toLocaleString()} VND\n\nAdditional Message: ${message}`,
         status: 'new',
         user_id: user.id
       });
@@ -103,8 +99,9 @@ const AgencyBookingModal: React.FC<AgencyBookingModalProps> = ({ isOpen, onClose
       if (inquiryError) throw inquiryError;
 
       // Generate WhatsApp message for immediate agency notification
-      const whatsappMessage = `New Booking Request - VietStay\n\nProperty: ${property.title}\nAddress: ${property.address}\n\nClient Details:\n• Name: ${fullName}\n• Email: ${email}\n• Phone: ${phoneNumber}\n
-Booking Details:\n• Start: ${format(startDate, 'PPP')}\n• End: ${format(endDate, 'PPP')}\n• Duration: ${total.months} months\n• Total: $${total.usd} USD\n• Deposit: $${property.deposit_usd || 'TBD'}\n
+      const whatsappMessage = `New Booking Request - VietStay\n\nProperty: ${property.title}\nAddress: ${property.address}\n
+Client Details:\n• Name: ${fullName}\n• Email: ${email}\n• Phone: ${phoneNumber}\n
+Booking Details:\n• Start: ${format(startDate, 'PPP')}\n• End: ${format(endDate, 'PPP')}\n• Duration: ${total.months} months\n• Total: ${total.vnd.toLocaleString()} VND\n• Deposit: ${property.deposit_vnd?.toLocaleString() || 'TBD'} VND\n
 Message: ${message}\n
 Please process this booking request and contact the client within 4 hours.`;
 
@@ -157,7 +154,7 @@ Please process this booking request and contact the client within 4 hours.`;
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="bg-muted/50 p-3 rounded-lg text-sm">
             <div className="font-medium">{property.title}</div>
-            <div className="text-muted-foreground">${property.monthly_rent_usd}/month</div>
+            <div className="text-muted-foreground">{property.monthly_rent_vnd.toLocaleString()} VND/month</div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -256,16 +253,16 @@ Please process this booking request and contact the client within 4 hours.`;
               </div>
               <div className="flex justify-between text-sm">
                 <span>Monthly rent:</span>
-                <span>${property.monthly_rent_usd}</span>
+                <span>{property.monthly_rent_vnd.toLocaleString()} VND</span>
               </div>
               <div className="flex justify-between font-semibold border-t pt-2">
                 <span>Total:</span>
-                <span className="text-primary">${total.usd}</span>
+                <span className="text-primary">{total.vnd.toLocaleString()} VND</span>
               </div>
-              {property.deposit_usd && (
+              {property.deposit_vnd && (
                 <div className="flex justify-between text-sm text-muted-foreground">
                   <span>Deposit (separate):</span>
-                  <span>${property.deposit_usd}</span>
+                  <span>{property.deposit_vnd.toLocaleString()} VND</span>
                 </div>
               )}
             </div>

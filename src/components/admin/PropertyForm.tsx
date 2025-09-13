@@ -46,8 +46,6 @@ const HOI_AN_WARDS = [
   'Tan Hiep (Cu Lao Cham island)'
 ];
 
-const USD_TO_VND_RATE = 25000;
-
 const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSuccess }) => {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
@@ -190,8 +188,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     try {
       const rentVnd = parseInt(formData.monthly_rent_vnd) || 0;
       const depositVnd = formData.deposit_vnd ? parseInt(formData.deposit_vnd) : null;
-      const rentUsd = Math.round(rentVnd / USD_TO_VND_RATE);
-      const depositUsd = depositVnd ? Math.round(depositVnd / USD_TO_VND_RATE) : null;
 
       const propertyData = {
         title: formData.title,
@@ -201,9 +197,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         area: formData.area || null, // Saves 'Beach Side', etc. into the 'area' column
         ward: formData.ward || null, // Saves 'An Hai (Phuoc My)', etc. into the 'ward' column
         monthly_rent_vnd: rentVnd,
-        monthly_rent_usd: rentUsd,
         deposit_vnd: depositVnd,
-        deposit_usd: depositUsd,
         size_sqm: formData.size_sqm ? parseInt(formData.size_sqm) : null,
         bedrooms: parseInt(formData.bedrooms),
         bathrooms: parseInt(formData.bathrooms),

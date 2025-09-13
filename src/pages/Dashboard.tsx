@@ -9,10 +9,12 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
-  Home, MessageSquare, Calendar, DollarSign, Upload, 
+  Home, MessageSquare, Calendar, Upload, Heart,
   FileText, User, Mail, Phone, MapPin, Loader2, 
   CheckCircle, Clock, AlertCircle 
 } from 'lucide-react';
+import PropertyCard from '@/components/PropertyCard'; // Import PropertyCard
+import { Tables } from '@/integrations/supabase/types';
 
 interface Inquiry {
   id: string;
@@ -23,11 +25,16 @@ interface Inquiry {
   message: string | null;
   property: {
     title: string;
-    monthly_rent_usd: number;
+    monthly_rent_vnd: number;
     city: string;
     area: string | null;
   };
 }
+
+type FavoriteProperty = Tables<'properties'> & {
+  property_images: Tables<'property_images'>[];
+  is_favorited?: boolean; // Ensure this type is consistent with PropertyCard
+};
 
 const Dashboard = () => {
   const { user, profile, loading } = useAuth();
@@ -35,6 +42,8 @@ const Dashboard = () => {
   const { toast } = useToast();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(true);
+  const [favoriteProperties, setFavoriteProperties] = useState<FavoriteProperty[]>([]);
+  const [favoritesLoading, setFavoritesLoading] = useState(true);
   const [profileData, setProfileData] = useState({
     fullName: profile?.full_name || '',
     phoneNumber: profile?.phone_number || '',
@@ -46,6 +55,7 @@ const Dashboard = () => {
       navigate('/auth');
     } else if (user) {
       fetchInquiries();
+      fetchFavoriteProperties();
     }
   }, [user, loading, navigate]);
 
@@ -67,7 +77,7 @@ const Dashboard = () => {
           *,
           property:properties(
             title,
-            monthly_rent_usd,
+            monthly_rent_vnd,
             city,
             area
           )
@@ -77,15 +87,46 @@ const Dashboard = () => {
 
       if (error) throw error;
       setInquiries(data || []);
-    } catch (error) {
-      console.error('Error fetching inquiries:', error);
+    } catch (error: any) {
+      console.error('Error fetching inquiries:', error.message);
       toast({
         title: "Error",
-        description: "Failed to load your inquiries",
+        description: `Failed to load your inquiries: ${error.message}`,
         variant: "destructive",
       });
     } finally {
       setInquiriesLoading(false);
+    }
+  };
+
+  const fetchFavoriteProperties = async () => {
+    setFavoritesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_favorites')
+        .select(`
+          property:properties(*, property_images(*))
+        `)
+        .eq('user_id', user?.id);
+      
+      if (error) throw error;
+
+      // Flatten the structure and add is_favorited flag
+      const favoritedProps: FavoriteProperty[] = (data || []).map(item => ({
+        ...(item.property as Tables<'properties'> & { property_images: Tables<'property_images'>[] }),
+        is_favorited: true,
+      }));
+      setFavoriteProperties(favoritedProps);
+
+    } catch (error: any) {
+      console.error('Error fetching favorite properties:', error.message);
+      toast({
+        title: "Error",
+        description: `Failed to load your favorite properties: ${error.message}`,
+        variant: "destructive",
+      });
+    } finally {
+      setFavoritesLoading(false);
     }
   };
 
@@ -106,11 +147,11 @@ const Dashboard = () => {
         title: "Success",
         description: "Profile updated successfully",
       });
-    } catch (error) {
-      console.error('Error updating profile:', error);
+    } catch (error: any) {
+      console.error('Error updating profile:', error.message);
       toast({
         title: "Error",
-        description: "Failed to update profile",
+        description: `Failed to update profile: ${error.message}`,
         variant: "destructive",
       });
     }
@@ -247,8 +288,47 @@ const Dashboard = () => {
             </Card>
           </div>
 
-          {/* Inquiries Section */}
-          <div className="lg:col-span-2">
+          {/* Main Content Area */}
+          <div className="lg:col-span-2 space-y-6">
+
+            {/* My Favorites Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Heart className="w-5 h-5" />
+                  My Favorites
+                </CardTitle>
+                <CardDescription>
+                  Properties you've saved for later
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {favoritesLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                ) : favoriteProperties.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Heart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No favorite properties yet</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Find your perfect home and add it to your favorites!
+                    </p>
+                    <Button onClick={() => navigate('/')}>
+                      Browse Properties
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {favoriteProperties.map((property) => (
+                      <PropertyCard key={property.id} property={property} source="dashboard-favorites" />
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Inquiries Section */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -290,8 +370,7 @@ const Dashboard = () => {
                                 {inquiry.property.area ? `${inquiry.property.area}, ` : ''}{inquiry.property.city}
                               </div>
                               <div className="flex items-center text-sm text-muted-foreground">
-                                <DollarSign className="w-4 h-4 mr-1" />
-                                ${inquiry.property.monthly_rent_usd}/month
+                                {inquiry.property.monthly_rent_vnd.toLocaleString('en-US')} VND/month
                               </div>
                             </div>
                             <div className="flex items-center gap-2">

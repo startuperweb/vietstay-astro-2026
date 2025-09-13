@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils'; // Import the 'cn' utility
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
@@ -13,6 +17,7 @@ type Property = Tables<'properties'> & {
   has_moped_parking?: boolean; // New amenity
   is_beachfront?: boolean; // New amenity
   is_riverfront?: boolean; // New amenity
+  is_favorited?: boolean; // Added for favorite status
 };
 
 interface PropertyCardProps {
@@ -22,6 +27,45 @@ interface PropertyCardProps {
 
 const PropertyCard = ({ property, source }: PropertyCardProps) => {
   const navigate = useNavigate();
+  const { user } = useAuth(); // Get user from auth context
+  const [isFavorited, setIsFavorited] = useState(property.is_favorited || false);
+
+  useEffect(() => {
+    setIsFavorited(property.is_favorited || false);
+  }, [property.is_favorited]);
+
+  const handleFavoriteToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent card click from triggering navigation
+    if (!user) {
+      toast.info('Please log in to save properties to your favorites.');
+      navigate('/auth');
+      return;
+    }
+
+    try {
+      if (isFavorited) {
+        // Remove from favorites
+        const { error } = await supabase
+          .from('user_favorites')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('property_id', property.id);
+        if (error) throw error;
+        toast.success('Property removed from favorites.');
+      } else {
+        // Add to favorites
+        const { error } = await supabase
+          .from('user_favorites')
+          .insert({ user_id: user.id, property_id: property.id });
+        if (error) throw error;
+        toast.success('Property added to favorites!');
+      }
+      setIsFavorited(!isFavorited);
+    } catch (error) {
+      console.error('Error toggling favorite status:', error);
+      toast.error('Failed to update favorite status.');
+    }
+  };
   
   const getAmenities = () => {
     const amenities = [];
@@ -41,7 +85,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       amenities.push({ name: 'Pet-friendly', icon: <PawPrint className="w-3 h-3" /> });
     }
     if (property.is_beachfront) {
-      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); // Reverted icon to Umbrella
+      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); 
     }
     if (property.is_riverfront) {
       amenities.push({ name: 'Riverfront', icon: <Waves className="w-3 h-3" /> });
@@ -62,9 +106,20 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       <div className="relative overflow-hidden">
         <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
         {property.is_featured && (<Badge className="absolute top-3 left-3 bg-accent text-white">Featured</Badge>)}
-        <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
-          <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
-        </div>
+        {user ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
+            onClick={handleFavoriteToggle}
+          >
+            <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
+          </Button>
+        ) : (
+          <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
+            <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
+          </div>
+        )}
         {property.status === 'available_from' && property.available_from && (
           <div className="absolute bottom-3 left-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1 flex items-center space-x-1">
             <CalendarClock className="w-3 h-3 text-white" />

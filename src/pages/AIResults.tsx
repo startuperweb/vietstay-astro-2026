@@ -8,11 +8,13 @@ import { toast } from 'sonner';
 import PropertyCard from '@/components/PropertyCard';
 import PropertySearch, { SearchFilters } from '@/components/PropertySearch';
 import { usePropertySearch } from '@/hooks/usePropertySearch';
+import { useAuth } from '@/hooks/useAuth';
 
 const AIResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { properties: manualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
+  const { user } = useAuth(); // Get logged-in user
 
   const [refineQuery, setRefineQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -21,6 +23,29 @@ const AIResults = () => {
   const [originalQuery, setOriginalQuery] = useState<string>('');
   const [isAiMode, setIsAiMode] = useState(false);
   const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
+
+  const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
+    if (!user || props.length === 0) return props;
+
+    const propertyIds = props.map(p => p.id);
+    const { data: favorites, error } = await supabase
+      .from('user_favorites')
+      .select('property_id')
+      .eq('user_id', user.id)
+      .in('property_id', propertyIds);
+    
+    if (error) {
+      console.error('Error fetching favorites for properties:', error);
+      return props; // Return original properties if there's an error
+    }
+
+    const favoritedPropertyIds = new Set(favorites?.map(f => f.property_id));
+
+    return props.map(p => ({
+      ...p,
+      is_favorited: favoritedPropertyIds.has(p.id)
+    }));
+  }, [user]);
 
   const performAISearch = useCallback(async (query: string, isInitialSearch: boolean) => {
     if (!query) return;
@@ -35,12 +60,14 @@ const AIResults = () => {
 
       if (error) throw error;
       
+      const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
+
       const newParams = new URLSearchParams();
       newParams.set('query', query);
       newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
       newParams.set('type', 'ai');
       
-      setAiProperties(data.properties || []);
+      setAiProperties(augmentedProperties);
       setAiUnderstanding(data.understanding || '');
       setOriginalQuery(query);
       
@@ -53,7 +80,7 @@ const AIResults = () => {
     } finally {
       setIsSearching(false);
     }
-  }, [setSearchParams]);
+  }, [setSearchParams, user, augmentPropertiesWithFavorites]);
 
   useEffect(() => {
     const query = searchParams.get('query') || '';
@@ -75,6 +102,9 @@ const AIResults = () => {
         bedrooms: searchParams.get('bedrooms') || 'Any',
         bathrooms: searchParams.get('bathrooms') || 'Any',
         amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
+        has_moped_parking: searchParams.get('has_moped_parking') === 'true',
+        is_beachfront: searchParams.get('is_beachfront') === 'true',
+        is_riverfront: searchParams.get('is_riverfront') === 'true',
         wifi_speed: searchParams.get('wifi_speed') || 'Any',
         workspace_type: searchParams.get('workspace_type') || 'Any',
         checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
@@ -83,9 +113,9 @@ const AIResults = () => {
         max_tenants: searchParams.get('max_tenants') || 'Any',
       };
       setInitialFilters(filters);
-      searchProperties(filters);
+      searchProperties(filters); // This will call usePropertySearch's internal fetch
     }
-  }, [searchParams, performAISearch, searchProperties, isAiMode]);
+  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites]);
 
   const handleRefineSearch = () => {
     if (!refineQuery.trim()) return;
@@ -112,6 +142,8 @@ const AIResults = () => {
                 if (value.length > 0) newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
             } else if (value instanceof Date) {
                 newParams.append(key, value.toISOString());
+            } else if (typeof value === 'boolean') {
+                newParams.append(key, value.toString());
             } else {
                 newParams.append(key, value.toString());
             }
@@ -136,7 +168,16 @@ const AIResults = () => {
             <div className="flex flex-col sm:flex-row gap-3">
               <Input placeholder={`Original search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching}/>
               <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
-              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Searching...</> : 'New Search'}</Button>
+              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()}>
+                {isSearching ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Searching...
+                  </>
+                ) : (
+                  'New Search'
+                )}
+              </Button>
             </div>
             <div className="flex flex-wrap justify-center gap-2 mt-4">
               {[
