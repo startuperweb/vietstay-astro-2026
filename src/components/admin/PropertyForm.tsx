@@ -79,12 +79,15 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     has_kitchen: true,
     is_airy: false,
     is_bright: false,
-    has_parking: false,
+    has_parking: false, // For cars
+    has_moped_parking: false, // For mopeds
     has_elevator: false,
     is_furnished: true,
     has_washing_machine: false,
     has_air_conditioning: true,
     is_pet_friendly: false,
+    is_beachfront: false, // New
+    is_riverfront: false, // New
     wifi_speed: 'normal' as 'normal' | 'fast' | 'fiber',
     workspace_type: 'none' as 'none' | 'simple_desk' | 'ergonomic_setup',
     notes_private: '',
@@ -119,11 +122,14 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_airy: property.is_airy || false,
         is_bright: property.is_bright || false,
         has_parking: property.has_parking || false,
+        has_moped_parking: (property as any).has_moped_parking || false,
         has_elevator: property.has_elevator || false,
         is_furnished: property.is_furnished || true,
         has_washing_machine: property.has_washing_machine || false,
         has_air_conditioning: property.has_air_conditioning || true,
         is_pet_friendly: property.is_pet_friendly || false,
+        is_beachfront: (property as any).is_beachfront || false,
+        is_riverfront: (property as any).is_riverfront || false,
         wifi_speed: (property.wifi_speed as any) || 'normal',
         workspace_type: (property.workspace_type as any) || 'none',
         notes_private: property.notes_private || '',
@@ -214,11 +220,14 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_airy: formData.is_airy,
         is_bright: formData.is_bright,
         has_parking: formData.has_parking,
+        has_moped_parking: formData.has_moped_parking,
         has_elevator: formData.has_elevator,
         is_furnished: formData.is_furnished,
         has_washing_machine: formData.has_washing_machine,
         has_air_conditioning: formData.has_air_conditioning,
         is_pet_friendly: formData.is_pet_friendly,
+        is_beachfront: formData.is_beachfront,
+        is_riverfront: formData.is_riverfront,
         wifi_speed: formData.wifi_speed,
         workspace_type: formData.workspace_type,
         notes_private: formData.notes_private || null,
@@ -338,11 +347,12 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'is_furnished', label: 'Furnished' }, { key: 'has_kitchen', label: 'Kitchen' },
                   { key: 'has_air_conditioning', label: 'Air Conditioning' }, { key: 'has_balcony', label: 'Balcony' },
                   { key: 'has_pool', label: 'Pool' }, { key: 'has_gym', label: 'Gym' },
-                  { key: 'has_parking', label: 'Parking' }, { key: 'has_elevator', label: 'Elevator' },
-                  { key: 'has_washing_machine', label: 'Washing Machine' }, { key: 'has_tv', label: 'TV' },
-                  { key: 'is_serviced', label: 'Serviced' }, { key: 'is_airy', label: 'Airy' },
-                  { key: 'is_bright', label: 'Bright' }, { key: 'is_featured', label: 'Featured Property' },
-                  { key: 'is_pet_friendly', label: 'Pet-friendly' }
+                  { key: 'has_parking', label: 'Car Parking' }, { key: 'has_moped_parking', label: 'Moped Parking' },
+                  { key: 'has_elevator', label: 'Elevator' }, { key: 'has_washing_machine', label: 'Washing Machine' },
+                  { key: 'has_tv', label: 'TV' }, { key: 'is_serviced', label: 'Serviced' },
+                  { key: 'is_airy', label: 'Airy' }, { key: 'is_bright', label: 'Bright' },
+                  { key: 'is_beachfront', label: 'Beachfront' }, { key: 'is_riverfront', label: 'Riverfront' },
+                  { key: 'is_featured', label: 'Featured Property' }, { key: 'is_pet_friendly', label: 'Pet-friendly' }
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
                     <Checkbox id={item.key} checked={formData[item.key as keyof typeof formData] as boolean} onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)} />

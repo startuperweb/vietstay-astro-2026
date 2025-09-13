@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
@@ -20,6 +20,9 @@ import { format as formatDate } from 'date-fns';
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
   available_from?: string | null;
+  has_moped_parking?: boolean; // New amenity
+  is_beachfront?: boolean; // New amenity
+  is_riverfront?: boolean; // New amenity
 };
 
 const PropertyDetail = () => {
@@ -74,13 +77,21 @@ const PropertyDetail = () => {
 
   const getAmenityIcon = (amenity: string) => {
     const icons: { [key: string]: React.ReactNode } = {
-      'Strong WiFi': <Wifi className="w-4 h-4" />, 'Parking': <Car className="w-4 h-4" />,
-      'Gym': <Dumbbell className="w-4 h-4" />, 'Pool': <Waves className="w-4 h-4" />,
-      'Airy': <AirVent className="w-4 h-4" />, 'Bright': <Sun className="w-4 h-4" />,
-      'Kitchen': <Utensils className="w-4 h-4" />, 'TV': <Tv className="w-4 h-4" />,
-      'Washing Machine': <WashingMachine className="w-4 h-4" />, 'Air Conditioning': <Snowflake className="w-4 h-4" />,
+      'Strong WiFi': <Wifi className="w-4 h-4" />, 
+      'Car Parking': <Car className="w-4 h-4" />,
+      'Moped Parking': <Bike className="w-4 h-4" />,
+      'Gym': <Dumbbell className="w-4 h-4" />, 
+      'Pool': <Waves className="w-4 h-4" />,
+      'Airy': <AirVent className="w-4 h-4" />, 
+      'Bright': <Sun className="w-4 h-4" />,
+      'Kitchen': <Utensils className="w-4 h-4" />, 
+      'TV': <Tv className="w-4 h-4" />,
+      'Washing Machine': <WashingMachine className="w-4 h-4" />,
+      'Air Conditioning': <Snowflake className="w-4 h-4" />,
       'Elevator': <Building className="w-4 h-4" />,
       'Pet-friendly': <PawPrint className="w-4 h-4" />,
+      'Beachfront': <Umbrella className="w-4 h-4" />, // Changed icon to Umbrella
+      'Riverfront': <Waves className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
   };
@@ -89,7 +100,8 @@ const PropertyDetail = () => {
     if (!property) return [];
     const amenities = [];
     if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push('Strong WiFi');
-    if (property.has_parking) amenities.push('Parking');
+    if (property.has_parking) amenities.push('Car Parking');
+    if (property.has_moped_parking) amenities.push('Moped Parking');
     if (property.has_gym) amenities.push('Gym');
     if (property.has_pool) amenities.push('Pool');
     if (property.is_airy) amenities.push('Airy');
@@ -100,6 +112,8 @@ const PropertyDetail = () => {
     if (property.has_air_conditioning) amenities.push('Air Conditioning');
     if (property.has_elevator) amenities.push('Elevator');
     if (property.is_pet_friendly) amenities.push('Pet-friendly');
+    if (property.is_beachfront) amenities.push('Beachfront');
+    if (property.is_riverfront) amenities.push('Riverfront');
     return amenities;
   };
 

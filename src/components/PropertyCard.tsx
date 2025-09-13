@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
   available_from?: string | null; // Added available_from to the type definition
+  has_moped_parking?: boolean; // New amenity
+  is_beachfront?: boolean; // New amenity
+  is_riverfront?: boolean; // New amenity
 };
 
 interface PropertyCardProps {
@@ -26,13 +29,22 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       amenities.push({ name: 'Strong WiFi', icon: <Wifi className="w-3 h-3" /> });
     }
     if (property.has_parking) {
-      amenities.push({ name: 'Parking', icon: <Car className="w-3 h-3" /> });
+      amenities.push({ name: 'Car Parking', icon: <Car className="w-3 h-3" /> });
+    }
+    if (property.has_moped_parking) {
+      amenities.push({ name: 'Moped Parking', icon: <Bike className="w-3 h-3" /> });
     }
     if (property.has_gym) {
       amenities.push({ name: 'Gym', icon: <Dumbbell className="w-3 h-3" /> });
     }
     if (property.is_pet_friendly) {
       amenities.push({ name: 'Pet-friendly', icon: <PawPrint className="w-3 h-3" /> });
+    }
+    if (property.is_beachfront) {
+      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); // Changed icon to Umbrella
+    }
+    if (property.is_riverfront) {
+      amenities.push({ name: 'Riverfront', icon: <Waves className="w-3 h-3" /> });
     }
     return amenities.slice(0, 3);
   };

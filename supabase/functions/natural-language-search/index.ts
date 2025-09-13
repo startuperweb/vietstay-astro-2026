@@ -31,9 +31,7 @@ serve(async (req) => {
     const today = new Date();
     const currentDate = format(today, "yyyy-MM-dd");
 
-    // Inside your Supabase Edge Function...
-
-const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
+    const systemPrompt = `You are an API that converts natural language real estate queries into a structured JSON object. Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
 
   Filter Parameters:
   - city: string ('Da Nang' or 'Hoi An').
@@ -42,6 +40,9 @@ const systemPrompt = `You are an API that converts natural language real estate 
   - min_price_vnd / max_price_vnd: number
   - bedrooms: number
   - amenities: array of strings.
+  - has_moped_parking: boolean
+  - is_beachfront: boolean
+  - is_riverfront: boolean
   - location_keywords: array of descriptive phrases.
   - available_after: string (format: YYYY-MM-DD).
 
@@ -63,7 +64,11 @@ const systemPrompt = `You are an API that converts natural language real estate 
 
   Amenity Mapping Instructions:
   - "pet-friendly" -> "is_pet_friendly".
-  - "pool" -> "has_pool"; "gym" -> "has_gym"; etc.
+  - "pool" -> "has_pool"; "gym" -> "has_gym";
+  - "car parking" -> "has_parking";
+  - "moped parking" -> "has_moped_parking";
+  - "riverfront" -> "is_riverfront";
+  - "beachfront" -> "is_beachfront"; etc.
 
   Descriptive Keyword Mapping:
   - "quiet", "peaceful" -> "quiet".

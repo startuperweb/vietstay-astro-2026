@@ -12,7 +12,7 @@ import { format } from 'date-fns';
 import {
   Search, MapPin, X, CalendarIcon, Users, Plus, Minus, Wifi, Car, Utensils,
   Tv, Dumbbell, Waves, Wind as AirConditioning, Building2 as Elevator, Sun,
-  Sparkles, Package, WashingMachine, Sofa, PawPrint
+  Sparkles, Package, WashingMachine, Sofa, PawPrint, Bike
 } from 'lucide-react';
 
 export interface SearchFilters {
@@ -24,6 +24,9 @@ export interface SearchFilters {
   bedrooms: string;
   bathrooms: string;
   amenities: string[];
+  has_moped_parking: boolean; // New amenity
+  is_beachfront: boolean; // New amenity
+  is_riverfront: boolean; // New amenity
   wifi_speed: string;
   workspace_type: string;
   checkIn: Date | null;
@@ -68,18 +71,21 @@ const AMENITIES = [
     { id: 'has_balcony', label: 'Balcony', icon: Sun },
     { id: 'has_pool', label: 'Pool', icon: Waves },
     { id: 'has_gym', label: 'Gym', icon: Dumbbell },
-    { id: 'has_parking', label: 'Parking', icon: Car },
+    { id: 'has_parking', label: 'Car Parking', icon: Car },
+    { id: 'has_moped_parking', label: 'Moped Parking', icon: Bike },
     { id: 'has_elevator', label: 'Elevator', icon: Elevator },
     { id: 'has_washing_machine', label: 'Washing Machine', icon: WashingMachine },
     { id: 'has_tv', label: 'TV', icon: Tv },
     { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
     { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
+    { id: 'is_beachfront', label: 'Beachfront', icon: Waves },
+    { id: 'is_riverfront', label: 'Riverfront', icon: Waves },
 ];
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, initialFilters }) => {
   const [filters, setFilters] = useState<SearchFilters>(initialFilters || {
     query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
-    bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
+    bedrooms: 'Any', bathrooms: 'Any', amenities: [], has_moped_parking: false, is_beachfront: false, is_riverfront: false, wifi_speed: 'Any', workspace_type: 'Any',
     checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
   });
   
@@ -106,18 +112,27 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
   }
 
   const toggleAmenity = (amenityId: string) => {
-    setFilters(prev => ({
-      ...prev,
-      amenities: prev.amenities.includes(amenityId)
-        ? prev.amenities.filter(id => id !== amenityId)
-        : [...prev.amenities, amenityId]
-    }));
+    // Check if the amenity is one of the new boolean fields directly on filters
+    if (['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(amenityId)) {
+      setFilters(prev => ({
+        ...prev,
+        [amenityId]: !prev[amenityId as keyof SearchFilters]
+      }));
+    } else {
+      // Existing logic for amenities array
+      setFilters(prev => ({
+        ...prev,
+        amenities: prev.amenities.includes(amenityId)
+          ? prev.amenities.filter(id => id !== amenityId)
+          : [...prev.amenities, amenityId]
+      }));
+    }
   };
 
   const clearFilters = () => {
     const clearedFilters: SearchFilters = {
       query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
-      bedrooms: 'Any', bathrooms: 'Any', amenities: [], wifi_speed: 'Any', workspace_type: 'Any',
+      bedrooms: 'Any', bathrooms: 'Any', amenities: [], has_moped_parking: false, is_beachfront: false, is_riverfront: false, wifi_speed: 'Any', workspace_type: 'Any',
       checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
     };
     setFilters(clearedFilters);
@@ -203,7 +218,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
               <Label className="mb-3 block">Features & Amenities</Label>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 {AMENITIES.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} variant={filters.amenities.includes(id) ? "secondary" : "outline"} className='justify-start gap-2' onClick={() => toggleAmenity(id)}>
+                  <Button key={id} variant={ (['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(id) ? (filters[id as keyof SearchFilters] as boolean) : filters.amenities.includes(id)) ? "secondary" : "outline"} className='justify-start gap-2' onClick={() => toggleAmenity(id)}>
                     <Icon className="w-4 h-4" /><span>{label}</span>
                   </Button>
                 ))}
