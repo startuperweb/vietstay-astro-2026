@@ -24,6 +24,7 @@ interface Inquiry {
   status: string;
   created_at: string;
   property: {
+    id: string;
     title: string;
   };
 }
@@ -86,7 +87,7 @@ const Admin = () => {
     try {
       const { data, error } = await supabase
         .from('inquiries')
-        .select('*, property:properties(title)')
+        .select('*, property:properties(id, title)')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setInquiries(data as Inquiry[] || []);
@@ -106,6 +107,15 @@ const Admin = () => {
       setStats({ totalProperties: totalProperties ?? 0, availableProperties, totalInquiries: totalInquiries ?? 0, newInquiries: newInquiries ?? 0 });
     } catch (error) {
       console.error('Error fetching stats:', error);
+    }
+  };
+  
+  const handleInquiryUpdate = async () => {
+    // This is a non-disruptive refresh
+    try {
+      await Promise.all([fetchInquiries(), fetchProperties(), fetchStats()]);
+    } catch (error) {
+      console.error('Error refreshing data after inquiry update:', error);
     }
   };
 
@@ -203,6 +213,7 @@ const Admin = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={() => window.open(`/property/${property.id}?from=admin`, '_blank')}><Eye className="h-4 w-4" /></Button>
                         <Button variant="outline" size="sm" onClick={() => { setEditingProperty(property); setShowPropertyForm(true); }}><Edit className="h-4 w-4" /></Button>
                       </div>
                     </div>
@@ -213,7 +224,7 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="inquiries">
-             <InquiryManagement inquiries={inquiries} onUpdate={fetchInquiries} />
+             <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} />
           </TabsContent>
         </Tabs>
 

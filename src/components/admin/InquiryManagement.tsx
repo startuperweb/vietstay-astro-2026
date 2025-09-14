@@ -18,6 +18,7 @@ interface Inquiry {
   status: string;
   created_at: string;
   property: {
+    id: string;
     title: string;
   };
 }
@@ -43,28 +44,41 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
     }
   };
 
-  const updateInquiryStatus = async (inquiryId: string, newStatus: string) => {
-    setUpdatingStatus(inquiryId);
+  const updateInquiryStatus = async (inquiry: Inquiry, newStatus: string) => {
+    setUpdatingStatus(inquiry.id);
     
     try {
-      const { error } = await supabase
+      const { error: inquiryError } = await supabase
         .from('inquiries')
         .update({ status: newStatus })
-        .eq('id', inquiryId);
+        .eq('id', inquiry.id);
 
-      if (error) throw error;
+      if (inquiryError) throw inquiryError;
 
-      toast({
-        title: "Success",
-        description: "Inquiry status updated successfully",
-      });
+      if (newStatus === 'rented') {
+        const { error: propertyError } = await supabase
+          .from('properties')
+          .update({ status: 'rented' })
+          .eq('id', inquiry.property.id);
+        
+        if (propertyError) throw propertyError;
+        toast({
+          title: "Success",
+          description: "Inquiry and property status updated to 'Rented'",
+        });
+      } else {
+        toast({
+          title: "Success",
+          description: "Inquiry status updated successfully",
+        });
+      }
       
       onUpdate();
     } catch (error) {
-      console.error('Error updating inquiry status:', error);
+      console.error('Error updating status:', error);
       toast({
         title: "Error",
-        description: "Failed to update inquiry status",
+        description: "Failed to update status",
         variant: "destructive",
       });
     } finally {
@@ -141,7 +155,7 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                     </Badge>
                     <Select
                       value={inquiry.status}
-                      onValueChange={(value) => updateInquiryStatus(inquiry.id, value)}
+                      onValueChange={(value) => updateInquiryStatus(inquiry, value)}
                       disabled={updatingStatus === inquiry.id}
                     >
                       <SelectTrigger className="w-32">

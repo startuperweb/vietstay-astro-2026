@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart, Sofa, Archive } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
@@ -90,11 +90,17 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
     if (property.is_riverfront) {
       amenities.push({ name: 'Riverfront', icon: <Waves className="w-3 h-3" /> });
     }
+    if (property.is_furnished) {
+      amenities.push({ name: 'Furnished', icon: <Sofa className="w-3 h-3" /> });
+    }
+    if (property.has_pool) {
+      amenities.push({ name: 'Pool', icon: <Waves className="w-3 h-3" /> }); // Changed icon to Waves
+    }
     return amenities.slice(0, 3);
   };
 
   const primaryImage = property.property_images?.[0]?.image_url || '/placeholder.svg';
-  const location = property.area ? `${property.area}, ${property.city}` : property.city;
+  const location = [property.area, property.ward, property.city].filter(Boolean).join(', ');
 
   const rentVnd = property.monthly_rent_vnd ?? 0;
   const formattedVndShort = `${(rentVnd / 1000000).toFixed(1)}M VND`;

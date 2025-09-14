@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,12 +9,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { 
   MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
   Utensils, Tv, WashingMachine, Snowflake, Building, 
-  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit, Heart
+  DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit, Heart, Sofa, Archive
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
 import ViewingRequestModal from '@/components/agency/ViewingRequestModal';
 import AgencyBookingModal from '@/components/agency/AgencyBookingModal';
-import PropertyForm from '@/components/admin/PropertyForm'; // Import PropertyForm
+import PropertyForm from '@/components/admin/PropertyForm';
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -24,26 +24,27 @@ import { toast as sonnerToast } from 'sonner';
 type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
   available_from?: string | null;
-  has_moped_parking?: boolean; // New amenity
-  is_beachfront?: boolean; // New amenity
-  is_riverfront?: boolean; // New amenity
-  is_favorited?: boolean; // Added for favorite status
+  has_moped_parking?: boolean;
+  is_beachfront?: boolean;
+  is_riverfront?: boolean;
+  is_favorited?: boolean;
 };
 
 const PropertyDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
-  const { isAdmin, user } = useAuth(); // Use useAuth to check admin status and get user
+  const { isAdmin, user } = useAuth();
 
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [showViewingRequest, setShowViewingRequest] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
-  const [showEditPropertyModal, setShowEditPropertyModal] = useState(false); // State for edit modal
-  const [isFavorited, setIsFavorited] = useState(false); // State for favorite status
+  const [showEditPropertyModal, setShowEditPropertyModal] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false);
   
   const fromSource = searchParams.get('from');
 
@@ -51,7 +52,24 @@ const PropertyDetail = () => {
     if (id) {
       fetchProperty();
     }
-  }, [id, user]); // Re-fetch when user changes to update favorite status
+  }, [id, user]);
+
+  useEffect(() => {
+    // Check for a deferred action after login
+    const action = searchParams.get('action');
+    if (action) {
+      if (user) { // Only perform action if user is now logged in
+        if (action === 'viewing') setShowViewingRequest(true);
+        if (action === 'booking') setShowBookingModal(true);
+        if (action === 'favorite') handleFavoriteToggle();
+        
+        // Clean up the URL
+        const newSearchParams = new URLSearchParams(searchParams);
+        newSearchParams.delete('action');
+        navigate(`${location.pathname}?${newSearchParams.toString()}`, { replace: true });
+      }
+    }
+  }, [searchParams, user, navigate, location.pathname]);
 
   const fetchProperty = async () => {
     try {
@@ -67,7 +85,6 @@ const PropertyDetail = () => {
         return;
       }
 
-      // Check if favorited by current user
       if (user) {
         const { data: favoriteData, error: favoriteError } = await supabase
           .from('user_favorites')
@@ -76,16 +93,14 @@ const PropertyDetail = () => {
           .eq('property_id', id)
           .single();
         
-        if (favoriteError && favoriteError.code !== 'PGRST116') throw favoriteError; // PGRST116 means no row found, which is fine
+        if (favoriteError && favoriteError.code !== 'PGRST116') throw favoriteError;
         setIsFavorited(!!favoriteData);
       } else {
         setIsFavorited(false);
       }
 
       setProperty(data as Property);
-      
       await supabase.rpc('increment_view_count', { property_id: data.id });
-
     } catch (error) {
       console.error('Error fetching property:', error);
       toast({
@@ -98,16 +113,26 @@ const PropertyDetail = () => {
     }
   };
 
+  const handleActionClick = (actionName: 'viewing' | 'booking' | 'favorite') => {
+    if (!user) {
+      sonnerToast.info('Please log in or create an account to continue.');
+      const redirectTo = `${window.location.pathname}?action=${actionName}`;
+      navigate('/auth', { state: { redirectTo } });
+    } else {
+      if (actionName === 'viewing') setShowViewingRequest(true);
+      if (actionName === 'booking') setShowBookingModal(true);
+      if (actionName === 'favorite') handleFavoriteToggle();
+    }
+  };
+
   const handleFavoriteToggle = async () => {
     if (!user) {
-      sonnerToast.info('Please log in to save properties to your favorites.');
-      navigate('/auth');
+      handleActionClick('favorite');
       return;
     }
 
     try {
       if (isFavorited) {
-        // Remove from favorites
         const { error } = await supabase
           .from('user_favorites')
           .delete()
@@ -116,7 +141,6 @@ const PropertyDetail = () => {
         if (error) throw error;
         sonnerToast.success('Property removed from favorites.');
       } else {
-        // Add to favorites
         const { error } = await supabase
           .from('user_favorites')
           .insert({ user_id: user.id, property_id: id });
@@ -136,17 +160,19 @@ const PropertyDetail = () => {
       'Car Parking': <Car className="w-4 h-4" />,
       'Moped Parking': <Bike className="w-4 h-4" />,
       'Gym': <Dumbbell className="w-4 h-4" />, 
-      'Pool': <Waves className="w-4 h-4" />,
+      'Pool': <Waves className="w-4 h-4" />, 
       'Airy': <AirVent className="w-4 h-4" />, 
-      'Bright': <Sun className="w-4 h-4" />,
+      'Bright': <Sun className="w-4 h-4" />, 
       'Kitchen': <Utensils className="w-4 h-4" />, 
       'TV': <Tv className="w-4 h-4" />,
       'Washing Machine': <WashingMachine className="w-4 h-4" />,
       'Air Conditioning': <Snowflake className="w-4 h-4" />,
-      'Elevator': <Building className="w-4 h-4" />,
+      'Elevator': <Archive className="w-4 h-4" />, 
       'Pet-friendly': <PawPrint className="w-4 h-4" />,
       'Beachfront': <Umbrella className="w-4 h-4" />, 
       'Riverfront': <Waves className="w-4 h-4" />,
+      'Furnished': <Sofa className="w-4 h-4" />, 
+      'Balcony': <Building className="w-4 h-4" />, 
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
   };
@@ -154,6 +180,8 @@ const PropertyDetail = () => {
   const getAmenities = () => {
     if (!property) return [];
     const amenities = [];
+    if (property.is_furnished) amenities.push('Furnished');
+    if (property.has_balcony) amenities.push('Balcony');
     if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push('Strong WiFi');
     if (property.has_parking) amenities.push('Car Parking');
     if (property.has_moped_parking) amenities.push('Moped Parking');
@@ -182,7 +210,13 @@ const PropertyDetail = () => {
     backButtonText = "Back to Results";
   } else if (fromSource === 'dashboard-favorites') {
     backButtonText = "Back to Dashboard";
+  } else if (fromSource === 'admin') {
+    backButtonText = "Back to Dashboard";
+  } else if (fromSource === 'home') {
+    backButtonText = "Back to Home";
   }
+
+  const propertyLocation = [property.area, property.ward, property.city].filter(Boolean).join(', ');
 
   const displayStatus = () => {
     if (property.status === 'available_from' && property.available_from) {
@@ -229,7 +263,7 @@ const PropertyDetail = () => {
                         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)}/>))}</div>
                       </>
                     )}
-                    {user && (
+                    
                       <Button
                         variant="ghost"
                         size="icon"
@@ -238,7 +272,7 @@ const PropertyDetail = () => {
                       >
                         <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
                       </Button>
-                    )}
+                    
                   </div>
                 </CardContent>
               </Card>
@@ -249,7 +283,7 @@ const PropertyDetail = () => {
                 <div className="flex justify-between items-start">
                   <div>
                     <CardTitle className="text-2xl">{property.title}</CardTitle>
-                    <CardDescription className="flex items-center mt-2"><MapPin className="w-4 h-4 mr-1" />{property.area ? `${property.area}, ` : ''}{property.city}</CardDescription>
+                    <CardDescription className="flex items-center mt-2"><MapPin className="w-4 h-4 mr-1" />{propertyLocation}</CardDescription>
                     {property.status === 'available_from' && property.available_from && (
                       <div className="flex items-center text-sm text-muted-foreground mt-2">
                         <CalendarClock className="w-4 h-4 mr-1" />
@@ -270,7 +304,7 @@ const PropertyDetail = () => {
                 </div>
                 {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>
-                  <h3 className="font-semibold mb-3">Amenities</h3>
+                  <h3 className="font-semibold mb-3">Features & Amenities</h3>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{getAmenities().map((amenity, index) => (<div key={index} className="flex items-center space-x-2">{getAmenityIcon(amenity)}<span className="text-sm">{amenity}</span></div>))}</div>
                 </div>
                 {property.workspace_type !== 'none' && <div><h3 className="font-semibold mb-2">Workspace</h3><p className="text-muted-foreground">{property.workspace_type === 'simple_desk' ? 'Simple desk setup' : 'Ergonomic workspace'}</p></div>}
@@ -286,8 +320,8 @@ const PropertyDetail = () => {
                   {property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
                 </div>
                 <div className="space-y-3">
-                  <Button className="w-full" size="lg" onClick={() => setShowBookingModal(true)}><DollarSign className="w-4 h-4 mr-2" />Book Now</Button>
-                  <Button className="w-full" size="lg" variant="outline" onClick={() => setShowViewingRequest(true)}><Eye className="w-4 h-4 mr-2" />Request Viewing</Button>
+                  <Button className="w-full" size="lg" onClick={() => handleActionClick('booking')}><DollarSign className="w-4 h-4 mr-2" />Book Now</Button>
+                  <Button className="w-full" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}><Eye className="w-4 h-4 mr-2" />Request Viewing</Button>
                   <div className="text-xs text-center text-muted-foreground">VietStay handles all bookings • No hidden fees</div>
                 </div>
               </CardContent>

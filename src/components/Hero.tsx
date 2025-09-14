@@ -1,22 +1,16 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, MapPin, Calendar, Users, Loader2 } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { Search, Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import heroImage from '@/assets/hero-danang.jpg';
 
-interface HeroProps {
-  onAIPropertiesFound?: (properties: any[]) => void;
-}
-
-const Hero = ({ onAIPropertiesFound }: HeroProps) => {
+const Hero = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
-  const [location, setLocation] = useState('');
-  const [dates, setDates] = useState('');
-  const [guests, setGuests] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
   const handleAISearch = async (query: string) => {
@@ -25,38 +19,23 @@ const Hero = ({ onAIPropertiesFound }: HeroProps) => {
       return;
     }
 
+    const queryParams = new URLSearchParams({
+      query: query,
+      type: 'ai'
+    });
+    const searchUrl = `/ai-results?${queryParams.toString()}`;
+
+    if (!user) {
+      toast.info('Please log in or create an account to use the AI search.');
+      navigate('/auth', { state: { redirectTo: searchUrl } });
+      return;
+    }
+
     setIsSearching(true);
     try {
-      // CORRECT: Sending the payload with a 'query' property, which the backend function expects.
-      const { data, error } = await supabase.functions.invoke('natural-language-search', {
-        body: { query: query }
-      });
-
-      if (error) {
-        console.error('AI search error:', error);
-        toast.error('Failed to search properties. Please try again.');
-        return;
-      }
-      
-      if (data.properties !== undefined) {
-        const queryParams = new URLSearchParams({
-          query: query,
-          understanding: data.understanding || `Showing results for: "${query}"`,
-          type: 'ai'
-        });
-        navigate(`/ai-results?${queryParams.toString()}`);
-        
-        if (data.properties && data.properties.length > 0) {
-          toast.success(`Found ${data.properties.length} properties matching your search!`);
-        } else {
-          toast.info('No properties found matching your query.');
-        }
-      } else {
-        console.error('Unexpected response structure:', data);
-        toast.error('Received an unexpected response from the search service.');
-      }
+      navigate(searchUrl);
     } catch (error) {
-      console.error('Error calling AI search:', error);
+      console.error('Error navigating to AI search:', error);
       toast.error('Something went wrong. Please try again.');
     } finally {
       setIsSearching(false);
