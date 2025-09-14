@@ -34,7 +34,7 @@ const PropertyDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { isAdmin, user } = useAuth();
 
@@ -55,21 +55,17 @@ const PropertyDetail = () => {
   }, [id, user]);
 
   useEffect(() => {
-    // Check for a deferred action after login
-    const action = searchParams.get('action');
-    if (action) {
-      if (user) { // Only perform action if user is now logged in
+    const deferredAction = localStorage.getItem('deferredAction');
+    if (deferredAction && user) {
+      const { action, propertyId } = JSON.parse(deferredAction);
+      if (propertyId === id) {
         if (action === 'viewing') setShowViewingRequest(true);
         if (action === 'booking') setShowBookingModal(true);
         if (action === 'favorite') handleFavoriteToggle();
-        
-        // Clean up the URL
-        const newSearchParams = new URLSearchParams(searchParams);
-        newSearchParams.delete('action');
-        navigate(`${location.pathname}?${newSearchParams.toString()}`, { replace: true });
       }
+      localStorage.removeItem('deferredAction');
     }
-  }, [searchParams, user, navigate, location.pathname]);
+  }, [user, id]);
 
   const fetchProperty = async () => {
     try {
@@ -116,8 +112,8 @@ const PropertyDetail = () => {
   const handleActionClick = (actionName: 'viewing' | 'booking' | 'favorite') => {
     if (!user) {
       sonnerToast.info('Please log in or create an account to continue.');
-      const redirectTo = `${window.location.pathname}?action=${actionName}`;
-      navigate('/auth', { state: { redirectTo } });
+      localStorage.setItem('deferredAction', JSON.stringify({ action: actionName, propertyId: id }));
+      navigate('/auth');
     } else {
       if (actionName === 'viewing') setShowViewingRequest(true);
       if (actionName === 'booking') setShowBookingModal(true);
@@ -268,7 +264,7 @@ const PropertyDetail = () => {
                         variant="ghost"
                         size="icon"
                         className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
-                        onClick={handleFavoriteToggle}
+                        onClick={() => handleActionClick('favorite')}
                       >
                         <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
                       </Button>

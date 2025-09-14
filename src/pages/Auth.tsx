@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 const Auth = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -19,17 +20,21 @@ const Auth = () => {
   });
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
-    // Check if user is already logged in
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
+    // Check for deferred action after login
+    if (user) {
+      const deferredAction = localStorage.getItem('deferredAction');
+      if (deferredAction) {
+        const { propertyId } = JSON.parse(deferredAction);
+        // We don't remove the item here, PropertyDetail will do it
+        navigate(`/property/${propertyId}`);
+      } else {
         navigate('/');
       }
-    };
-    checkUser();
-  }, [navigate]);
+    }
+  }, [user, navigate]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -83,7 +88,7 @@ const Auth = () => {
           title: "Welcome to VietStay!",
           description: "Your account has been created successfully.",
         });
-        navigate('/');
+        // Let the useEffect handle redirection
       }
     } catch (error) {
       toast({
@@ -128,7 +133,7 @@ const Auth = () => {
           title: "Welcome back!",
           description: "You have been signed in successfully.",
         });
-        navigate('/');
+        // Let the useEffect handle redirection
       }
     } catch (error) {
       toast({
