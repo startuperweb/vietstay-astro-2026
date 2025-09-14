@@ -43,6 +43,7 @@ serve(async (req) => {
   - has_moped_parking: boolean
   - is_beachfront: boolean
   - is_riverfront: boolean
+  - min_rental_period: number (in months, e.g., 1, 3, 6, 12).
   - location_keywords: array of descriptive phrases.
   - available_after: string (format: YYYY-MM-DD).
 
@@ -61,6 +62,12 @@ serve(async (req) => {
   Date Instructions:
   - If a date is mentioned, convert it to YYYY-MM-DD format for 'available_after'.
   - "available now" or no date mentioned -> DO NOT include 'available_after'.
+
+  Rental Period Instructions:
+  - "long-term", "1 year", "yearly" -> min_rental_period: 12.
+  - "6 months" -> min_rental_period: 6.
+  - "3 months" -> min_rental_period: 3.
+  - "1 month", "monthly" -> min_rental_period: 1.
 
   Amenity Mapping Instructions:
   - "pet-friendly" -> "is_pet_friendly".

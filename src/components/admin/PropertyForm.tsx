@@ -67,6 +67,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     bathrooms: '1',
     floor_number: '',
     max_tenants: '',
+    min_rental_period: '1', // Default to 1 month
     status: 'available' as 'available' | 'pending' | 'rented' | 'available_from',
     available_from: null as Date | null,
     is_serviced: false,
@@ -109,6 +110,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         bathrooms: property.bathrooms.toString(),
         floor_number: property.floor_number?.toString() || '',
         max_tenants: property.max_tenants?.toString() || '',
+        min_rental_period: (property as any).min_rental_period?.toString() || '1',
         status: property.available_from ? 'available_from' : (property.status as any) || 'available',
         available_from: property.available_from ? new Date(property.available_from) : null,
         is_serviced: property.is_serviced || false,
@@ -203,6 +205,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         bathrooms: parseInt(formData.bathrooms),
         floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
         max_tenants: formData.max_tenants ? parseInt(formData.max_tenants) : null,
+        min_rental_period: parseInt(formData.min_rental_period),
         status: formData.status,
         available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
         is_serviced: formData.is_serviced,
@@ -322,6 +325,18 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
               <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
               <div><Label htmlFor="max_tenants">Max Tenants</Label><Input id="max_tenants" name="max_tenants" type="number" value={formData.max_tenants} onChange={handleInputChange} /></div>
+              <div>
+                <Label htmlFor="min_rental_period">Min Rental Period</Label>
+                <Select name="min_rental_period" value={formData.min_rental_period} onValueChange={(value) => handleSelectChange('min_rental_period', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 Month</SelectItem>
+                    <SelectItem value="3">3 Months</SelectItem>
+                    <SelectItem value="6">6 Months</SelectItem>
+                    <SelectItem value="12">1+ Years</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div>
                 <Label htmlFor="status">Status</Label>
                 <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>

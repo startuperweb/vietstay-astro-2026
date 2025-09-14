@@ -115,6 +115,10 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       if (filters.is_beachfront) query = query.eq('is_beachfront', true);
       if (filters.is_riverfront) query = query.eq('is_riverfront', true);
 
+      if (filters.min_rental_period && filters.min_rental_period !== 'Any') {
+        query = query.lte('min_rental_period', parseInt(filters.min_rental_period));
+      }
+
       if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
         query = query.eq('wifi_speed', filters.wifi_speed);
       }

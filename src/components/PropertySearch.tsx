@@ -33,6 +33,7 @@ export interface SearchFilters {
   checkOut: Date | null;
   guests: number;
   max_tenants: string;
+  min_rental_period: string; // New field for min rental period
 }
 
 interface PropertySearchProps {
@@ -86,7 +87,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
   const [filters, setFilters] = useState<SearchFilters>(initialFilters || {
     query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
     bedrooms: 'Any', bathrooms: 'Any', amenities: [], has_moped_parking: false, is_beachfront: false, is_riverfront: false, wifi_speed: 'Any', workspace_type: 'Any',
-    checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
+    checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any', min_rental_period: 'Any'
   });
   
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -133,7 +134,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
     const clearedFilters: SearchFilters = {
       query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
       bedrooms: 'Any', bathrooms: 'Any', amenities: [], has_moped_parking: false, is_beachfront: false, is_riverfront: false, wifi_speed: 'Any', workspace_type: 'Any',
-      checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any'
+      checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any', min_rental_period: 'Any'
     };
     setFilters(clearedFilters);
     onSearch(clearedFilters);
@@ -208,6 +209,19 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
               <div><Label>WiFi Speed</Label><Select value={filters.wifi_speed} onValueChange={(value) => handleInputChange('wifi_speed', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
               <div><Label>Workspace</Label><Select value={filters.workspace_type} onValueChange={(value) => handleInputChange('workspace_type', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
               <div><Label>Max Tenants</Label><Input type="number" value={filters.max_tenants} onChange={(e) => handleInputChange('max_tenants', e.target.value)} placeholder="Any" /></div>
+              <div>
+                <Label>Min Rental Period</Label>
+                <Select value={filters.min_rental_period} onValueChange={(value) => handleInputChange('min_rental_period', value)}>
+                  <SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Any">Any</SelectItem>
+                    <SelectItem value="1">1 Month</SelectItem>
+                    <SelectItem value="3">3 Months</SelectItem>
+                    <SelectItem value="6">6 Months</SelectItem>
+                    <SelectItem value="12">1+ Years</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div>
               <Label>Monthly Rent Range: {(filters.priceRange[0] / 1000000).toFixed(1)}M - {(filters.priceRange[1] / 1000000).toFixed(1)}M VND</Label>
