@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import PropertyForm from '@/components/admin/PropertyForm';
 import InquiryManagement from '@/components/admin/InquiryManagement';
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tables } from '@/integrations/supabase/types';
 
 type AdminProperty = Tables<'properties'>;
@@ -37,6 +38,7 @@ const Admin = () => {
   const [properties, setProperties] = useState<AdminProperty[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[] | undefined>(undefined);
   const [dataLoading, setDataLoading] = useState(true);
+  const [selectedProperties, setSelectedProperties] = useState<string[]>([]);
   const [stats, setStats] = useState({
     totalProperties: 0,
     availableProperties: 0,
@@ -107,15 +109,19 @@ const Admin = () => {
     }
   };
 
-  const handleDeleteProperty = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this property? This action cannot be undone.')) return;
+  const handleDeleteSelectedProperties = async () => {
+    if (selectedProperties.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedProperties.length} properties? This action cannot be undone.`)) return;
     try {
-      const { error } = await supabase.from('properties').delete().eq('id', id);
+      const { error } = await supabase.functions.invoke('bulk-delete-properties', {
+        body: { propertyIds: selectedProperties }
+      });
       if (error) throw error;
-      toast({ title: "Property deleted successfully" });
+      toast({ title: "Properties deleted successfully" });
+      setSelectedProperties([]);
       fetchAllData();
     } catch (error) {
-      toast({ title: "Failed to delete property", variant: "destructive" });
+      toast({ title: "Failed to delete properties", variant: "destructive" });
     }
   };
 
@@ -126,6 +132,12 @@ const Admin = () => {
       case 'rented': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
     }
+  };
+
+  const togglePropertySelection = (id: string) => {
+    setSelectedProperties(prev => 
+      prev.includes(id) ? prev.filter(pId => pId !== id) : [...prev, id]
+    );
   };
 
   if (loading || dataLoading) {
@@ -158,13 +170,26 @@ const Admin = () => {
           <TabsContent value="properties" className="space-y-6">
             <div className="flex justify-between items-center">
               <h2 className="text-2xl font-semibold">Property Management</h2>
-              <Button onClick={() => { setEditingProperty(null); setShowPropertyForm(true); }}><Plus className="mr-2 h-4 w-4" />Add Property</Button>
+              <div>
+                {selectedProperties.length > 0 && (
+                  <Button variant="destructive" onClick={handleDeleteSelectedProperties} className="mr-2">
+                    <Trash2 className="mr-2 h-4 w-4" />Delete ({selectedProperties.length})
+                  </Button>
+                )}
+                <Button onClick={() => { setEditingProperty(null); setShowPropertyForm(true); }}><Plus className="mr-2 h-4 w-4" />Add Property</Button>
+              </div>
             </div>
             <div className="grid gap-4">
               {properties.map((property) => (
                 <Card key={property.id}>
                   <CardContent className="p-6">
-                    <div className="flex justify-between items-start">
+                    <div className="flex items-center">
+                      <Checkbox 
+                        id={`select-${property.id}`}
+                        checked={selectedProperties.includes(property.id)}
+                        onCheckedChange={() => togglePropertySelection(property.id)}
+                        className="mr-4"
+                      />
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
                           <h3 className="text-lg font-semibold">{property.title}</h3>
@@ -179,7 +204,6 @@ const Admin = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => { setEditingProperty(property); setShowPropertyForm(true); }}><Edit className="h-4 w-4" /></Button>
-                        <Button variant="outline" size="sm" onClick={() => handleDeleteProperty(property.id)}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   </CardContent>
