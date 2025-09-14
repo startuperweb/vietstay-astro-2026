@@ -348,6 +348,31 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 </div>
               )}
             </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                  <Label htmlFor="wifi_speed">WiFi Speed</Label>
+                  <Select name="wifi_speed" value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="normal">Normal</SelectItem>
+                          <SelectItem value="fast">Fast</SelectItem>
+                          <SelectItem value="fiber">Fiber</SelectItem>
+                      </SelectContent>
+                  </Select>
+              </div>
+              <div>
+                  <Label htmlFor="workspace_type">Workspace</Label>
+                  <Select name="workspace_type" value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                          <SelectItem value="none">None</SelectItem>
+                          <SelectItem value="simple_desk">Simple Desk</SelectItem>
+                          <SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem>
+                      </SelectContent>
+                  </Select>
+              </div>
+            </div>
 
             <div>
               <Label className="text-base font-semibold">Amenities & Features</Label>

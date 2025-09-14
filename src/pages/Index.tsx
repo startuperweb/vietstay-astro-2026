@@ -21,7 +21,7 @@ const Index = () => {
           .from('properties')
           .select('*, property_images(*)')
           .eq('is_featured', true)
-          .eq('status', 'available')
+          .in('status', ['available', 'available_from'])
           .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -34,9 +34,7 @@ const Index = () => {
       }
     };
 
-    if (!featuredProperties) {
-      fetchFeaturedProperties();
-    }
+    fetchFeaturedProperties();
   }, []);
 
   const handleSearch = (filters: SearchFilters) => {
@@ -54,7 +52,12 @@ const Index = () => {
               searchParams.append(key, value.join(','));
             }
           }
-        } else {
+        } else if (value instanceof Date) {
+            searchParams.append(key, value.toISOString());
+        } else if (typeof value === 'boolean') {
+            searchParams.append(key, value.toString());
+        }
+        else {
           searchParams.append(key, value.toString());
         }
       }

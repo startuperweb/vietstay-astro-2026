@@ -152,7 +152,7 @@ const PropertyDetail = () => {
 
   const getAmenityIcon = (amenity: string) => {
     const icons: { [key: string]: React.ReactNode } = {
-      'Strong WiFi': <Wifi className="w-4 h-4" />, 
+      'WiFi': <Wifi className="w-4 h-4" />, 
       'Car Parking': <Car className="w-4 h-4" />,
       'Moped Parking': <Bike className="w-4 h-4" />,
       'Gym': <Dumbbell className="w-4 h-4" />, 
@@ -178,7 +178,7 @@ const PropertyDetail = () => {
     const amenities = [];
     if (property.is_furnished) amenities.push('Furnished');
     if (property.has_balcony) amenities.push('Balcony');
-    if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') amenities.push('Strong WiFi');
+    if (property.wifi_speed) amenities.push(`WiFi: ${property.wifi_speed}`);
     if (property.has_parking) amenities.push('Car Parking');
     if (property.has_moped_parking) amenities.push('Moped Parking');
     if (property.has_gym) amenities.push('Gym');
@@ -228,6 +228,8 @@ const PropertyDetail = () => {
     setShowEditPropertyModal(false);
     fetchProperty(); // Re-fetch property data to update the view
   };
+
+  const workspaceText = property.workspace_type === 'simple_desk' ? 'Simple desk setup' : property.workspace_type === 'ergonomic_setup' ? 'Ergonomic workspace' : 'None';
 
   return (
     <div className="min-h-screen bg-gradient-subtle">
@@ -301,9 +303,19 @@ const PropertyDetail = () => {
                 {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>
                   <h3 className="font-semibold mb-3">Features & Amenities</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{getAmenities().map((amenity, index) => (<div key={index} className="flex items-center space-x-2">{getAmenityIcon(amenity)}<span className="text-sm">{amenity}</span></div>))}</div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {getAmenities().map((amenity, index) => (
+                      <div key={index} className="flex items-center space-x-2">
+                        {getAmenityIcon(amenity.split(':')[0])}
+                        <span className="text-sm">{amenity}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                {property.workspace_type !== 'none' && <div><h3 className="font-semibold mb-2">Workspace</h3><p className="text-muted-foreground">{property.workspace_type === 'simple_desk' ? 'Simple desk setup' : 'Ergonomic workspace'}</p></div>}
+                <div>
+                  <h3 className="font-semibold mb-2">Workspace</h3>
+                  <p className="text-muted-foreground">{workspaceText}</p>
+                </div>
               </CardContent>
             </Card>
           </div>
