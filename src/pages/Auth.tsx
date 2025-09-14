@@ -23,13 +23,17 @@ const Auth = () => {
   const { user } = useAuth();
 
   useEffect(() => {
-    // Check for deferred action after login
     if (user) {
       const deferredAction = localStorage.getItem('deferredAction');
       if (deferredAction) {
-        const { propertyId } = JSON.parse(deferredAction);
-        // We don't remove the item here, PropertyDetail will do it
-        navigate(`/property/${propertyId}`);
+        try {
+          const { propertyId } = JSON.parse(deferredAction);
+          // Redirect to the property page, PropertyDetail will handle the rest
+          navigate(`/property/${propertyId}`);
+        } catch (error) {
+          console.error('Error parsing deferred action from localStorage:', error);
+          navigate('/');
+        }
       } else {
         navigate('/');
       }
@@ -48,13 +52,11 @@ const Auth = () => {
     setIsLoading(true);
 
     try {
-      const redirectUrl = `${window.location.origin}/`;
-      
       const { data, error } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
-          emailRedirectTo: redirectUrl,
+          emailRedirectTo: `${window.location.origin}/auth`,
           data: {
             full_name: formData.fullName
           }
