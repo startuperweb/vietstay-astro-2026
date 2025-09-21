@@ -54,7 +54,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
 
-  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at' | 'monthly_rent_usd'>>({
+  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>({
     title: '',
     description: '',
     address: '',
@@ -99,9 +99,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   useEffect(() => {
     // This effect runs when the 'property' prop changes (i.e., when editing a property)
     if (property) {
-      const { monthly_rent_usd, ...restOfProperty } = property;
       setFormData({
-        ...restOfProperty,
         title: property.title,
         description: property.description || '',
         address: property.address || '',
@@ -195,9 +193,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setIsLoading(true);
 
     try {
-      const { monthly_rent_usd, ...restOfData } = formData as any;
       const propertyData: PropertyInsert = {
-        ...restOfData,
+        ...formData,
         monthly_rent_vnd: Number(formData.monthly_rent_vnd),
         deposit_vnd: Number(formData.deposit_vnd),
         size_sqm: Number(formData.size_sqm),

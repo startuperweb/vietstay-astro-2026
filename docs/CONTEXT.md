@@ -30,7 +30,7 @@ It's smart to start lean. Getting bogged down in future features is a classic st
     *   **Powerful Filtering System:** Users must be able to filter by ALL the important features you listed (price range, bedrooms, area, pool, gym, wifi speed, etc.). This is your non-AI search and is critical.
     *   **Detailed Property Page:**
         *   High-quality photos and a video walkthrough.
-        *   Clear, fixed price in USD and VND.
+        *   Clear, fixed price in VND.
         *   Detailed description written in perfect English.
         *   An "Amenities Checklist" showing all features (Pool: Yes, Fast WiFi: Yes, Desk & Chair: Ergonomic, etc.).
         *   Map view (e.g., Google Maps embed).

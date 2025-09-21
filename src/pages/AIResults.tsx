@@ -23,6 +23,7 @@ const AIResults = () => {
   const [originalQuery, setOriginalQuery] = useState<string>('');
   const [isAiMode, setIsAiMode] = useState(false);
   const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
+  const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
 
   const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
     if (!user || props.length === 0) return props;
@@ -72,6 +73,7 @@ const AIResults = () => {
       setAiProperties(augmentedProperties);
       setAiUnderstanding(data.understanding || '');
       setOriginalQuery(query);
+      setAiExtractedFilters(data.filters || {});
       
       // Update URL without re-triggering this useEffect's AI search part
       setSearchParams(newParams, { replace: true });
@@ -153,9 +155,10 @@ const AIResults = () => {
   };
 
   const handleManualSearch = (filters: SearchFilters) => {
+    const combinedFilters = { ...aiExtractedFilters, ...filters };
     setIsAiMode(false);
     const newParams = new URLSearchParams();
-    Object.entries(filters).forEach(([key, value]) => {
+    Object.entries(combinedFilters).forEach(([key, value]) => {
         if (value) {
             if (Array.isArray(value)) {
                 if (value.length > 0) newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
@@ -225,7 +228,7 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={initialFilters} />}
+              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...initialFilters, ...aiExtractedFilters}} />}
             </div>
           </div>
 

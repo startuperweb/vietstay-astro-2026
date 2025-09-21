@@ -35,27 +35,27 @@ serve(async (req) => {
 
   Filter Parameters:
   - city: string ('Da Nang' or 'Hoi An').
-  - area: string ('Beach Side', 'City Side', 'Country Side').
+  - area: string ('Beach Side', 'City Side', 'Country Side'). This is a large geographical district.
+  - is_beachfront: boolean. This is a specific attribute for properties with direct beach access or view.
   - ward: string (The specific ward name, e.g., 'My An', 'Cam Pho').
   - min_price_vnd / max_price_vnd: number
   - bedrooms: number
   - amenities: array of strings.
   - has_moped_parking: boolean
-  - is_beachfront: boolean
   - is_riverfront: boolean
   - min_rental_period: number (in months, e.g., 1, 3, 6, 12).
   - location_keywords: array of descriptive phrases.
   - available_after: string (format: YYYY-MM-DD).
 
   Instructions:
+  - CRITICAL: Distinguish between the geographical 'area' called "Beach Side" and the specific attribute 'is_beachfront'. A property can be in the "Beach Side" area without being 'beachfront'. If a user asks for "beachfront", set is_beachfront to true. If they ask for the "Beach Side area", set area to "Beach Side".
   - If a specific ward like 'Phuoc My' or 'Son Phong' is mentioned, extract it into the 'ward' parameter.
-  - If a general area is mentioned (e.g., 'near the beach'), use the 'area' parameter ('Beach Side'). If both are mentioned, use both.
-
+  
   Area Mapping Instructions:
-  - 'beach side', 'near the beach' in Da Nang -> city: 'Da Nang', area: 'Beach Side'.
+  - 'beach side area', 'on the beach side' in Da Nang -> city: 'Da Nang', area: 'Beach Side'.
   - 'city side', 'downtown' in Da Nang -> city: 'Da Nang', area: 'City Side'.
   - 'country side' in Da Nang -> city: 'Da Nang', area: 'Country Side'.
-  - 'beach side' in Hoi An -> city: 'Hoi An', area: 'Beach Side'.
+  - 'beach side area' in Hoi An -> city: 'Hoi An', area: 'Beach Side'.
   - 'city side', 'ancient town' in Hoi An -> city: 'Hoi An', area: 'City Side'.
   - 'country side', 'rural' in Hoi An -> city: 'Hoi An', area: 'Country Side'.
 
@@ -70,12 +70,14 @@ serve(async (req) => {
   - "1 month", "monthly" -> min_rental_period: 1.
 
   Amenity Mapping Instructions:
+  - "airy" -> "is_airy".
+  - "bright" -> "is_bright".
   - "pet-friendly" -> "is_pet_friendly".
   - "pool" -> "has_pool"; "gym" -> "has_gym";
   - "car parking" -> "has_parking";
   - "moped parking" -> "has_moped_parking";
   - "riverfront", "river views", "next to the river", "riverside" -> "is_riverfront";
-  - "beachfront", "oceanfront", "seafront", "on the beach", "near the beach", "apartments with beachfront views", "beach side" -> "is_beachfront";
+  - "beachfront", "oceanfront", "seafront", "on the beach", "direct beach access", "apartments with beachfront views" -> "is_beachfront";
 
   Descriptive Keyword Mapping:
   - "quiet", "peaceful" -> "quiet".
@@ -87,7 +89,6 @@ serve(async (req) => {
 
   Response format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
 
-// ... rest of the function
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
     const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
@@ -128,6 +129,7 @@ serve(async (req) => {
     return new Response(JSON.stringify({
       properties: properties || [],
       understanding: understandingText,
+      filters: filters, // Pass back the extracted filters
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
