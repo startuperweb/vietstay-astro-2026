@@ -176,6 +176,38 @@ export type Database = {
           },
         ]
       }
+      saved_searches: {
+        Row: {
+          id: string
+          name: string
+          search_criteria: Json
+          user_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          search_criteria: Json
+          user_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          search_criteria?: Json
+          user_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_searches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_favorites: {
         Row: {
           created_at: string

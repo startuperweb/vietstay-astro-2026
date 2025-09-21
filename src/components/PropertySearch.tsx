@@ -12,7 +12,7 @@ import { format } from 'date-fns';
 import {
   Search, MapPin, X, CalendarIcon, Users, Plus, Minus, Wifi, Car, Utensils,
   Tv, Dumbbell, Waves, Wind as AirConditioning, Building2 as Elevator, Sun,
-  Sparkles, Package, WashingMachine, Sofa, PawPrint, Bike
+  Sparkles, Package, WashingMachine, Sofa, PawPrint, Bike, Eye, Cloud
 } from 'lucide-react';
 
 export interface SearchFilters {
@@ -39,7 +39,7 @@ export interface SearchFilters {
 interface PropertySearchProps {
   onSearch: (filters: SearchFilters) => void;
   isLoading?: boolean;
-  initialFilters?: SearchFilters | null;
+  initialFilters?: Partial<SearchFilters> | null;
 }
 
 const CITIES = ['Da Nang', 'Hoi An', 'All Cities'];
@@ -81,20 +81,23 @@ const AMENITIES = [
     { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
     { id: 'is_beachfront', label: 'Beachfront', icon: Waves },
     { id: 'is_riverfront', label: 'Riverfront', icon: Waves },
+    { id: 'is_airy', label: 'Airy', icon: Cloud },
+    { id: 'is_bright', label: 'Bright', icon: Eye },
 ];
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, initialFilters }) => {
-  const [filters, setFilters] = useState<SearchFilters>(initialFilters || {
+  const [filters, setFilters] = useState<SearchFilters>({
     query: '', city: 'All Cities', area: 'All Areas', ward: 'All Wards', priceRange: [1000000, 50000000],
     bedrooms: 'Any', bathrooms: 'Any', amenities: [], has_moped_parking: false, is_beachfront: false, is_riverfront: false, wifi_speed: 'Any', workspace_type: 'Any',
-    checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any', min_rental_period: 'Any'
+    checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any', min_rental_period: 'Any',
+    ...initialFilters
   });
   
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   useEffect(() => {
     if (initialFilters) {
-      setFilters(initialFilters);
+      setFilters(prev => ({ ...prev, ...initialFilters }));
     }
   }, [initialFilters]);
 

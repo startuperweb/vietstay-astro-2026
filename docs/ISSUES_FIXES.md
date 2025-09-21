@@ -193,3 +193,229 @@ The solution is to stop building a single, monolithic string and instead build t
 This code has been completely refactored to build the query idiomatically. It chains individual filter methods (`.eq()`, `.gte()`, `.or()`, etc.) instead of manually creating a filter string. This is the correct way to use the library and it will resolve the error permanently.
 
 Please replace the query execution block in your Edge Function with this corrected version.
+
+# Supabase Edge Functions with Deno: Common Issues & Solutions
+
+This document outlines the key challenges encountered and solutions implemented when developing Supabase Edge Functions using the Deno runtime. The `natural-language-search` function serves as a primary example for these solutions.
+
+---
+
+## 1. Managing Environment Variables (Secrets)
+
+Edge Functions require a different approach to handling sensitive information like API keys compared to typical Node.js applications.
+
+### The Challenge
+
+Supabase Edge Functions, when deployed, do not use `.env` files. This means that environment variables required at runtime (e.g., API keys for third-party services) must be managed through a different mechanism. Storing them in the source code is not a secure option.
+
+### The Solution
+
+The solution is to use the Supabase CLI to securely manage and inject these variables into the function's environment.
+
+**Step-by-Step Instructions:**
+
+1.  **Open your terminal** in the root of your project directory.
+2.  **Use the `supabase secrets set` command** to store each variable. For example, to set the Google API key needed by our natural language search function, you would run:
+
+    ```bash
+    supabase secrets set GOOGLE_API_KEY=your_actual_api_key_here
+    ```
+
+3.  **Set multiple secrets** by running the command for each one. You can also set them all in one go:
+
+    ```bash
+    supabase secrets set GOOGLE_API_KEY=... SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
+    ```
+
+4.  **Accessing in the Function**: Inside the Deno function, these secrets are available via the `Deno.env.get()` method.
+
+**Code Example (`natural-language-search/index.ts`):**
+
+```typescript
+// ... imports
+serve(async (req) => {
+  try {
+    // 1. Accessing secrets using Deno.env.get()
+    const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY');
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+    const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+    // 2. Validating that the secrets were loaded correctly
+    if (!GOOGLE_API_KEY) throw new Error('Google API key not configured');
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase configuration missing');
+
+    // ... rest of the function logic
+  } catch (error) {
+    // ... error handling
+  }
+});
+```
+
+---
+
+## 2. Handling Cross-Origin Resource Sharing (CORS)
+
+For a web application to call a Supabase function, which resides on a different domain, CORS must be configured correctly.
+
+### The Challenge
+
+Modern web browsers enforce a security policy called Cross-Origin Resource Sharing (CORS). By default, a browser will block a web page from making a request to a server on a different domain unless that server explicitly permits it. Our frontend (e.g., `http://localhost:8080`) is a different origin from our Supabase function (e.g., `https://project-ref.supabase.co/functions/v1/natural-language-search`).
+
+### The Solution
+
+The function must handle a special "pre-flight" request (`OPTIONS`) and include specific CORS headers in every response it sends back to the client.
+
+**Step-by-Step Implementation:**
+
+1.  **Define CORS Headers**: Create a constant object that holds the required `Access-Control-Allow-*` headers. The `'*'` value for `Access-Control-Allow-Origin` is permissive; for production, you might restrict this to your web app's domain.
+2.  **Handle OPTIONS Method**: Before the main logic, check if the incoming request method is `OPTIONS`. If it is, return an empty response (`200 OK`) with only the CORS headers. This is the pre-flight check.
+3.  **Include Headers in All Responses**: Add the CORS headers to every other response your function sends, whether it's a successful `200` response or a `500` error.
+
+**Code Example (`natural-language-search/index.ts`):**
+
+```typescript
+// ... imports
+
+// 1. Define the CORS headers
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+serve(async (req) => {
+  // 2. Handle the OPTIONS pre-flight request
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    // ... main function logic ...
+
+    // 3. Include headers in the success response
+    return new Response(JSON.stringify({
+      properties: properties || [],
+      understanding: understandingText,
+    }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+  } catch (error) {
+    // 3. Also include headers in the error response
+    return new Response(JSON.stringify({ error: errorMessage }), {
+      status: 500,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+});
+```
+
+---
+
+## 3. Using Deno-Compatible Modules
+
+Deno has a unique module system that differs from Node.js and requires dependencies to be imported directly via URLs.
+
+### The Challenge
+
+We cannot use `npm` or `yarn` to install packages and then `require()` them as in a Node.js environment. We must find Deno-compatible versions of the libraries we need and import them correctly.
+
+### The Solution
+
+Import modules directly from a URL that serves ES Modules. A common and reliable source for this is `esm.sh`, which is a CDN designed for this purpose.
+
+**Code Example (`natural-language-search/index.ts`):**
+
+Instead of `import { createClient } from '@supabase/supabase-js'`, we use a URL import:
+
+```typescript
+// Deno-compatible import for the Supabase JS client
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// Other standard library imports from deno.land
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { format } from "https://deno.land/std@0.208.0/datetime/mod.ts";
+```
+
+This approach ensures that the Deno runtime can fetch and use the correct, compatible versions of the libraries when the Edge Function is executed.
+
+---
+
+## Full Function Example
+
+Here is the complete code for `supabase/functions/natural-language-search/index.ts` demonstrating all these solutions together:
+
+\`\`\`typescript
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { format } from "https://deno.land/std@0.208.0/datetime/mod.ts";
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY');
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
+    const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+    if (!GOOGLE_API_KEY) throw new Error('Google API key not configured');
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase configuration missing');
+
+    const { query: message } = await req.json();
+    if (!message || typeof message !== 'string') {
+      throw new Error('"query" is required and must be a string');
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    
+    const today = new Date();
+    const currentDate = format(today, "yyyy-MM-dd");
+
+    const systemPrompt = \`You are an API that converts natural language real estate queries into a structured JSON object. Today's date is \${currentDate}. Respond ONLY with a valid JSON object.
+
+  Filter Parameters:
+  - city: string ('Da Nang' or 'Hoi An').
+  - area: string ('Beach Side', 'City Side', 'Country Side').
+  - ward: string (The specific ward name, e.g., 'My An', 'Cam Pho').
+  - min_price_vnd / max_price_vnd: number
+  - bedrooms: number
+  - amenities: array of strings.
+  - has_moped_parking: boolean
+  - is_beachfront: boolean
+  - is_riverfront: boolean
+  - min_rental_period: number (in months, e.g., 1, 3, 6, 12).
+  - location_keywords: array of descriptive phrases.
+  - available_after: string (format: YYYY-MM-DD).
+
+  Instructions:
+  - If a specific ward like 'Phuoc My' or 'Son Phong' is mentioned, extract it into the 'ward' parameter.
+  - If a general area is mentioned (e.g., 'near the beach'), use the 'area' parameter ('Beach Side'). If both are mentioned, use both.
+
+  Area Mapping Instructions:
+  - 'beach side', 'near the beach' in Da Nang -> city: 'Da Nang', area: 'Beach Side'.
+  - 'city side', 'downtown' in Da Nang -> city: 'Da Nang', area: 'City Side'.
+  - 'country side' in Da Nang -> city: 'Da Nang', area: 'Country Side'.
+  - 'beach side' in Hoi An -> city: 'Hoi An', area: 'Beach Side'.
+  - 'city side', 'ancient town' in Hoi An -> city: 'Hoi An', area: 'City Side'.
+  - 'country side', 'rural' in Hoi An -> city: 'Hoi An', area: 'Country Side'.
+
+  Date Instructions:
+  - If a date is mentioned, convert it to YYYY-MM-DD format for 'available_after'.
+  - "available now" or no date mentioned -> DO NOT include 'available_after'.
+
+  Rental Period Instructions:
+  - "long-term", "1 year", "yearly" -> min_rental_period: 12.
+  - "6 months" -> min_rental_period: 6.
+  - "3 months" -> min_rental_period: 3.
+  - "1 month", "monthly" -> min_rental_period: 1.
+
+  Amenity Mapping Instructions (set the value to the boolean true):
+  - "serviced apartment", "serviced" -> "is_serviced"
+  - "pet-friendly" -> "is_pet_friendly"
+  - "pool" -> "has_pool"
+  - "gym" -> "has_gym

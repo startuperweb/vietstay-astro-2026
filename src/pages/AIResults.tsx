@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,23 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(false);
   const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
+  
+  // ---- START OF CHANGES ----
+
+  // Use a ref to track the previous loading state to detect when a search finishes.
+  const prevManualLoading = useRef(manualLoading);
+
+  // This new effect is responsible for showing the search result count toast.
+  // It runs only when the manual search loading state transitions from true to false.
+  useEffect(() => {
+    if (prevManualLoading.current && !manualLoading) {
+      toast.success(`Found ${manualTotal} properties matching your search.`);
+    }
+    // Update the ref to the current loading state for the next render.
+    prevManualLoading.current = manualLoading;
+  }, [manualLoading, manualTotal]);
+
+  // ---- END OF CHANGES ----
 
   const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
     if (!user || props.length === 0) return props;
@@ -75,7 +92,6 @@ const AIResults = () => {
       setOriginalQuery(query);
       setAiExtractedFilters(data.filters || {});
       
-      // Update URL without re-triggering this useEffect's AI search part
       setSearchParams(newParams, { replace: true });
       toast.success(`Found ${augmentedProperties.length} properties matching your search.`);
 
@@ -104,7 +120,6 @@ const AIResults = () => {
       }
     }
 
-    // Only run AI search on initial load if it's an AI-triggered navigation
     if (type === 'ai' && query && !isAiMode) {
       setOriginalQuery(query);
       setAiUnderstanding(understanding || '');
@@ -132,11 +147,17 @@ const AIResults = () => {
         max_tenants: searchParams.get('max_tenants') || 'Any',
       };
       setInitialFilters(filters);
-      searchProperties(filters).then(() => {
-        toast.success(`Found ${manualTotal} properties matching your search.`);
-      }); // This will call usePropertySearch's internal fetch
+      // ---- START OF CHANGES ----
+      // Removed the .then() block that showed the incorrect toast.
+      // The new useEffect now handles the toast notification correctly.
+      searchProperties(filters);
+      // ---- END OF CHANGES ----
     }
-  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites, manualTotal]);
+    // ---- START OF CHANGES ----
+    // Removed `manualTotal` from the dependency array to prevent the effect
+    // from re-running and causing a duplicate search.
+  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites]);
+  // ---- END OF CHANGES ----
 
   const handleRefineSearch = () => {
     if (!refineQuery.trim()) return;

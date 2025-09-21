@@ -70,14 +70,15 @@ serve(async (req) => {
   - "1 month", "monthly" -> min_rental_period: 1.
 
   Amenity Mapping Instructions:
-  - "airy" -> "is_airy".
-  - "bright" -> "is_bright".
-  - "pet-friendly" -> "is_pet_friendly".
-  - "pool" -> "has_pool"; "gym" -> "has_gym";
-  - "car parking" -> "has_parking";
-  - "moped parking" -> "has_moped_parking";
-  - "riverfront", "river views", "next to the river", "riverside" -> "is_riverfront";
-  - "beachfront", "oceanfront", "seafront", "on the beach", "direct beach access", "apartments with beachfront views" -> "is_beachfront";
+  - "airy" -> is_airy: true.
+  - "bright" -> is_bright: true.
+  - "pet-friendly" -> is_pet_friendly: true.
+  - "pool" -> has_pool: true.
+  - "gym" -> has_gym: true.
+  - "car parking" -> has_parking: true.
+  - "moped parking" -> has_moped_parking: true.
+  - "riverfront", "river views", "next to the river", "riverside" -> is_riverfront: true.
+  - "beachfront", "oceanfront", "seafront", "on the beach", "direct beach access", "apartments with beachfront views" -> is_beachfront: true.
 
   Descriptive Keyword Mapping:
   - "quiet", "peaceful" -> "quiet".
@@ -126,10 +127,63 @@ serve(async (req) => {
 
     if (error) throw error;
 
+    if (properties.length > 1) {
+      const rerankPrompt = `You are a meticulous property verification AI. Your primary goal is to ensure the properties you recommend strictly match the user's core requirements.
+
+User Query: "${message}"
+
+Properties:
+${JSON.stringify(properties.map(p => ({ id: p.id, title: p.title, description: p.description?.substring(0, 1000) })).slice(0, 15))}
+
+Instructions:
+1.  **Identify Non-Negotiable Requirements:** From the user query, identify the core, absolute requirements (e.g., "pet-friendly", "must have a pool").
+2.  **Scan for Contradictions:** For each property, scan its description for explicit statements that directly contradict any non-negotiable requirement. Examples:
+    *   If the user wants "pet-friendly", look for phrases like "no pets allowed", "sorry, no pets", or "pets are not permitted".
+    *   If the user wants a "pool", look for phrases like "pool is under maintenance", "no pool access", or "pool is not available".
+3.  **Filter and Exclude:** Create a final list of property IDs by completely removing any property that contains a direct contradiction.
+4.  **Re-rank the Valid Properties:** From the filtered list, re-rank the remaining valid properties from best to worst match based on the other qualitative aspects of the user's query.
+5.  **Final Output:** Return ONLY a valid JSON array of the property IDs in the new, correct, and filtered order.
+
+Response:`;
+
+      const rerankResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: rerankPrompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 2000,
+            responseMimeType: 'application/json',
+          }
+        }),
+      });
+
+      if (!rerankResponse.ok) throw new Error(`Google AI API error during re-ranking: ${rerankResponse.status} ${await rerankResponse.text()}`);
+
+      const rerankData = await rerankResponse.json();
+      const rerankJsonResponse = rerankData.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+      try {
+        const rerankedIds = JSON.parse(rerankJsonResponse.replace(/```json|```/g, '').trim());
+        if (Array.isArray(rerankedIds)) {
+          const propertyMap = new Map(properties.map(p => [p.id, p]));
+          const rerankedProperties = rerankedIds.map(id => propertyMap.get(id)).filter(Boolean);
+          return new Response(JSON.stringify({
+            properties: rerankedProperties,
+            understanding: understandingText,
+            filters: filters,
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+      } catch (e) {
+        console.error("Re-ranking failed. Returning original property list. Error:", e);
+      }
+    }
+
     return new Response(JSON.stringify({
       properties: properties || [],
       understanding: understandingText,
-      filters: filters, // Pass back the extracted filters
+      filters: filters,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
