@@ -54,7 +54,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
 
-  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>({
+  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at' | 'monthly_rent_usd'>>({
     title: '',
     description: '',
     address: '',
@@ -92,7 +92,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     workspace_type: 'none',
     notes_private: '',
     is_featured: false,
-    monthly_rent_usd: null,
     latitude: null,
     longitude: null,
   });
@@ -100,7 +99,9 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   useEffect(() => {
     // This effect runs when the 'property' prop changes (i.e., when editing a property)
     if (property) {
+      const { monthly_rent_usd, ...restOfProperty } = property;
       setFormData({
+        ...restOfProperty,
         title: property.title,
         description: property.description || '',
         address: property.address || '',
@@ -138,7 +139,6 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         workspace_type: (property.workspace_type as any) || 'none',
         notes_private: property.notes_private || '',
         is_featured: property.is_featured || false,
-        monthly_rent_usd: property.monthly_rent_usd || null,
         latitude: property.latitude || null,
         longitude: property.longitude || null,
       });
@@ -195,8 +195,9 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setIsLoading(true);
 
     try {
+      const { monthly_rent_usd, ...restOfData } = formData as any;
       const propertyData: PropertyInsert = {
-        ...formData,
+        ...restOfData,
         monthly_rent_vnd: Number(formData.monthly_rent_vnd),
         deposit_vnd: Number(formData.deposit_vnd),
         size_sqm: Number(formData.size_sqm),
@@ -360,6 +361,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'has_parking', label: 'Car Parking' }, { key: 'has_moped_parking', label: 'Moped Parking' },
                   { key: 'has_elevator', label: 'Elevator' }, { key: 'has_washing_machine', label: 'Washing Machine' },
                   { key: 'has_tv', label: 'TV' }, { key: 'is_serviced', label: 'Serviced' },
+                  { key: 'is_airy', label: 'Airy' }, { key: 'is_bright', label: 'Bright' },
                   { key: 'is_pet_friendly', label: 'Pet-friendly' }, { key: 'is_beachfront', label: 'Beachfront' },
                   { key: 'is_riverfront', label: 'Riverfront' }, { key: 'is_featured', label: 'Featured Property' }
                 ].map((item) => (

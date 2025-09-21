@@ -44,7 +44,6 @@ export type Database = {
           longitude: number | null
           max_tenants: number | null
           min_rental_period: number
-          monthly_rent_usd: number | null
           monthly_rent_vnd: number
           notes_private: string | null
           size_sqm: number | null
@@ -88,7 +87,6 @@ export type Database = {
           longitude?: number | null
           max_tenants?: number | null
           min_rental_period?: number
-          monthly_rent_usd?: number | null
           monthly_rent_vnd: number
           notes_private?: string | null
           size_sqm?: number | null
@@ -132,7 +130,6 @@ export type Database = {
           longitude?: number | null
           max_tenants?: number | null
           min_rental_period?: number
-          monthly_rent_usd?: number | null
           monthly_rent_vnd?: number
           notes_private?: string | null
           size_sqm?: number | null
@@ -272,7 +269,6 @@ export type Database = {
           longitude: number | null
           max_tenants: number | null
           min_rental_period: number
-          monthly_rent_usd: number | null
           monthly_rent_vnd: number
           notes_private: string | null
           size_sqm: number | null
