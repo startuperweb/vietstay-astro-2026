@@ -66,6 +66,8 @@ const AIResults = () => {
       newParams.set('query', query);
       newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
       newParams.set('type', 'ai');
+      const safeResults = btoa(encodeURIComponent(JSON.stringify(augmentedProperties)));
+      newParams.set('results', safeResults);
       
       setAiProperties(augmentedProperties);
       setAiUnderstanding(data.understanding || '');
@@ -73,6 +75,7 @@ const AIResults = () => {
       
       // Update URL without re-triggering this useEffect's AI search part
       setSearchParams(newParams, { replace: true });
+      toast.success(`Found ${augmentedProperties.length} properties matching your search.`);
 
     } catch (err: any) {
       toast.error(err.message || 'Failed to perform AI search.');
@@ -86,6 +89,18 @@ const AIResults = () => {
     const query = searchParams.get('query') || '';
     const type = searchParams.get('type');
     const understanding = searchParams.get('understanding');
+    const results = searchParams.get('results');
+
+    if (results) {
+      try {
+        const decodedResults = JSON.parse(decodeURIComponent(atob(results)));
+        setAiProperties(decodedResults);
+        setIsAiMode(type === 'ai');
+        return;
+      } catch (error) {
+        console.error('Failed to parse results from URL', error);
+      }
+    }
 
     // Only run AI search on initial load if it's an AI-triggered navigation
     if (type === 'ai' && query && !isAiMode) {
@@ -115,9 +130,11 @@ const AIResults = () => {
         max_tenants: searchParams.get('max_tenants') || 'Any',
       };
       setInitialFilters(filters);
-      searchProperties(filters); // This will call usePropertySearch's internal fetch
+      searchProperties(filters).then(() => {
+        toast.success(`Found ${manualTotal} properties matching your search.`);
+      }); // This will call usePropertySearch's internal fetch
     }
-  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites]);
+  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites, manualTotal]);
 
   const handleRefineSearch = () => {
     if (!refineQuery.trim()) return;
@@ -157,7 +174,6 @@ const AIResults = () => {
   
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
-  const resultsCount = isAiMode ? aiProperties.length : manualTotal;
 
   return (
     <main className="min-h-screen bg-background">
@@ -219,10 +235,7 @@ const AIResults = () => {
             ) : displayProperties.length === 0 ? (
               <div className="text-center py-12"><h3 className="text-lg font-semibold mb-2">No properties found</h3><p className="text-muted-foreground">Try a different search or refinement.</p></div>
             ) : (
-              <>
-                <div className="text-center mb-8"><p className="text-muted-foreground">Found {resultsCount} propert{resultsCount === 1 ? 'y' : 'ies'}</p></div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>
-              </>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>
             )}
           </div>
         </div>

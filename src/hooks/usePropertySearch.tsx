@@ -15,7 +15,7 @@ interface UsePropertySearchResult {
   loading: boolean;
   error: string | null;
   total: number;
-  searchProperties: (filters: SearchFilters) => void;
+  searchProperties: (filters: SearchFilters) => Promise<Property[]>;
   loadMore: () => void;
   hasMore: boolean;
 }
@@ -55,7 +55,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     }));
   }, [user]);
 
-  const searchProperties = useCallback(async (filters: SearchFilters) => {
+  const searchProperties = useCallback(async (filters: SearchFilters): Promise<Property[]> => {
     setLoading(true);
     setError(null);
     setCurrentFilters(filters);
@@ -147,6 +147,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       setProperties(augmentedProperties);
       setTotal(count || 0);
       setHasMore((data?.length || 0) >= ITEMS_PER_PAGE);
+      return augmentedProperties;
 
     } catch (err: any) {
       console.error("Caught Search Error:", err);
@@ -154,6 +155,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       setProperties([]);
       setTotal(0);
       setHasMore(false);
+      return [];
     } finally {
       setLoading(false);
     }
