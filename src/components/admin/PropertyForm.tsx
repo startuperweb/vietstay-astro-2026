@@ -14,17 +14,18 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
-import { TablesInsert, TablesUpdate, Tables } from '@/integrations/supabase/types';
+import { Database } from '@/integrations/supabase/types';
 
-type PropertyInsert = TablesInsert<'properties'>;
-type PropertyUpdate = TablesUpdate<'properties'>;
+type Properties = Database['public']['Tables']['properties']['Row'];
+type PropertyImages = Database['public']['Tables']['property_images']['Row'];
+type PropertyInsert = Database['public']['Tables']['properties']['Insert'];
+type PropertyUpdate = Database['public']['Tables']['properties']['Update'];
 
 interface PropertyFormProps {
-  property?: Tables<'properties'> & { property_images: Tables<'property_images'>[] } | null;
+  property?: Properties & { property_images: PropertyImages[] } | null;
   onClose: () => void;
   onSuccess: () => void;
 }
-
 // These ward lists are now correctly used only for populating the UI dropdown.
 const DA_NANG_WARDS = [
   'An Hai (An Hai Bac)', 'An Hai (An Hai Nam)', 'An Hai (Phuoc My)', 'An Khe (An Khe)', 'An Khe (Hoa An)', 'An Khe (Hoa Phat)',
@@ -53,23 +54,23 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>({
     title: '',
     description: '',
     address: '',
-    city: 'Da Nang' as 'Da Nang' | 'Hoi An',
-    area: '' as 'Beach Side' | 'City Side' | 'Country Side' | '', // State for the conceptual Area
+    city: 'Da Nang',
+    area: '', // State for the conceptual Area
     ward: '', // State for the specific Ward
-    monthly_rent_vnd: '',
-    deposit_vnd: '',
-    size_sqm: '',
-    bedrooms: '1',
-    bathrooms: '1',
-    floor_number: '',
-    max_tenants: '',
-    min_rental_period: '1', // Default to 1 month
-    status: 'available' as 'available' | 'pending' | 'rented' | 'available_from',
-    available_from: null as Date | null,
+    monthly_rent_vnd: 0,
+    deposit_vnd: 0,
+    size_sqm: 0,
+    bedrooms: 1,
+    bathrooms: 1,
+    floor_number: 0,
+    max_tenants: 0,
+    min_rental_period: 1, // Default to 1 month
+    status: 'available',
+    available_from: null,
     is_serviced: false,
     has_balcony: false,
     has_pool: false,
@@ -87,10 +88,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     is_pet_friendly: false,
     is_beachfront: false, // New
     is_riverfront: false, // New
-    wifi_speed: 'normal' as 'normal' | 'fast' | 'fiber',
-    workspace_type: 'none' as 'none' | 'simple_desk' | 'ergonomic_setup',
+    wifi_speed: 'normal',
+    workspace_type: 'none',
     notes_private: '',
-    is_featured: false
+    is_featured: false,
+    monthly_rent_usd: null,
+    latitude: null,
+    longitude: null,
   });
 
   useEffect(() => {
@@ -103,16 +107,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         city: property.city as 'Da Nang' | 'Hoi An',
         area: (property.area as any) || '', // Correctly loads the conceptual area from the 'area' column
         ward: (property.ward as string) || '', // Correctly loads the specific ward from the 'ward' column
-        monthly_rent_vnd: property.monthly_rent_vnd?.toString() || '',
-        deposit_vnd: property.deposit_vnd?.toString() || '',
-        size_sqm: property.size_sqm?.toString() || '',
-        bedrooms: property.bedrooms.toString(),
-        bathrooms: property.bathrooms.toString(),
-        floor_number: property.floor_number?.toString() || '',
-        max_tenants: property.max_tenants?.toString() || '',
-        min_rental_period: (property as any).min_rental_period?.toString() || '1',
+        monthly_rent_vnd: property.monthly_rent_vnd || 0,
+        deposit_vnd: property.deposit_vnd || 0,
+        size_sqm: property.size_sqm || 0,
+        bedrooms: property.bedrooms,
+        bathrooms: property.bathrooms,
+        floor_number: property.floor_number || 0,
+        max_tenants: property.max_tenants || 0,
+        min_rental_period: (property as any).min_rental_period || 1,
         status: property.available_from ? 'available_from' : (property.status as any) || 'available',
-        available_from: property.available_from ? new Date(property.available_from) : null,
+        available_from: property.available_from ? new Date(property.available_from).toISOString() : null,
         is_serviced: property.is_serviced || false,
         has_balcony: property.has_balcony || false,
         has_pool: property.has_pool || false,
@@ -133,7 +137,10 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         wifi_speed: (property.wifi_speed as any) || 'normal',
         workspace_type: (property.workspace_type as any) || 'none',
         notes_private: property.notes_private || '',
-        is_featured: property.is_featured || false
+        is_featured: property.is_featured || false,
+        monthly_rent_usd: property.monthly_rent_usd || null,
+        latitude: property.latitude || null,
+        longitude: property.longitude || null,
       });
       setExistingImages(property.property_images || []);
     }
@@ -161,7 +168,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   };
   
   const handleDateChange = (date: Date | undefined) => {
-    setFormData(prev => ({ ...prev, available_from: date || null }));
+    setFormData(prev => ({ ...prev, available_from: date ? date.toISOString() : null }));
   };
   
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -188,47 +195,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setIsLoading(true);
 
     try {
-      const rentVnd = parseInt(formData.monthly_rent_vnd) || 0;
-      const depositVnd = formData.deposit_vnd ? parseInt(formData.deposit_vnd) : null;
-
-      const propertyData = {
-        title: formData.title,
-        description: formData.description || null,
-        address: formData.address,
-        city: formData.city,
-        area: formData.area || null, // Saves 'Beach Side', etc. into the 'area' column
-        ward: formData.ward || null, // Saves 'An Hai (Phuoc My)', etc. into the 'ward' column
-        monthly_rent_vnd: rentVnd,
-        deposit_vnd: depositVnd,
-        size_sqm: formData.size_sqm ? parseInt(formData.size_sqm) : null,
-        bedrooms: parseInt(formData.bedrooms),
-        bathrooms: parseInt(formData.bathrooms),
-        floor_number: formData.floor_number ? parseInt(formData.floor_number) : null,
-        max_tenants: formData.max_tenants ? parseInt(formData.max_tenants) : null,
-        min_rental_period: parseInt(formData.min_rental_period),
-        status: formData.status,
-        available_from: formData.status === 'available_from' && formData.available_from ? formData.available_from.toISOString() : null,
-        is_serviced: formData.is_serviced,
-        has_balcony: formData.has_balcony,
-        has_pool: formData.has_pool,
-        has_gym: formData.has_gym,
-        has_tv: formData.has_tv,
-        has_kitchen: formData.has_kitchen,
-        is_airy: formData.is_airy,
-        is_bright: formData.is_bright,
-        has_parking: formData.has_parking,
-        has_moped_parking: formData.has_moped_parking,
-        has_elevator: formData.has_elevator,
-        is_furnished: formData.is_furnished,
-        has_washing_machine: formData.has_washing_machine,
-        has_air_conditioning: formData.has_air_conditioning,
-        is_pet_friendly: formData.is_pet_friendly,
-        is_beachfront: formData.is_beachfront,
-        is_riverfront: formData.is_riverfront,
-        wifi_speed: formData.wifi_speed,
-        workspace_type: formData.workspace_type,
-        notes_private: formData.notes_private || null,
-        is_featured: formData.is_featured
+      const propertyData: PropertyInsert = {
+        ...formData,
+        monthly_rent_vnd: Number(formData.monthly_rent_vnd),
+        deposit_vnd: Number(formData.deposit_vnd),
+        size_sqm: Number(formData.size_sqm),
+        bedrooms: Number(formData.bedrooms),
+        bathrooms: Number(formData.bathrooms),
+        floor_number: Number(formData.floor_number),
+        max_tenants: Number(formData.max_tenants),
+        min_rental_period: Number(formData.min_rental_period),
       };
 
       let propertyId = property?.id;
@@ -283,9 +259,9 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title} onChange={handleInputChange} required /></div>
-              <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description} onChange={handleInputChange} rows={3} /></div>
-              <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address} onChange={handleInputChange} required /></div>
+              <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title || ''} onChange={handleInputChange} required /></div>
+              <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description || ''} onChange={handleInputChange} rows={3} /></div>
+              <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address || ''} onChange={handleInputChange} required /></div>
               
               {/* --- City, Area, and Ward Selection --- */}
               <div>
@@ -300,7 +276,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               <div>
                 <Label htmlFor="area"><b>Area</b></Label>
-                <Select name="area" value={formData.area} onValueChange={(value) => handleSelectChange('area', value)}>
+                <Select name="area" value={formData.area || ''} onValueChange={(value) => handleSelectChange('area', value)}>
                   <SelectTrigger><SelectValue placeholder="Select an area" /></SelectTrigger>
                   <SelectContent>
                     {areaOptions.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
@@ -309,7 +285,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               <div>
                 <Label htmlFor="ward">Ward</Label>
-                <Select name="ward" value={formData.ward} onValueChange={(value) => handleSelectChange('ward', value)}>
+                <Select name="ward" value={formData.ward || ''} onValueChange={(value) => handleSelectChange('ward', value)}>
                   <SelectTrigger><SelectValue placeholder="Select a ward" /></SelectTrigger>
                   <SelectContent>
                     {availableWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}
@@ -318,16 +294,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               {/* --- End Selection Section --- */}
               
-              <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd} onChange={handleInputChange} required /></div>
-              <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={formData.bedrooms} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={formData.bathrooms} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="max_tenants">Max Tenants</Label><Input id="max_tenants" name="max_tenants" type="number" value={formData.max_tenants} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd || ''} onChange={handleInputChange} required /></div>
+              <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd || ''} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={String(formData.bedrooms)} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={String(formData.bathrooms)} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm || ''} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number || ''} onChange={handleInputChange} /></div>
+              <div><Label htmlFor="max_tenants">Max Tenants</Label><Input id="max_tenants" name="max_tenants" type="number" value={formData.max_tenants || ''} onChange={handleInputChange} /></div>
               <div>
                 <Label htmlFor="min_rental_period">Min Rental Period</Label>
-                <Select name="min_rental_period" value={formData.min_rental_period} onValueChange={(value) => handleSelectChange('min_rental_period', value)}>
+                <Select name="min_rental_period" value={String(formData.min_rental_period)} onValueChange={(value) => handleSelectChange('min_rental_period', value)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1">1 Month</SelectItem>
@@ -339,12 +315,12 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               <div>
                 <Label htmlFor="status">Status</Label>
-                <Select name="status" value={formData.status} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>
+                <Select name="status" value={formData.status || ''} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>
               </div>
               {formData.status === 'available_from' && (
                 <div>
                   <Label>Available From Date</Label>
-                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(formData.available_from, "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from || undefined} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
+                  <Popover><PopoverTrigger asChild><Button variant="outline" className="w-full justify-start text-left font-normal"><CalendarIcon className="mr-2 h-4 w-4" />{formData.available_from ? format(new Date(formData.available_from), "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.available_from ? new Date(formData.available_from) : undefined} onSelect={handleDateChange} initialFocus /></PopoverContent></Popover>
                 </div>
               )}
             </div>
@@ -352,7 +328,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                   <Label htmlFor="wifi_speed">WiFi Speed</Label>
-                  <Select name="wifi_speed" value={formData.wifi_speed} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
+                  <Select name="wifi_speed" value={formData.wifi_speed || ''} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                           <SelectItem value="normal">Normal</SelectItem>
@@ -363,7 +339,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               <div>
                   <Label htmlFor="workspace_type">Workspace</Label>
-                  <Select name="workspace_type" value={formData.workspace_type} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
+                  <Select name="workspace_type" value={formData.workspace_type || ''} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                           <SelectItem value="none">None</SelectItem>
@@ -384,9 +360,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   { key: 'has_parking', label: 'Car Parking' }, { key: 'has_moped_parking', label: 'Moped Parking' },
                   { key: 'has_elevator', label: 'Elevator' }, { key: 'has_washing_machine', label: 'Washing Machine' },
                   { key: 'has_tv', label: 'TV' }, { key: 'is_serviced', label: 'Serviced' },
-                  { key: 'is_airy', label: 'Airy' }, { key: 'is_bright', label: 'Bright' },
-                  { key: 'is_beachfront', label: 'Beachfront' }, { key: 'is_riverfront', label: 'Riverfront' },
-                  { key: 'is_featured', label: 'Featured Property' }, { key: 'is_pet_friendly', label: 'Pet-friendly' }
+                  { key: 'is_pet_friendly', label: 'Pet-friendly' }, { key: 'is_beachfront', label: 'Beachfront' },
+                  { key: 'is_riverfront', label: 'Riverfront' }, { key: 'is_featured', label: 'Featured Property' }
                 ].map((item) => (
                   <div key={item.key} className="flex items-center space-x-2">
                     <Checkbox id={item.key} checked={formData[item.key as keyof typeof formData] as boolean} onCheckedChange={(checked) => handleCheckboxChange(item.key, checked as boolean)} />
@@ -406,7 +381,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
             </div>
 
-            <div><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private} onChange={handleInputChange} rows={3} /></div>
+            <div><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private || ''} onChange={handleInputChange} rows={3} /></div>
 
             <div className="flex justify-end space-x-4"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={isLoading}>{isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{property ? 'Updating...' : 'Creating...'}</> : (property ? 'Update Property' : 'Create Property')}</Button></div>
           </form>

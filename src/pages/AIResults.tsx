@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 const AIResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { properties: manualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
+  const { properties: manualProperties, loading: manualLoading, searchProperties, total: manualTotal } = usePropertySearch();
   const { user } = useAuth(); // Get logged-in user
 
   const [refineQuery, setRefineQuery] = useState('');
@@ -98,6 +98,7 @@ const AIResults = () => {
         query: searchParams.get('query') || '',
         city: searchParams.get('city') || 'All Cities',
         area: searchParams.get('area') || 'All Areas',
+        ward: searchParams.get('ward') || 'All Wards',
         priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
         bedrooms: searchParams.get('bedrooms') || 'Any',
         bathrooms: searchParams.get('bathrooms') || 'Any',
@@ -107,6 +108,7 @@ const AIResults = () => {
         is_riverfront: searchParams.get('is_riverfront') === 'true',
         wifi_speed: searchParams.get('wifi_speed') || 'Any',
         workspace_type: searchParams.get('workspace_type') || 'Any',
+        min_rental_period: searchParams.get('min_rental_period') || 'Any',
         checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
         checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
         guests: Number(searchParams.get('guests')) || 1,
@@ -155,6 +157,7 @@ const AIResults = () => {
   
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
+  const resultsCount = isAiMode ? aiProperties.length : manualTotal;
 
   return (
     <main className="min-h-screen bg-background">
@@ -217,7 +220,7 @@ const AIResults = () => {
               <div className="text-center py-12"><h3 className="text-lg font-semibold mb-2">No properties found</h3><p className="text-muted-foreground">Try a different search or refinement.</p></div>
             ) : (
               <>
-                <div className="text-center mb-8"><p className="text-muted-foreground">Found {displayProperties.length} propert{displayProperties.length === 1 ? 'y' : 'ies'}</p></div>
+                <div className="text-center mb-8"><p className="text-muted-foreground">Found {resultsCount} propert{resultsCount === 1 ? 'y' : 'ies'}</p></div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>
               </>
             )}
