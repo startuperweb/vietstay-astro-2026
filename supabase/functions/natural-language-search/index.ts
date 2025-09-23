@@ -57,7 +57,13 @@ serve(async (req: Request) => {
 
   Instructions:
   - CRITICAL: Distinguish 'area' (e.g., "Beach Side") from specific attributes (e.g., 'is_beachfront').
-  - Price: If price is in USD, assume 1 USD = 25,000 VND. Extract p_min_price and p_max_price.
+  - Price (VND is default): Your primary goal is to extract p_min_price and p_max_price in VND.
+    - "triệu" or "trieu" means million. "10 triệu" = 10000000.
+    - "under 15 million", "less than 15tr" -> "p_max_price": 15000000.
+    - "over 10 million", "from 10t" -> "p_min_price": 10000000.
+    - "10 to 15 million" -> "p_min_price": 10000000, "p_max_price": 15000000.
+    - If no currency is mentioned, assume it is million VND. "under 10" -> "p_max_price": 10000000.
+    - Only if "USD" or "$" is explicitly used, convert to VND by multiplying by 25,000.
   - Dates: "available now" or no date means DO NOT include 'p_check_in'. Otherwise, format to YYYY-MM-DD.
 
   Amenity Mapping (map keywords to p_amenities array):
@@ -157,7 +163,7 @@ serve(async (req: Request) => {
 
     if (properties && properties.length > 1) {
       const rerankPrompt =
-        `You are a meticulous property verification AI. Your primary goal is to ensure the properties you recommend strictly match the user's core requirements.
+        `You are an intelligent property re-ranking AI. Your goal is to re-order a list of properties to best match a user's query, not to filter them out.
 
 User Query: "${message}"
 
@@ -173,13 +179,11 @@ ${
         }
 
 Instructions:
-1.  **Identify Non-Negotiable Requirements:** From the user query, identify the core, absolute requirements (e.g., "pet-friendly", "must have a pool").
-2.  **Scan for Contradictions:** For each property, scan its description for explicit statements that directly contradict any non-negotiable requirement. Examples:
-    *   If the user wants "pet-friendly", look for phrases like "no pets allowed", "sorry, no pets", or "pets are not permitted".
-    *   If the user wants a "pool", look for phrases like "pool is under maintenance", "no pool access", or "pool is not available".
-3.  **Filter and Exclude:** Create a final list of property IDs by completely removing any property that contains a direct contradiction.
-4.  **Re-rank the Valid Properties:** From the filtered list, re-rank the remaining valid properties from best to worst match based on the other qualitative aspects of the user's query.
-5.  **Final Output:** Return ONLY a valid JSON array of the property IDs in the new, correct, and filtered order.
+1.  **Analyze the User's Intent:** Read the user's query to understand their key requirements (e.g., price, amenities, subjective qualities like "quiet").
+2.  **Scan for Positive Matches:** For each property, scan its description for phrases that positively match the user's intent. A property that explicitly mentions a keyword (e.g., its price, "pet-friendly") should be ranked higher.
+3.  **Scan for Contradictions:** Identify properties that directly contradict a core requirement (e.g., description says "no pets" when the user wants "pet-friendly"). These should be ranked lower.
+4.  **Re-rank the Properties:** Re-order the FULL list of property IDs from best to worst match based on your analysis. Your primary job is to order the list, not to filter it. CRITICAL: Do NOT exclude properties from the list, even if they don't seem to have a strong match. Return all original IDs.
+5.  **Final Output:** Return ONLY a valid JSON array of ALL the original property IDs, in the new, correctly re-ranked order.
 
 Response:`;
 
@@ -211,7 +215,7 @@ Response:`;
 
       try {
         const rerankedIds = JSON.parse(
-          rerankJsonResponse.replace(/```json|```/g, "").trim(),
+          rerankJsonResponse.replace(/\`\`\`json|\`\`\`/g, "").trim(),
         );
         if (Array.isArray(rerankedIds)) {
           const propertyMap = new Map(properties.map((p: Property) => [p.id, p]));
