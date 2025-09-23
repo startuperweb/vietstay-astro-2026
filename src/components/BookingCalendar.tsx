@@ -7,18 +7,14 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { addDays, format, isSameDay, isAfter, isBefore } from 'date-fns';
 import { CalendarIcon, Clock, DollarSign } from 'lucide-react';
+import { Tables } from '@/integrations/supabase/types';
+
+type Booking = Tables<'bookings'>;
 
 interface BookingCalendarProps {
   propertyId: string;
   monthlyRent: number;
   onDateRangeSelect: (startDate: Date, endDate: Date, totalAmount: number) => void;
-}
-
-interface Booking {
-  id: string;
-  start_date: string;
-  end_date: string;
-  status: 'pending' | 'confirmed' | 'cancelled';
 }
 
 const BookingCalendar: React.FC<BookingCalendarProps> = ({
@@ -41,16 +37,13 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
     try {
       const { data, error } = await supabase
         .from('bookings')
-        .select('id, start_date, end_date, status')
+        .select('*')
         .eq('property_id', propertyId)
         .in('status', ['pending', 'confirmed'])
         .gte('end_date', new Date().toISOString().split('T')[0]);
 
       if (error) throw error;
-      setExistingBookings((data || []).map(booking => ({
-        ...booking,
-        status: booking.status as 'pending' | 'confirmed' | 'cancelled'
-      })));
+      setExistingBookings(data || []);
     } catch (error) {
       console.error('Error fetching bookings:', error);
     } finally {
@@ -174,7 +167,7 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
                     Total Cost
                   </Label>
                   <span className="font-bold text-lg">
-                    ${calculateTotalCost(selectedDates.from, selectedDates.to)}
+                    {calculateTotalCost(selectedDates.from, selectedDates.to).toLocaleString()} VND
                   </span>
                 </div>
               </div>

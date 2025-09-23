@@ -9,6 +9,140 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      bookings: {
+        Row: {
+          id: string
+          property_id: string
+          user_id: string
+          start_date: string
+          end_date: string
+          total_price: number
+          status: string
+          created_at: string
+          notes: string | null
+        }
+        Insert: {
+          id?: string
+          property_id: string
+          user_id: string
+          start_date: string
+          end_date: string
+          total_price: number
+          status?: string
+          created_at?: string
+          notes?: string | null
+        }
+        Update: {
+          id?: string
+          property_id?: string
+          user_id?: string
+          start_date?: string
+          end_date?: string
+          total_price?: number
+          status?: string
+          created_at?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inquiries: {
+        Row: {
+          id: string
+          property_id: string
+          user_id: string
+          full_name: string
+          email: string
+          phone_number: string
+          message: string
+          status: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          property_id: string
+          user_id: string
+          full_name: string
+          email: string
+          phone_number: string
+          message: string
+          status?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          property_id?: string
+          user_id?: string
+          full_name?: string
+          email?: string
+          phone_number?: string
+          message?: string
+          status?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inquiries_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inquiries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          id: string
+          full_name: string | null
+          avatar_url: string | null
+          phone_number: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id: string
+          full_name?: string | null
+          avatar_url?: string | null
+          phone_number?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          full_name?: string | null
+          avatar_url?: string | null
+          phone_number?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       properties: {
         Row: {
           address: string
@@ -176,6 +310,48 @@ export type Database = {
           },
         ]
       }
+      reviews: {
+        Row: {
+          id: string
+          property_id: string
+          user_id: string
+          rating: number
+          comment: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          property_id: string
+          user_id: string
+          rating: number
+          comment?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          property_id?: string
+          user_id?: string
+          rating?: number
+          comment?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_searches: {
         Row: {
           id: string
@@ -246,6 +422,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_public_profile_info: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: {
+          full_name: string
+          avatar_url: string
+        }
+      }
       search_properties: {
         Args: {
           p_query: string

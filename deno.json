@@ -8,5 +8,8 @@
       "dom",
       "deno.ns"
     ]
+  },
+  "tasks": {
+    "start": "deno run --allow-net --allow-read --allow-env supabase/functions/natural-language-search/index.ts"
   }
 }

@@ -22,14 +22,9 @@ import {
   Loader2,
   CheckCircle
 } from 'lucide-react';
+import { Tables } from '@/integrations/supabase/types';
 
-interface Property {
-  id: string;
-  title: string;
-  address: string;
-  city: string;
-  monthly_rent_usd: number;
-}
+type Property = Tables<'properties'>;
 
 interface BookingConfirmationProps {
   isOpen: boolean;
@@ -88,8 +83,7 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
           user_id: user.id,
           start_date: format(startDate, 'yyyy-MM-dd'),
           end_date: format(endDate, 'yyyy-MM-dd'),
-          total_amount_usd: totalAmount,
-          total_amount_vnd: totalAmount * 24000, // Approximate VND conversion
+          total_price: totalAmount,
           status: 'pending',
           notes: `Guest Count: ${guestDetails.guestCount}\nSpecial Requests: ${guestDetails.specialRequests}`
         })
@@ -111,7 +105,7 @@ Booking Details:
 • Check-in: ${format(startDate, 'PPP')}
 • Check-out: ${format(endDate, 'PPP')}
 • Duration: ${Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24))} days
-• Total: $${totalAmount}
+• Total: ${totalAmount.toLocaleString()} VND
 
 Special Requests: ${guestDetails.specialRequests || 'None'}
 
@@ -191,7 +185,7 @@ Booking ID: ${bookingData.id}`;
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Total:</span>
-                <span className="font-semibold">${totalAmount}</span>
+                <span className="font-semibold">{totalAmount.toLocaleString()} VND</span>
               </div>
             </div>
 
@@ -267,7 +261,7 @@ Booking ID: ${bookingData.id}`;
                   <DollarSign className="w-4 h-4" />
                   Total Amount
                 </Label>
-                <span className="text-2xl font-bold text-primary">${totalAmount}</span>
+                <span className="text-2xl font-bold text-primary">{totalAmount.toLocaleString()} VND</span>
               </div>
             </CardContent>
           </Card>

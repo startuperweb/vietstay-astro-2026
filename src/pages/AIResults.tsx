@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 const AIResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { properties: manualProperties, loading: manualLoading, searchProperties, total: manualTotal } = usePropertySearch();
+  const { properties: manualProperties, setProperties: setManualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
   const { user } = useAuth(); // Get logged-in user
 
   const [refineQuery, setRefineQuery] = useState('');
@@ -24,23 +24,6 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(false);
   const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
-  
-  // ---- START OF CHANGES ----
-
-  // Use a ref to track the previous loading state to detect when a search finishes.
-  const prevManualLoading = useRef(manualLoading);
-
-  // This new effect is responsible for showing the search result count toast.
-  // It runs only when the manual search loading state transitions from true to false.
-  useEffect(() => {
-    if (prevManualLoading.current && !manualLoading) {
-      toast.success(`Found ${manualTotal} properties matching your search.`);
-    }
-    // Update the ref to the current loading state for the next render.
-    prevManualLoading.current = manualLoading;
-  }, [manualLoading, manualTotal]);
-
-  // ---- END OF CHANGES ----
 
   const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
     if (!user || props.length === 0) return props;
@@ -65,12 +48,10 @@ const AIResults = () => {
     }));
   }, [user]);
 
-  const performAISearch = useCallback(async (query: string, isInitialSearch: boolean) => {
+  const performAISearch = useCallback(async (query: string) => {
     if (!query) return;
     setIsSearching(true);
-    if (isInitialSearch) {
-        setIsAiMode(true);
-    }
+    setIsAiMode(true);
     try {
       const { data, error } = await supabase.functions.invoke('natural-language-search', {
         body: { query }
@@ -80,7 +61,7 @@ const AIResults = () => {
       
       const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
 
-      const newParams = new URLSearchParams();
+      const newParams = new URLSearchParams(searchParams.toString());
       newParams.set('query', query);
       newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
       newParams.set('type', 'ai');
@@ -96,12 +77,16 @@ const AIResults = () => {
       toast.success(`Found ${augmentedProperties.length} properties matching your search.`);
 
     } catch (err: any) {
-      toast.error(err.message || 'Failed to perform AI search.');
+      console.error("Full AI Search Error:", err);
+      const errorMessage = err.context?.error_message || err.message || 'An unexpected error occurred during the AI search.';
+      toast.error("AI Search Failed", {
+        description: errorMessage,
+      });
       setAiProperties([]);
     } finally {
       setIsSearching(false);
     }
-  }, [setSearchParams, user, augmentPropertiesWithFavorites]);
+  }, [setSearchParams, user, augmentPropertiesWithFavorites, searchParams]);
 
   useEffect(() => {
     const query = searchParams.get('query') || '';
@@ -112,19 +97,23 @@ const AIResults = () => {
     if (results) {
       try {
         const decodedResults = JSON.parse(decodeURIComponent(atob(results)));
-        setAiProperties(decodedResults);
+        if (type === 'ai') {
+          setAiProperties(decodedResults);
+        } else {
+          setManualProperties(decodedResults);
+        }
         setIsAiMode(type === 'ai');
-        return;
+        return; 
       } catch (error) {
         console.error('Failed to parse results from URL', error);
       }
     }
 
-    if (type === 'ai' && query && !isAiMode) {
+    if (type === 'ai') {
       setOriginalQuery(query);
       setAiUnderstanding(understanding || '');
-      performAISearch(query, true);
-    } else if (type !== 'ai') {
+      performAISearch(query);
+    } else {
       setIsAiMode(false);
       const filters: SearchFilters = {
         query: searchParams.get('query') || '',
@@ -147,32 +136,32 @@ const AIResults = () => {
         max_tenants: searchParams.get('max_tenants') || 'Any',
       };
       setInitialFilters(filters);
-      // ---- START OF CHANGES ----
-      // Removed the .then() block that showed the incorrect toast.
-      // The new useEffect now handles the toast notification correctly.
-      searchProperties(filters);
-      // ---- END OF CHANGES ----
+      searchProperties(filters).then((result) => {
+          if (result) {
+              const newParams = new URLSearchParams(searchParams.toString());
+              const safeResults = btoa(encodeURIComponent(JSON.stringify(result)));
+              newParams.set('results', safeResults);
+              setSearchParams(newParams, { replace: true });
+              toast.success(`Found ${result.length} properties matching your search.`);
+          }
+      });
     }
-    // ---- START OF CHANGES ----
-    // Removed `manualTotal` from the dependency array to prevent the effect
-    // from re-running and causing a duplicate search.
-  }, [searchParams, performAISearch, searchProperties, isAiMode, user, augmentPropertiesWithFavorites]);
-  // ---- END OF CHANGES ----
+  }, [searchParams, performAISearch, searchProperties, setManualProperties]);
 
   const handleRefineSearch = () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
-    performAISearch(combinedQuery, false);
+    performAISearch(combinedQuery);
   };
   
   const handleNewSearch = () => {
     if (!refineQuery.trim()) return;
-    performAISearch(refineQuery, false);
+    performAISearch(refineQuery);
   };
 
   const handleRefineWithSuggestion = (suggestion: string) => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
-    performAISearch(combinedQuery, false);
+    performAISearch(combinedQuery);
   };
 
   const handleManualSearch = (filters: SearchFilters) => {
@@ -249,7 +238,7 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...initialFilters, ...aiExtractedFilters}} />}
+              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...initialFilters, ...aiExtractedFilters} as SearchFilters} />}
             </div>
           </div>
 

@@ -1,17 +1,17 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, Dispatch, SetStateAction } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { SearchFilters } from '@/components/PropertySearch';
-import { Tables } from '@/integrations/supabase/types';
+import { Database, Tables } from '@/integrations/supabase/types';
 import { format } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 
-type Property = Tables<'properties'> & {
-  property_images: Tables<'property_images'>[];
+type Property = Database["public"]["Functions"]["search_properties"]["Returns"][number] & {
   is_favorited?: boolean; // Added for favorite status
 };
 
 interface UsePropertySearchResult {
   properties: Property[];
+  setProperties: Dispatch<SetStateAction<Property[]>>;
   loading: boolean;
   error: string | null;
   total: number;
@@ -127,9 +127,11 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       }
 
       if (filters.amenities && filters.amenities.length > 0) {
-        filters.amenities.forEach(amenity => {
-          query = query.eq(amenity, true);
-        });
+        const amenityFilters = filters.amenities.reduce((acc, amenity) => {
+          acc[amenity] = true;
+          return acc;
+        }, {} as { [key: string]: boolean });
+        query = query.match(amenityFilters);
       }
 
       const { data, error: searchError, count } = await query
@@ -142,7 +144,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         throw searchError;
       }
       
-      const augmentedProperties = await augmentPropertiesWithFavorites(data as Property[] || []);
+      const augmentedProperties = await augmentPropertiesWithFavorites(data as unknown as Property[] || []);
 
       setProperties(augmentedProperties);
       setTotal(count || 0);
@@ -165,5 +167,5 @@ export const usePropertySearch = (): UsePropertySearchResult => {
     // Load more logic will be implemented here
   }, [currentFilters, loading, hasMore, page]);
 
-  return { properties, loading, error, total, searchProperties, loadMore, hasMore };
+  return { properties, setProperties, loading, error, total, searchProperties, loadMore, hasMore };
 };

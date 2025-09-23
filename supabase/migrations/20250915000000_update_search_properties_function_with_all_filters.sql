@@ -1,18 +1,43 @@
--- This migration updates the search_properties_new function to include all available filters
--- based on the PropertyForm.tsx component's fields.
+-- This migration corrects the search_properties function to align with the application's RPC calls.
+-- It renames the function to 'search_properties' and sets default values for all parameters,
+-- making them optional. This allows the function to be called with any subset of filters.
 
--- Step 1: Drop the existing function to be safe
+-- Step 1: Drop the existing function to avoid conflicts.
 DROP FUNCTION IF EXISTS public.search_properties_new(jsonb);
+DROP FUNCTION IF EXISTS public.search_properties(
+    text, character varying, character varying, character varying, integer, integer,
+    integer, integer, character varying[], boolean, boolean, boolean,
+    character varying, character varying, date, integer, integer, integer
+);
 
--- Step 2: Recreate the function with all comprehensive filters
-CREATE OR REPLACE FUNCTION public.search_properties_new(filters jsonb)
+-- Step 2: Recreate the function with the correct name and optional parameters.
+CREATE OR REPLACE FUNCTION public.search_properties(
+    p_query text DEFAULT NULL,
+    p_city character varying DEFAULT NULL,
+    p_area character varying DEFAULT NULL,
+    p_ward character varying DEFAULT NULL,
+    p_min_price integer DEFAULT NULL,
+    p_max_price integer DEFAULT NULL,
+    p_min_bedrooms integer DEFAULT NULL,
+    p_min_bathrooms integer DEFAULT NULL,
+    p_amenities character varying[] DEFAULT ARRAY[]::character varying[],
+    p_has_moped_parking boolean DEFAULT NULL,
+    p_is_beachfront boolean DEFAULT NULL,
+    p_is_riverfront boolean DEFAULT NULL,
+    p_wifi_speed character varying DEFAULT NULL,
+    p_workspace_type character varying DEFAULT NULL,
+    p_check_in date DEFAULT NULL,
+    p_guests integer DEFAULT NULL,
+    p_max_tenants integer DEFAULT NULL,
+    p_min_rental_period integer DEFAULT NULL
+)
 RETURNS TABLE(
     id uuid,
     title text,
     description text,
     address text,
-    city city_type,
-    area area_type,
+    city text,
+    area text,
     ward text,
     monthly_rent_vnd integer,
     deposit_vnd integer,
@@ -22,7 +47,7 @@ RETURNS TABLE(
     floor_number integer,
     max_tenants integer,
     min_rental_period integer,
-    status property_status,
+    status text,
     available_from date,
     is_featured boolean,
     created_at timestamptz,
@@ -43,9 +68,8 @@ RETURNS TABLE(
     is_pet_friendly boolean,
     is_beachfront boolean,
     is_riverfront boolean,
-    wifi_speed wifi_speed_type,
-    workspace_type workspace_type_type,
-    notes_private text,
+    wifi_speed text,
+    workspace_type text,
     property_images json
 ) AS $$
 BEGIN
@@ -55,8 +79,8 @@ BEGIN
     p.title,
     p.description,
     p.address,
-    p.city,
-    p.area,
+    p.city::text,
+    p.area::text,
     p.ward,
     p.monthly_rent_vnd,
     p.deposit_vnd,
@@ -66,7 +90,7 @@ BEGIN
     p.floor_number,
     p.max_tenants,
     p.min_rental_period,
-    p.status,
+    p.status::text,
     p.available_from,
     p.is_featured,
     p.created_at,
@@ -87,177 +111,53 @@ BEGIN
     p.is_pet_friendly,
     p.is_beachfront,
     p.is_riverfront,
-    p.wifi_speed,
-    p.workspace_type,
-    p.notes_private,
+    p.wifi_speed::text,
+    p.workspace_type::text,
     (SELECT json_agg(pi.*) FROM property_images pi WHERE pi.property_id = p.id) AS property_images
   FROM
     properties p
   WHERE
-    -- Base availability filter
     (p.status IN ('available', 'available_from'))
-    AND
-    -- Date availability filter
-    (
-      (filters->>'available_after' IS NULL) OR
-      (p.available_from IS NULL OR p.available_from >= (filters->>'available_after')::date)
-    )
-    AND
-    -- City filter
-    (
-      (filters->>'city' IS NULL OR filters->>'city' = 'All Cities') OR
-      (p.city = (filters->>'city')::city_type)
-    )
-    AND
-    -- Area filter
-    (
-      (filters->>'area' IS NULL) OR
-      (filters->>'area' = 'All Areas') OR
-      (p.area = (filters->>'area')::area_type)
-    )
-    AND
-    -- Ward filter
-    (
-        (filters->>'ward' IS NULL) OR
-        (p.ward ILIKE '%' || (filters->>'ward') || '%')
-    )
-    AND
-    -- Price filters
-    (
-      (filters->>'min_price_vnd' IS NULL) OR
-      (p.monthly_rent_vnd >= (filters->>'min_price_vnd')::integer)
-    )
-    AND
-    (
-      (filters->>'max_price_vnd' IS NULL) OR
-      (p.monthly_rent_vnd <= (filters->>'max_price_vnd')::integer)
-    )
-    AND
-    -- Bedroom filter
-    (
-      (filters->>'bedrooms' IS NULL OR filters->>'bedrooms' = 'Any') OR
-      (p.bedrooms >= (filters->>'bedrooms')::integer)
-    )
-    AND
-    -- Bathroom filter
-    (
-        (filters->>'bathrooms' IS NULL OR filters->>'bathrooms' = 'Any') OR
-        (p.bathrooms >= (filters->>'bathrooms')::integer)
-    )
-    AND
-    -- Max Tenants filter
-    (
-        (filters->>'max_tenants' IS NULL) OR
-        (p.max_tenants IS NULL) OR -- Include properties without a max_tenants specified
-        (p.max_tenants >= (filters->>'max_tenants')::integer)
-    )
-    AND
-    -- Min Rental Period filter
-    (
-        (filters->>'min_rental_period' IS NULL) OR
-        (p.min_rental_period IS NULL) OR -- Include properties without a min_rental_period specified
-        (p.min_rental_period >= (filters->>'min_rental_period')::integer)
-    )
-    AND
-    -- Wifi Speed filter
-    (
-        (filters->>'wifi_speed' IS NULL) OR
-        (p.wifi_speed = (filters->>'wifi_speed')::wifi_speed_type)
-    )
-    AND
-    -- Workspace Type filter
-    (
-        (filters->>'workspace_type' IS NULL) OR
-        (p.workspace_type = (filters->>'workspace_type')::workspace_type_type)
-    )
-    AND
-    -- Boolean Amenities filters
-    (
-        (filters->>'is_serviced' IS NULL OR (filters->>'is_serviced')::boolean = false) OR (p.is_serviced = true)
-    )
-    AND
-    (
-        (filters->>'has_balcony' IS NULL OR (filters->>'has_balcony')::boolean = false) OR (p.has_balcony = true)
-    )
-    AND
-    (
-        (filters->>'has_pool' IS NULL OR (filters->>'has_pool')::boolean = false) OR (p.has_pool = true)
-    )
-    AND
-    (
-        (filters->>'has_gym' IS NULL OR (filters->>'has_gym')::boolean = false) OR (p.has_gym = true)
-    )
-    AND
-    (
-        (filters->>'has_tv' IS NULL OR (filters->>'has_tv')::boolean = false) OR (p.has_tv = true)
-    )
-    AND
-    (
-        (filters->>'has_kitchen' IS NULL OR (filters->>'has_kitchen')::boolean = false) OR (p.has_kitchen = true)
-    )
-    AND
-    (
-        (filters->>'is_airy' IS NULL OR (filters->>'is_airy')::boolean = false) OR (p.is_airy = true)
-    )
-    AND
-    (
-        (filters->>'is_bright' IS NULL OR (filters->>'is_bright')::boolean = false) OR (p.is_bright = true)
-    )
-    AND
-    (
-        (filters->>'has_parking' IS NULL OR (filters->>'has_parking')::boolean = false) OR (p.has_parking = true)
-    )
-    AND
-    (
-        (filters->>'has_moped_parking' IS NULL OR (filters->>'has_moped_parking')::boolean = false) OR (p.has_moped_parking = true)
-    )
-    AND
-    (
-        (filters->>'has_elevator' IS NULL OR (filters->>'has_elevator')::boolean = false) OR (p.has_elevator = true)
-    )
-    AND
-    (
-        (filters->>'is_furnished' IS NULL OR (filters->>'is_furnished')::boolean = false) OR (p.is_furnished = true)
-    )
-    AND
-    (
-        (filters->>'has_washing_machine' IS NULL OR (filters->>'has_washing_machine')::boolean = false) OR (p.has_washing_machine = true)
-    )
-    AND
-    (
-        (filters->>'has_air_conditioning' IS NULL OR (filters->>'has_air_conditioning')::boolean = false) OR (p.has_air_conditioning = true)
-    )
-    AND
-    (
-        (filters->>'is_pet_friendly' IS NULL OR (filters->>'is_pet_friendly')::boolean = false) OR (p.is_pet_friendly = true)
-    )
-    AND
-    (
-        (filters->>'is_beachfront' IS NULL OR (filters->>'is_beachfront')::boolean = false) OR (p.is_beachfront = true)
-    )
-    AND
-    (
-        (filters->>'is_riverfront' IS NULL OR (filters->>'is_riverfront')::boolean = false) OR (p.is_riverfront = true)
-    )
-    AND
-    (
-        (filters->>'is_featured' IS NULL OR (filters->>'is_featured')::boolean = false) OR (p.is_featured = true)
-    )
-    AND
-    -- Keyword search - combine title, description, and ward
-    (
-      (filters->'location_keywords' IS NULL) OR
-      EXISTS (
-        SELECT 1
-        FROM jsonb_array_elements_text(filters->'location_keywords') AS elem
-        WHERE
-          p.title ILIKE '%' || elem || '%' OR
-          p.description ILIKE '%' || elem || '%' OR
-          p.address ILIKE '%' || elem || '%' OR
-          p.ward ILIKE '%' || elem || '%'
+    AND (p_check_in IS NULL OR p.available_from IS NULL OR p.available_from >= p_check_in)
+    AND (p_city IS NULL OR p_city = 'All Cities' OR p.city = p_city::city_type)
+    AND (p_area IS NULL OR p_area = 'All Areas' OR p.area = p_area::area_type)
+    AND (p_ward IS NULL OR p.ward ILIKE '%' || p_ward || '%')
+    AND (p_min_price IS NULL OR p.monthly_rent_vnd >= p_min_price)
+    AND (p_max_price IS NULL OR p.monthly_rent_vnd <= p_max_price)
+    AND (p_min_bedrooms IS NULL OR p_min_bedrooms = 0 OR p.bedrooms >= p_min_bedrooms)
+    AND (p_min_bathrooms IS NULL OR p_min_bathrooms = 0 OR p.bathrooms >= p_min_bathrooms)
+    AND (p_max_tenants IS NULL OR p.max_tenants IS NULL OR p.max_tenants >= p_max_tenants)
+    AND (p_min_rental_period IS NULL OR p.min_rental_period IS NULL OR p.min_rental_period >= p_min_rental_period)
+    AND (p_wifi_speed IS NULL OR p.wifi_speed = p_wifi_speed::wifi_speed_type)
+    AND (p_workspace_type IS NULL OR p.workspace_type = p_workspace_type::workspace_type_type)
+    AND (p_is_beachfront IS NULL OR p.is_beachfront = p_is_beachfront)
+    AND (p_is_riverfront IS NULL OR p.is_riverfront = p_is_riverfront)
+    AND (p_has_moped_parking IS NULL OR p.has_moped_parking = p_has_moped_parking)
+    AND (p_query IS NULL OR (
+      p.title ILIKE '%' || p_query || '%' OR
+      p.description ILIKE '%' || p_query || '%' OR
+      p.address ILIKE '%' || p_query || '%' OR
+      p.ward ILIKE '%' || p_query || '%'
+    ))
+    AND (
+      p_amenities IS NULL OR
+      p_amenities = ARRAY[]::character varying[] OR
+      (
+        (NOT 'is_serviced' = ANY(p_amenities) OR p.is_serviced = true) AND
+        (NOT 'has_balcony' = ANY(p_amenities) OR p.has_balcony = true) AND
+        (NOT 'has_pool' = ANY(p_amenities) OR p.has_pool = true) AND
+        (NOT 'has_gym' = ANY(p_amenities) OR p.has_gym = true) AND
+        (NOT 'has_tv' = ANY(p_amenities) OR p.has_tv = true) AND
+        (NOT 'has_kitchen' = ANY(p_amenities) OR p.has_kitchen = true) AND
+        (NOT 'is_airy' = ANY(p_amenities) OR p.is_airy = true) AND
+        (NOT 'is_bright' = ANY(p_amenities) OR p.is_bright = true) AND
+        (NOT 'has_parking' = ANY(p_amenities) OR p.has_parking = true) AND
+        (NOT 'has_elevator' = ANY(p_amenities) OR p.has_elevator = true) AND
+        (NOT 'is_furnished' = ANY(p_amenities) OR p.is_furnished = true) AND
+        (NOT 'has_washing_machine' = ANY(p_amenities) OR p.has_washing_machine = true) AND
+        (NOT 'has_air_conditioning' = ANY(p_amenities) OR p.has_air_conditioning = true) AND
+        (NOT 'is_pet_friendly' = ANY(p_amenities) OR p.is_pet_friendly = true)
       )
-    )
-  ORDER BY
-    p.is_featured DESC, p.created_at DESC;
+    );
 END;
 $$ LANGUAGE plpgsql;

@@ -1,33 +1,24 @@
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { serve } from "std/http/server.ts";
+import { corsHeaders } from "../_shared/cors.ts";
 
 // --- AI CHAT FUNCTION DISABLED FOR MVP ---
-// This function is temporarily disabled by pointing to a non-existent AI model.
-// To re-enable, change 'gemini-2.6-flash-lite' back to a valid model name.
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-// --- DISABLED MODEL NAME ---
-const DISABLED_MODEL = 'gemini-2.6-flash-lite'; // This model does not exist
-const ENABLED_MODEL = 'gemini-2.5-flash-lite';  // The actual model to use when enabled
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { message, history } = await req.json();
+    const { message: _message, history: _history } = await req.json();
 
     // Immediately return an error as the feature is disabled.
-    return new Response(JSON.stringify({ error: 'The AI chat feature is temporarily disabled.' }), {
-      status: 403, // Forbidden
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
+    return new Response(
+      JSON.stringify({ error: "The AI chat feature is temporarily disabled." }),
+      {
+        status: 403, // Forbidden
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
 
     /*
     // Original function logic is preserved below for easy re-activation.
@@ -149,12 +140,14 @@ What do you think?`;
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
     */
-
   } catch (error) {
-    console.error('Error in ai-chat function:', error);
-    return new Response(JSON.stringify({ error: 'Failed to process request', details: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error("Error in ai-chat function:", error);
+    return new Response(
+      JSON.stringify({ error: "Failed to process request", details: (error as Error).message }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      },
+    );
   }
 });
