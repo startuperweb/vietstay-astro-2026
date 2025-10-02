@@ -105,7 +105,8 @@ serve(async (req: Request) => {
 
     let parsedResponse;
     try {
-      parsedResponse = JSON.parse(jsonResponse.replace(/```json|```/g, "").trim());
+        const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
+        parsedResponse = JSON.parse(extracted);
     } catch (_e) {
         console.error("Failed to parse AI JSON response:", jsonResponse);
         throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
@@ -147,7 +148,7 @@ ${
               bedrooms: p.bedrooms,
               monthly_rent_vnd: p.monthly_rent_vnd,
               is_pet_friendly: p.is_pet_friendly
-            })).slice(0, 15),
+            })),
           )
         }
 
@@ -187,9 +188,8 @@ Response:`;
         ?.text?.trim();
 
       try {
-        const rerankedIds = JSON.parse(
-          rerankJsonResponse.replace(/\`\`\`json|\`\`\`/g, "").trim(),
-        );
+        const rerankExtracted = rerankJsonResponse.match(/\[[\s\S]*\]/)?.[0] || rerankJsonResponse;
+        const rerankedIds = JSON.parse(rerankExtracted);
         if (Array.isArray(rerankedIds)) {
           const propertyMap = new Map(properties.map((p: Property) => [p.id, p]));
           const rerankedProperties = rerankedIds.map((id) =>

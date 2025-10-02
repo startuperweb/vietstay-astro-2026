@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,111 +10,160 @@ import PropertySearch, { SearchFilters } from '@/components/PropertySearch';
 import { usePropertySearch } from '@/hooks/usePropertySearch';
 import { useAuth } from '@/hooks/useAuth';
 
+// AIResults.tsx — add near the top (after imports)
+const toUiFilters = (ai: any): Partial<SearchFilters> => {
+  const p = ai || {};
+  const amenityList = Array.isArray(p.p_amenities) ? p.p_amenities : [];
+  const has = (id: string) => amenityList.includes(id);
+
+  const uiAmenities = amenityList.filter((id: string) =>
+    !['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(id)
+  );
+
+  return {
+    query: p.p_query || '',
+    city: p.p_city || 'All Cities',
+    area: p.p_area || 'All Areas',
+    ward: p.p_ward || 'All Wards',
+    priceRange: [
+      typeof p.p_min_price === 'number' ? p.p_min_price : 1000000,
+      typeof p.p_max_price === 'number' ? p.p_max_price : 50000000
+    ],
+    bedrooms: typeof p.p_min_bedrooms === 'number' ? String(p.p_min_bedrooms) : 'Any',
+    bathrooms: typeof p.p_min_bathrooms === 'number' ? String(p.p_min_bathrooms) : 'Any',
+    amenities: uiAmenities,
+    has_moped_parking: has('has_moped_parking'),
+    is_beachfront: has('is_beachfront'),
+    is_riverfront: has('is_riverfront'),
+    wifi_speed: p.p_wifi_speed || 'Any',
+    workspace_type: p.p_workspace_type || 'Any',
+    checkIn: p.p_check_in ? new Date(p.p_check_in) : null,
+    max_tenants: p.p_max_tenants ? String(p.p_max_tenants) : 'Any',
+    min_rental_period: p.p_min_rental_period ? String(p.p_min_rental_period) : 'Any',
+    guests: 1,
+    checkOut: null
+  };
+};
+
 const AIResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { properties: manualProperties, setProperties: setManualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
-  const { user } = useAuth(); // Get logged-in user
+  const { user } = useAuth();
 
   const [refineQuery, setRefineQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [aiProperties, setAiProperties] = useState<any[]>([]);
   const [aiUnderstanding, setAiUnderstanding] = useState<string>('');
   const [originalQuery, setOriginalQuery] = useState<string>('');
-  const [isAiMode, setIsAiMode] = useState(false);
-  const [initialFilters, setInitialFilters] = useState<SearchFilters | null>(null);
+  const [isAiMode, setIsAiMode] = useState(true);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
+  const [totalResults, setTotalResults] = useState<number | null>(null);
+  
+  const stableSearchParams = useMemo(() => searchParams.toString(), [searchParams]);
 
   const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
     if (!user || props.length === 0) return props;
-
     const propertyIds = props.map(p => p.id);
     const { data: favorites, error } = await supabase
       .from('user_favorites')
       .select('property_id')
       .eq('user_id', user.id)
       .in('property_id', propertyIds);
-    
     if (error) {
       console.error('Error fetching favorites for properties:', error);
-      return props; // Return original properties if there's an error
+      return props;
     }
-
     const favoritedPropertyIds = new Set(favorites?.map(f => f.property_id));
-
     return props.map(p => ({
       ...p,
       is_favorited: favoritedPropertyIds.has(p.id)
     }));
   }, [user]);
 
-  const performAISearch = useCallback(async (query: string) => {
-    if (!query) return;
+  const performAISearch = useCallback(async (query: string): Promise<{properties:any[]; understanding:string; filters:any}> => {
+    if (!query) return { properties: [], understanding: '', filters: {} };
     setIsSearching(true);
-    setIsAiMode(true);
+    setAiProperties([]);
     try {
-      const { data, error } = await supabase.functions.invoke('natural-language-search', {
-        body: { query }
-      });
-
+      const { data, error } = await supabase.functions.invoke('natural-language-search', { body: { query } });
       if (error) throw error;
-      
+  
       const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
-
-      const newParams = new URLSearchParams(searchParams.toString());
-      newParams.set('query', query);
-      newParams.set('understanding', data.understanding || `Showing results for: "${query}"`);
-      newParams.set('type', 'ai');
-      const safeResults = btoa(encodeURIComponent(JSON.stringify(augmentedProperties)));
-      newParams.set('results', safeResults);
-      
+      const uiFilters = toUiFilters(data.filters || {});
+  
       setAiProperties(augmentedProperties);
       setAiUnderstanding(data.understanding || '');
       setOriginalQuery(query);
-      setAiExtractedFilters(data.filters || {});
-      
-      setSearchParams(newParams, { replace: true });
-      toast.success(`Found ${augmentedProperties.length} properties matching your search.`);
-
-    } catch (err: any) {
+      setAiExtractedFilters(uiFilters);
+  
+      return { properties: augmentedProperties, understanding: data.understanding || '', filters: uiFilters };
+    } catch (err:any) {
       console.error("Full AI Search Error:", err);
       const errorMessage = err.context?.error_message || err.message || 'An unexpected error occurred during the AI search.';
-      toast.error("AI Search Failed", {
-        description: errorMessage,
-      });
-      setAiProperties([]);
+      toast.error("AI Search Failed", { description: errorMessage });
+      return { properties: [], understanding: '', filters: {} };
     } finally {
       setIsSearching(false);
     }
-  }, [setSearchParams, user, augmentPropertiesWithFavorites, searchParams]);
+  }, [augmentPropertiesWithFavorites]);
+
+  const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string) => {
+    const newParams = new URLSearchParams(searchParams.toString());
+    newParams.set('query', query);
+    newParams.set('type', type);
+
+    if (type === 'manual' && filters) {
+        Object.entries(filters).forEach(([key, value]) => {
+            if (value && key !== 'query') {
+                if (Array.isArray(value) && value.length > 0) newParams.set(key, value.join(','));
+                else if (value instanceof Date) newParams.set(key, value.toISOString());
+                else if (typeof value === 'boolean' || (typeof value !== 'object' && value.toString().length > 0)) newParams.set(key, value.toString());
+            }
+        });
+    }
+
+    if (searchResults) {
+      const safeResults = btoa(encodeURIComponent(JSON.stringify(searchResults)));
+      newParams.set('results', safeResults);
+    }
+    if (understanding) {
+      newParams.set('understanding', understanding);
+    }
+    setSearchParams(newParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const query = searchParams.get('query') || '';
     const type = searchParams.get('type');
-    const understanding = searchParams.get('understanding');
     const results = searchParams.get('results');
+
+    setOriginalQuery(query);
+    setIsAiMode(type === 'ai');
+    setTotalResults(null); // Reset on new search
 
     if (results) {
       try {
         const decodedResults = JSON.parse(decodeURIComponent(atob(results)));
-        if (type === 'ai') {
-          setAiProperties(decodedResults);
-        } else {
-          setManualProperties(decodedResults);
-        }
-        setIsAiMode(type === 'ai');
-        return; 
+        if (type === 'ai') setAiProperties(decodedResults);
+        else setManualProperties(decodedResults);
+        
+        setTotalResults(decodedResults.length);
+        const understanding = searchParams.get('understanding');
+        if (understanding) setAiUnderstanding(understanding);
+        return;
       } catch (error) {
         console.error('Failed to parse results from URL', error);
       }
     }
 
     if (type === 'ai') {
-      setOriginalQuery(query);
-      setAiUnderstanding(understanding || '');
-      performAISearch(query);
-    } else {
-      setIsAiMode(false);
+        performAISearch(query).then(({ properties, understanding }) => {
+          setTotalResults(properties.length);
+          toast.success(`Found ${properties.length} properties matching your search.`);
+          handleSearchWithCache(query, 'ai', undefined, properties, understanding);
+        });
+      } else {
       const filters: SearchFilters = {
         query: searchParams.get('query') || '',
         city: searchParams.get('city') || 'All Cities',
@@ -135,54 +184,42 @@ const AIResults = () => {
         guests: Number(searchParams.get('guests')) || 1,
         max_tenants: searchParams.get('max_tenants') || 'Any',
       };
-      setInitialFilters(filters);
-      searchProperties(filters).then((result) => {
-          if (result) {
-              const newParams = new URLSearchParams(searchParams.toString());
-              const safeResults = btoa(encodeURIComponent(JSON.stringify(result)));
-              newParams.set('results', safeResults);
-              setSearchParams(newParams, { replace: true });
-              toast.success(`Found ${result.length} properties matching your search.`);
-          }
+      searchProperties(filters).then(searchResults => {
+        setTotalResults(searchResults.length);
+        toast.success(`Found ${searchResults.length} properties matching your filters.`);
+        handleSearchWithCache(query, 'manual', filters, searchResults);
       });
     }
-  }, [searchParams, performAISearch, searchProperties, setManualProperties]);
+  }, [stableSearchParams]);
 
-  const handleRefineSearch = () => {
+  const handleRefineSearch = async () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
-    performAISearch(combinedQuery);
+    const { properties, understanding } = await performAISearch(combinedQuery);
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
   };
   
-  const handleNewSearch = () => {
+  const handleNewSearch = async () => {
     if (!refineQuery.trim()) return;
-    performAISearch(refineQuery);
+    const { properties, understanding } = await performAISearch(refineQuery);
+    handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding);
   };
 
-  const handleRefineWithSuggestion = (suggestion: string) => {
+  const handleRefineWithSuggestion = async (suggestion: string) => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
-    performAISearch(combinedQuery);
+    const { properties, understanding } = await performAISearch(combinedQuery);
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
   };
 
+  // The corrected handleManualSearch function
   const handleManualSearch = (filters: SearchFilters) => {
-    const combinedFilters = { ...aiExtractedFilters, ...filters };
-    setIsAiMode(false);
-    const newParams = new URLSearchParams();
-    Object.entries(combinedFilters).forEach(([key, value]) => {
-        if (value) {
-            if (Array.isArray(value)) {
-                if (value.length > 0) newParams.append(key, key === 'priceRange' ? value.join('-') : value.join(','));
-            } else if (value instanceof Date) {
-                newParams.append(key, value.toISOString());
-            } else if (typeof value === 'boolean') {
-                newParams.append(key, value.toString());
-            } else {
-                newParams.append(key, value.toString());
-            }
-        }
+    // DO NOT MERGE the filters. A manual search is a new, clean search.
+    // It should only use the filters passed from the PropertySearch component.
+    searchProperties(filters).then(searchResults => {
+      // The useEffect hook will handle the toast and result count when the URL updates.
+      // The key is to cache the results with the correct, un-merged filters.
+      handleSearchWithCache(filters.query, 'manual', filters, searchResults);
     });
-    newParams.append('type', 'manual');
-    setSearchParams(newParams);
   };
   
   const displayProperties = isAiMode ? aiProperties : manualProperties;
@@ -198,8 +235,10 @@ const AIResults = () => {
             <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
             
             <div className="flex flex-col sm:flex-row gap-3">
-              <Input placeholder={`Original search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching}/>
-              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>{isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}</Button>
+              <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching}/>
+              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>
+                {isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}
+              </Button>
               <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()}>
                 {isSearching ? (
                   <>
@@ -238,11 +277,18 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              {<PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...initialFilters, ...aiExtractedFilters} as SearchFilters} />}
+              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...aiExtractedFilters} as SearchFilters} />
             </div>
           </div>
 
           <div className="max-w-6xl mx-auto">
+            {!displayLoading && totalResults !== null && (
+              <div className="mb-6 text-center">
+                <p className="text-lg text-muted-foreground">
+                  Found <span className="font-bold text-foreground">{totalResults}</span> matching properties.
+                </p>
+              </div>
+            )}
             {displayLoading ? (
               <div className="text-center py-12"><Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" /><p className="text-muted-foreground">Loading properties...</p></div>
             ) : displayProperties.length === 0 ? (

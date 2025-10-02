@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 type Property = Database["public"]["Functions"]["search_properties"]["Returns"][number] & {
   is_favorited?: boolean; // Added for favorite status
+  property_images: any[];
 };
 
 interface UsePropertySearchResult {
@@ -84,17 +85,17 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.eq('city', filters.city);
       }
       
-      // Correct, dynamic filtering for Area
       if (filters.area && filters.area !== 'All Areas') {
         query = query.eq('area', filters.area);
       }
       
-      // Correct, dynamic filtering for Ward
       if (filters.ward && filters.ward !== 'All Wards') {
         query = query.eq('ward', filters.ward);
       }
 
-      if (filters.priceRange && (filters.priceRange[0] > 1000000 || filters.priceRange[1] < 50000000)) {
+      const isPriceRangeDefault = filters.priceRange[0] === 1000000 && filters.priceRange[1] === 50000000;
+
+      if (filters.priceRange && !isPriceRangeDefault) {
         query = query.gte('monthly_rent_vnd', filters.priceRange[0]);
         query = query.lte('monthly_rent_vnd', filters.priceRange[1]);
       }
@@ -110,7 +111,6 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         query = query.not('max_tenants', 'is', null).gte('max_tenants', filters.guests);
       }
 
-      // New amenity filters
       if (filters.has_moped_parking) query = query.eq('has_moped_parking', true);
       if (filters.is_beachfront) query = query.eq('is_beachfront', true);
       if (filters.is_riverfront) query = query.eq('is_riverfront', true);
@@ -136,15 +136,30 @@ export const usePropertySearch = (): UsePropertySearchResult => {
 
       const { data, error: searchError, count } = await query
         .order('is_featured', { ascending: false })
-        .order('created_at', { ascending: false })
-        .range(0, ITEMS_PER_PAGE - 1);
+        .order('created_at', { ascending: false });
 
       if (searchError) {
         console.error("Supabase Search Error:", searchError);
         throw searchError;
       }
       
-      const augmentedProperties = await augmentPropertiesWithFavorites(data as unknown as Property[] || []);
+      // --- DEFINITIVE FIX FOR DUPLICATE KEYS ---
+      // The Supabase query can return duplicate properties if they have multiple images.
+      // We must de-duplicate them here.
+      const uniqueProperties = new Map<string, Property>();
+      (data as any[] || []).forEach(p => {
+          if (!uniqueProperties.has(p.id)) {
+              uniqueProperties.set(p.id, { ...p, property_images: p.property_images ? [p.property_images].flat() : [] });
+          } else {
+              const existing = uniqueProperties.get(p.id)!;
+              if (p.property_images) {
+                  existing.property_images.push(...[p.property_images].flat());
+              }
+          }
+      });
+
+      const processedData = Array.from(uniqueProperties.values());
+      const augmentedProperties = await augmentPropertiesWithFavorites(processedData);
 
       setProperties(augmentedProperties);
       setTotal(count || 0);

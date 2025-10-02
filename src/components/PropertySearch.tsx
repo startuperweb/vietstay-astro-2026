@@ -116,14 +116,15 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
   }
 
   const toggleAmenity = (amenityId: string) => {
-    // Check if the amenity is one of the new boolean fields directly on filters
+    // Check if the amenity is one of the special boolean fields
     if (['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(amenityId)) {
       setFilters(prev => ({
         ...prev,
+        // This correctly toggles the specific boolean property on the filters object
         [amenityId]: !prev[amenityId as keyof SearchFilters]
       }));
     } else {
-      // Existing logic for amenities array
+      // For all other amenities, handle the amenities array
       setFilters(prev => ({
         ...prev,
         amenities: prev.amenities.includes(amenityId)
