@@ -19,21 +19,25 @@ const Hero = () => {
       return;
     }
 
-    const queryParams = new URLSearchParams({
-      query: query,
-      type: 'ai'
-    });
-    const searchUrl = `/ai-results?${queryParams.toString()}`;
-
     if (!user) {
       toast.info('Please log in or create an account to use the AI search.');
-      navigate('/auth', { state: { redirectTo: searchUrl } });
+      // Pass query in state even for redirect
+      navigate('/auth', { state: { redirectTo: '/ai-results', searchState: { query, type: 'ai' } } });
       return;
     }
 
     setIsSearching(true);
     try {
-      navigate(searchUrl);
+      // Avoid 414 URI Too Large by passing long queries in state
+      if (query.length > 500) {
+        navigate('/ai-results?type=ai', { state: { query, type: 'ai' } });
+      } else {
+        const queryParams = new URLSearchParams({
+          query: query,
+          type: 'ai'
+        });
+        navigate(`/ai-results?${queryParams.toString()}`, { state: { query, type: 'ai' } });
+      }
     } catch (error) {
       console.error('Error navigating to AI search:', error);
       toast.error('Something went wrong. Please try again.');

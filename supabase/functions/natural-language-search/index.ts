@@ -33,44 +33,60 @@ serve(async (req: Request) => {
     const today = new Date();
     const currentDate = format(today, "yyyy-MM-dd");
 
-    const systemPrompt = `You are an API that converts natural language queries into a structured JSON object for a database function. Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
+    const systemPrompt = `You are an expert Real Estate Broker Assistant for "Danang Dream Rentals". Your goal is to interpret a user's natural language request and convert it into a strict set of database filters.
+
+  Today's date is ${currentDate}. Respond ONLY with a valid JSON object.
 
   Your task is to create a 'filters' object. Every key in this object MUST start with 'p_'.
 
   Filter Parameters:
-  - p_query: string. For general keywords ('quiet') and specific landmarks ('Cầu Rồng').
-  - p_city: string ('Da Nang' or 'Hoi An').
+  - p_query: string. ***STRICTLY FOR PROPER NOUNS ONLY***. Use this ONLY for specific Building Names (e.g., 'Hiyori', 'Monarchy', 'Azura', 'FHome'), Specific Streets (e.g., 'An Thuong', 'Le Quang Dao'), or Famous Landmarks (e.g., 'Dragon Bridge', 'My Khe Beach'). **NEVER** put adjectives or general nouns here.
+  - p_city: string ('Da Nang', 'Hoi An', or 'All Cities'). 
+      * IF the query mentions BOTH "Da Nang" AND "Hoi An", you MUST set this to "All Cities".
+      * IF the query mentions NO city, set this to "All Cities".
+      * ONLY set to "Da Nang" or "Hoi An" if the user explicitly asks for ONE city.
   - p_area: string ('Beach Side', 'City Side', 'Country Side').
+      * "Near the beach", "Close to beach", "Beach area" -> "Beach Side"
+      * "Near the river", "Close to river", "River area" -> "City Side"
   - p_ward: string.
   - p_min_price: number (in VND).
   - p_max_price: number (in VND).
   - p_min_bedrooms: number.
   - p_min_bathrooms: number.
-  - p_amenities: array of strings (for required features).
-  - p_negative_amenities: array of strings (for excluded features).
+  - p_amenities: array of strings.
+      * "Beachfront", "Beach view", "Direct beach access" -> include "is_beachfront"
+      * "Riverfront", "River view" -> include "is_riverfront"
+  - p_negative_amenities: array of strings.
   - p_wifi_speed: string ('normal', 'fast', 'fiber').
   - p_workspace_type: string ('none', 'simple_desk', 'ergonomic_setup').
   - p_check_in: string (format: YYYY-MM-DD).
   - p_max_tenants: number.
   - p_min_rental_period: number (in months).
 
-  CRITICAL Instructions:
-  1.  **Amenity Rule:** ALL boolean-like features (e.g., pool, gym, pet-friendly, beachfront) MUST be placed inside the 'p_amenities' or 'p_negative_amenities' array. DO NOT create top-level keys like "p_is_pet_friendly".
-  2.  **Price Rule (VND is default):**
-      - "triệu" or "trieu" means million. "10 triệu" = 10000000.
-      - "under 10 million" -> "p_max_price": 10000000.
-      - "over 15 million" -> "p_min_price": 15000000.
-      - "between 10 and 15 million" -> "p_min_price": 10000000, "p_max_price": 15000000.
-      - "around 20 million" -> Create a +/- 10% range: "p_min_price": 18000000, "p_max_price": 22000000.
-      - If no currency is mentioned ("under 10"), assume million VND.
-  3.  **Landmark Rule:** Put specific locations like 'Cầu Rồng' or 'Dragon Bridge' into 'p_query'.
+  CRITICAL Instructions for "p_query":
+  1.  **NO ADJECTIVES:** Words like "luxury", "modern", "quiet", "peaceful", "spacious", "clean", "cheap", "best", "nice" MUST NOT go into 'p_query'. These are subjective vibes. You should filter by price/amenities if possible, but leave the "vibe" matching for the Re-ranking step.
+  2.  **NO GENERIC TYPES:** Words like "apartment", "studio", "villa", "house", "room" MUST NOT go into 'p_query'.
+  3.  **ONLY ENTITIES:** Only put names of things that would definitely be in a title or address.
+      - User: "Quiet luxury apartment in Hiyori" -> p_query: "Hiyori" (Hiyori is a building).
+      - User: "Quiet luxury apartment" -> p_query: "" (Empty).
 
-  Example Queries & Correct Output:
-  - User: "pet-friendly places" -> {"filters": {"p_amenities": ["is_pet_friendly"]}}
-  - User: "apartments with a pool and a gym" -> {"filters": {"p_amenities": ["has_pool", "has_gym"]}}
-  - User: "apartments near Cầu Rồng for 15 triệu" -> {"filters": {"p_query": "Cầu Rồng", "p_max_price": 15000000}}
-  - User: "2 bedrooms without a gym" -> {"filters": {"p_min_bedrooms": 2, "p_negative_amenities": ["has_gym"]}}
-  - User: "beachfront apartment" -> {"filters": {"p_amenities": ["is_beachfront"]}}
+  CRITICAL Instructions for Amenities:
+  1.  **Strict Mapping:** Map user requirements to these EXACT strings:
+      ['is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen', 'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator', 'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly', 'is_beachfront', 'is_riverfront'].
+  2.  **Booleans Only:** ALL boolean features go here. DO NOT create top-level keys like "p_is_pet_friendly".
+
+  CRITICAL Instructions for Price (VND default):
+  1.  "triệu"/"trieu" = million (10^6). "10 triệu" = 10000000.
+  2.  "luxury" or "high end" -> Set p_min_price: 20000000 (unless user sets a budget).
+  3.  "cheap" or "budget" -> Set p_max_price: 10000000.
+
+  Example Output:
+  - User: "The most luxurious apartments you have" -> {"filters": {"p_min_price": 25000000, "p_query": ""}}
+  - User: "quiet and peaceful area with luxurious standard" -> {"filters": {"p_min_price": 20000000, "p_query": ""}} (No "quiet" in p_query!)
+  - User: "2 bedroom in Monarchy" -> {"filters": {"p_min_bedrooms": 2, "p_query": "Monarchy"}}
+  - User: "apartments in Da Nang and Hoi An" -> {"filters": {"p_city": "All Cities"}}
+  - User: "Apartment near the beach" -> {"filters": {"p_area": "Beach Side"}} (Not is_beachfront)
+  - User: "Beachfront villa" -> {"filters": {"p_amenities": ["is_beachfront"]}}
 
   Final JSON format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
 
@@ -113,6 +129,45 @@ serve(async (req: Request) => {
     }
 
     const filters = parsedResponse.filters || {};
+    
+    // --- SANITIZATION BLOCK ---
+    // 1. Validate Amenities against DB schema
+    const allowedAmenities = new Set([
+      'is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen', 
+      'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator', 
+      'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly', 
+      'is_beachfront', 'is_riverfront'
+    ]);
+    
+    if (filters.p_amenities && Array.isArray(filters.p_amenities)) {
+        filters.p_amenities = filters.p_amenities.filter((a: string) => allowedAmenities.has(a));
+    }
+
+    // 2. Sanitize p_query (Safety Net)
+    if (filters.p_query) {
+        const forbiddenWords = [
+            "luxury", "luxurious", "beautiful", "modern", "quiet", "peaceful", "calm", 
+            "private", "safe", "secure", "cheap", "best", "nice", "clean", "spacious", 
+            "high-end", "premium", "area", "standard", "place", "location", "with", "and", "in", "a", "the",
+            "apartment", "studio", "room", "villa", "house", "flat"
+        ];
+        let cleanedQuery = filters.p_query;
+        
+        forbiddenWords.forEach(word => {
+            const regex = new RegExp(`\\b${word}\\b`, 'gi');
+            cleanedQuery = cleanedQuery.replace(regex, '');
+        });
+        
+        cleanedQuery = cleanedQuery.replace(/\s+/g, ' ').trim();
+        
+        if (cleanedQuery.length === 0 || cleanedQuery.length < 2) {
+             delete filters.p_query;
+        } else {
+             filters.p_query = cleanedQuery;
+        }
+    }
+    // --------------------------
+
     const understanding = parsedResponse.understanding;
 
     const understandingText = typeof understanding === "string"
@@ -133,33 +188,39 @@ serve(async (req: Request) => {
 
     if (properties && properties.length > 1) {
       const rerankPrompt =
-        `You are an intelligent property re-ranking AI. Your goal is to re-order a list of properties to best match a user's query.
+        `You are an intelligent Property Broker Assistant. I have found ${properties.length} candidate properties matching the user's hard filters (location, price, etc.).
+        
+Your job is to READ the descriptions and titles of these candidates and rank them by how well they match the user's *specific semantic requests* (vibe, atmosphere, specific features).
 
 User Query: "${message}"
 
-Properties:
+Candidate Properties:
 ${
           JSON.stringify(
             properties.map((p: Property) => ({
               id: p.id,
               title: p.title,
               description: p.description?.substring(0, 1000),
-              // Include structured data for better ranking
               bedrooms: p.bedrooms,
               monthly_rent_vnd: p.monthly_rent_vnd,
-              is_pet_friendly: p.is_pet_friendly
+              features: [
+                  p.has_pool ? "Pool" : null,
+                  p.has_gym ? "Gym" : null,
+                  p.is_pet_friendly ? "Pet Friendly" : null,
+                  p.is_beachfront ? "Beachfront" : null
+              ].filter(Boolean).join(", ")
             })),
           )
         }
 
-Instructions:
-1.  **Analyze the User's Intent:** Identify key requirements from the query (price, amenities, subjective qualities like "nice", "beautiful", "good vibes").
-2.  **Handle Subjectivity:** For subjective terms, look for proxy indicators in the descriptions. A query for "nice apartment" should rank properties with descriptions containing words like "stunning", "modern", "renovated", or "beautiful" higher.
-3.  **Handle Poor Data:** If a property's description is very short or uninformative, DO NOT penalize it. Instead, base its ranking primarily on how well its structured data (price, bedrooms, etc.) matches the user's query.
-4.  **Re-rank the Properties:** Re-order the FULL list of property IDs from best to worst match. Your primary job is to order the list, not to filter it.
-5.  **Final Output:** Return ONLY a valid JSON array of ALL the original property IDs, in the new, correctly re-ranked order.
+Ranking Instructions:
+1.  **Match the Vibe:** If the user wants "quiet", "peaceful", "calm", look for those words OR synonyms (private, secluded, soundproof, residential area) in the description. Properties describing "bustling" or "center of action" should be ranked lower.
+2.  **Match the Standard:** If user wants "luxury", "high end", look for "modern", "renovated", "premium", "newly built".
+3.  **Handle Unique Words:** If the user uses specific or unique descriptive words not covered by filters (e.g., "artistic", "minimalist", "huge terrace", "no construction"), you MUST read the descriptions carefully to find these. Score matches significantly higher.
+4.  **Handle Synonyms:** User asked for "${message}". Interpret this broadly. "Work from home" -> look for "desk", "fast wifi", "quiet".
+5.  **Rank, Don't Filter:** Return ALL valid property IDs, but ordered from Best Match to Worst Match.
 
-Response:`;
+Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
 
       const rerankResponse = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,

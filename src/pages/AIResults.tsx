@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, ArrowLeft, Sparkles, Info } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, ArrowLeft, Sparkles, Info, X, SearchX } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import PropertyCard from '@/components/PropertyCard';
@@ -10,7 +11,6 @@ import PropertySearch, { SearchFilters } from '@/components/PropertySearch';
 import { usePropertySearch } from '@/hooks/usePropertySearch';
 import { useAuth } from '@/hooks/useAuth';
 
-// AIResults.tsx — add near the top (after imports)
 const toUiFilters = (ai: any): Partial<SearchFilters> => {
   const p = ai || {};
   const amenityList = Array.isArray(p.p_amenities) ? p.p_amenities : [];
@@ -45,9 +45,40 @@ const toUiFilters = (ai: any): Partial<SearchFilters> => {
   };
 };
 
+const formatPrice = (price: number) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(price);
+};
+
+const AMENITY_LABELS: Record<string, string> = {
+  is_furnished: 'Furnished',
+  has_kitchen: 'Kitchen',
+  has_air_conditioning: 'AC',
+  has_balcony: 'Balcony',
+  has_pool: 'Pool',
+  has_gym: 'Gym',
+  has_parking: 'Parking',
+  has_moped_parking: 'Moped Parking',
+  has_elevator: 'Elevator',
+  has_washing_machine: 'Washer',
+  has_tv: 'TV',
+  is_serviced: 'Serviced',
+  is_pet_friendly: 'Pet Friendly',
+  is_beachfront: 'Beachfront',
+  is_riverfront: 'Riverfront',
+  is_airy: 'Airy',
+  is_bright: 'Bright',
+};
+
+// Helper to format unknown keys nicely (e.g. is_luxurious -> Is Luxurious)
+const formatLabel = (key: string) => {
+    if (AMENITY_LABELS[key]) return AMENITY_LABELS[key];
+    return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+};
+
 const AIResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { properties: manualProperties, setProperties: setManualProperties, loading: manualLoading, searchProperties } = usePropertySearch();
   const { user } = useAuth();
 
@@ -86,7 +117,10 @@ const AIResults = () => {
     setIsSearching(true);
     setAiProperties([]);
     try {
-      const { data, error } = await supabase.functions.invoke('natural-language-search', { body: { query } });
+      const { data, error } = await supabase.functions.invoke('natural-language-search', { 
+        method: 'POST',
+        body: { query } 
+      });
       if (error) throw error;
   
       const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
@@ -110,85 +144,129 @@ const AIResults = () => {
 
   const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string) => {
     const newParams = new URLSearchParams(searchParams.toString());
-    newParams.set('query', query);
-    newParams.set('type', type);
+    const searchId = crypto.randomUUID();
 
-    if (type === 'manual' && filters) {
-        Object.entries(filters).forEach(([key, value]) => {
-            if (value && key !== 'query') {
-                if (Array.isArray(value) && value.length > 0) newParams.set(key, value.join(','));
-                else if (value instanceof Date) newParams.set(key, value.toISOString());
-                else if (typeof value === 'boolean' || (typeof value !== 'object' && value.toString().length > 0)) newParams.set(key, value.toString());
-            }
-        });
+    try {
+        const cacheData = {
+            query,
+            type,
+            filters,
+            results: searchResults,
+            understanding,
+            timestamp: Date.now()
+        };
+        sessionStorage.setItem(`search_${searchId}`, JSON.stringify(cacheData));
+        
+        newParams.delete('results');
+        newParams.delete('query');
+        newParams.set('searchId', searchId);
+        newParams.set('type', type);
+        
+        setSearchParams(newParams, { replace: true, state: { searchId } });
+    } catch (e) {
+        console.error("Failed to save search to session storage", e);
     }
-
-    if (searchResults) {
-      const safeResults = btoa(encodeURIComponent(JSON.stringify(searchResults)));
-      newParams.set('results', safeResults);
-    }
-    if (understanding) {
-      newParams.set('understanding', understanding);
-    }
-    setSearchParams(newParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  useEffect(() => {
-    const query = searchParams.get('query') || '';
-    const type = searchParams.get('type');
-    const results = searchParams.get('results');
+  const handleManualSearch = (filters: SearchFilters) => {
+    setAiExtractedFilters(filters);
+    searchProperties(filters).then(searchResults => {
+      handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding);
+      if (isAiMode) setAiProperties(searchResults); 
+    });
+  };
 
-    setOriginalQuery(query);
-    setIsAiMode(type === 'ai');
-    setTotalResults(null); // Reset on new search
+  const handleRemoveFilter = (key: keyof SearchFilters, value?: string) => {
+    const newFilters = { ...aiExtractedFilters } as SearchFilters;
 
-    if (results) {
-      try {
-        const decodedResults = JSON.parse(decodeURIComponent(atob(results)));
-        if (type === 'ai') setAiProperties(decodedResults);
-        else setManualProperties(decodedResults);
-        
-        setTotalResults(decodedResults.length);
-        const understanding = searchParams.get('understanding');
-        if (understanding) setAiUnderstanding(understanding);
-        return;
-      } catch (error) {
-        console.error('Failed to parse results from URL', error);
-      }
+    if (key === 'amenities' && value) {
+      newFilters.amenities = newFilters.amenities.filter(a => a !== value);
+    } else if (key === 'priceRange') {
+      newFilters.priceRange = [1000000, 50000000]; 
+    } else if (typeof newFilters[key] === 'boolean') {
+      (newFilters as any)[key] = false;
+    } else if (key === 'bedrooms' || key === 'bathrooms' || key === 'wifi_speed' || key === 'workspace_type' || key === 'max_tenants' || key === 'min_rental_period') {
+        (newFilters as any)[key] = 'Any';
+    } else if (key === 'city') {
+        newFilters.city = 'All Cities';
+        newFilters.ward = 'All Wards'; 
+    } else if (key === 'area') {
+        newFilters.area = 'All Areas';
+    } else if (key === 'ward') {
+        newFilters.ward = 'All Wards';
     }
 
-    if (type === 'ai') {
-        performAISearch(query).then(({ properties, understanding }) => {
-          setTotalResults(properties.length);
-          toast.success(`Found ${properties.length} properties matching your search.`);
-          handleSearchWithCache(query, 'ai', undefined, properties, understanding);
-        });
-      } else {
-      const filters: SearchFilters = {
-        query: searchParams.get('query') || '',
-        city: searchParams.get('city') || 'All Cities',
-        area: searchParams.get('area') || 'All Areas',
-        ward: searchParams.get('ward') || 'All Wards',
-        priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
-        bedrooms: searchParams.get('bedrooms') || 'Any',
-        bathrooms: searchParams.get('bathrooms') || 'Any',
-        amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
-        has_moped_parking: searchParams.get('has_moped_parking') === 'true',
-        is_beachfront: searchParams.get('is_beachfront') === 'true',
-        is_riverfront: searchParams.get('is_riverfront') === 'true',
-        wifi_speed: searchParams.get('wifi_speed') || 'Any',
-        workspace_type: searchParams.get('workspace_type') || 'Any',
-        min_rental_period: searchParams.get('min_rental_period') || 'Any',
-        checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
-        checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
-        guests: Number(searchParams.get('guests')) || 1,
-        max_tenants: searchParams.get('max_tenants') || 'Any',
-      };
-      searchProperties(filters).then(searchResults => {
-        setTotalResults(searchResults.length);
-        toast.success(`Found ${searchResults.length} properties matching your filters.`);
-        handleSearchWithCache(query, 'manual', filters, searchResults);
-      });
+    handleManualSearch(newFilters);
+  };
+
+  useEffect(() => {
+    const searchId = searchParams.get('searchId');
+    const type = searchParams.get('type');
+    const stateQuery = (location.state as any)?.query;
+    const query = stateQuery || searchParams.get('query') || '';
+
+    if (searchId) {
+        const cachedDataStr = sessionStorage.getItem(`search_${searchId}`);
+        if (cachedDataStr) {
+            try {
+                const cachedData = JSON.parse(cachedDataStr);
+                
+                setOriginalQuery(cachedData.query);
+                setIsAiMode(cachedData.type === 'ai');
+                if (cachedData.type === 'ai') {
+                    setAiProperties(cachedData.results);
+                } else {
+                    setManualProperties(cachedData.results);
+                }
+                setTotalResults(cachedData.results.length);
+                if (cachedData.understanding) setAiUnderstanding(cachedData.understanding);
+                if (cachedData.filters) setAiExtractedFilters(cachedData.filters);
+                
+                return;
+            } catch (e) {
+                console.error("Failed to parse cached search data", e);
+            }
+        }
+    }
+
+    if (query) {
+        setOriginalQuery(query);
+        setIsAiMode(type === 'ai');
+        setTotalResults(null);
+
+        if (type === 'ai') {
+            performAISearch(query).then(({ properties, understanding }) => {
+              setTotalResults(properties.length);
+              toast.success(`Found ${properties.length} properties matching your search.`);
+              handleSearchWithCache(query, 'ai', undefined, properties, understanding);
+            });
+        } else {
+             const filters: SearchFilters = {
+                query: query,
+                city: searchParams.get('city') || 'All Cities',
+                area: searchParams.get('area') || 'All Areas',
+                ward: searchParams.get('ward') || 'All Wards',
+                priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
+                bedrooms: searchParams.get('bedrooms') || 'Any',
+                bathrooms: searchParams.get('bathrooms') || 'Any',
+                amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
+                has_moped_parking: searchParams.get('has_moped_parking') === 'true',
+                is_beachfront: searchParams.get('is_beachfront') === 'true',
+                is_riverfront: searchParams.get('is_riverfront') === 'true',
+                wifi_speed: searchParams.get('wifi_speed') || 'Any',
+                workspace_type: searchParams.get('workspace_type') || 'Any',
+                min_rental_period: searchParams.get('min_rental_period') || 'Any',
+                checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
+                checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
+                guests: Number(searchParams.get('guests')) || 1,
+                max_tenants: searchParams.get('max_tenants') || 'Any',
+            };
+             searchProperties(filters).then(searchResults => {
+                setTotalResults(searchResults.length);
+                toast.success(`Found ${searchResults.length} properties matching your filters.`);
+                handleSearchWithCache(query, 'manual', filters, searchResults);
+            });
+        }
     }
   }, [stableSearchParams]);
 
@@ -197,12 +275,14 @@ const AIResults = () => {
     const combinedQuery = `${originalQuery} ${refineQuery}`;
     const { properties, understanding } = await performAISearch(combinedQuery);
     handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
+    setRefineQuery(''); 
   };
   
   const handleNewSearch = async () => {
     if (!refineQuery.trim()) return;
     const { properties, understanding } = await performAISearch(refineQuery);
     handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding);
+    setRefineQuery('');
   };
 
   const handleRefineWithSuggestion = async (suggestion: string) => {
@@ -210,20 +290,53 @@ const AIResults = () => {
     const { properties, understanding } = await performAISearch(combinedQuery);
     handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
   };
-
-  // The corrected handleManualSearch function
-  const handleManualSearch = (filters: SearchFilters) => {
-    // DO NOT MERGE the filters. A manual search is a new, clean search.
-    // It should only use the filters passed from the PropertySearch component.
-    searchProperties(filters).then(searchResults => {
-      // The useEffect hook will handle the toast and result count when the URL updates.
-      // The key is to cache the results with the correct, un-merged filters.
-      handleSearchWithCache(filters.query, 'manual', filters, searchResults);
-    });
-  };
   
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
+
+  const renderFilterChips = () => {
+    const chips = [];
+    const f = aiExtractedFilters;
+    if (!f) return null;
+
+    if (f.city && f.city !== 'All Cities') chips.push({ key: 'city', label: `City: ${f.city}`, onRemove: () => handleRemoveFilter('city') });
+    if (f.area && f.area !== 'All Areas') chips.push({ key: 'area', label: `Area: ${f.area}`, onRemove: () => handleRemoveFilter('area') });
+    if (f.ward && f.ward !== 'All Wards') chips.push({ key: 'ward', label: `Ward: ${f.ward}`, onRemove: () => handleRemoveFilter('ward') });
+    
+    if (f.bedrooms && f.bedrooms !== 'Any') chips.push({ key: 'bedrooms', label: `${f.bedrooms} Bed+`, onRemove: () => handleRemoveFilter('bedrooms') });
+    if (f.bathrooms && f.bathrooms !== 'Any') chips.push({ key: 'bathrooms', label: `${f.bathrooms} Bath+`, onRemove: () => handleRemoveFilter('bathrooms') });
+    
+    if (f.priceRange && (f.priceRange[0] !== 1000000 || f.priceRange[1] !== 50000000)) {
+        chips.push({ key: 'priceRange', label: `${formatPrice(f.priceRange[0])} - ${formatPrice(f.priceRange[1])}`, onRemove: () => handleRemoveFilter('priceRange') });
+    }
+
+    if (f.wifi_speed && f.wifi_speed !== 'Any') chips.push({ key: 'wifi_speed', label: `WiFi: ${f.wifi_speed}`, onRemove: () => handleRemoveFilter('wifi_speed') });
+    if (f.workspace_type && f.workspace_type !== 'Any') chips.push({ key: 'workspace_type', label: `Workspace: ${f.workspace_type}`, onRemove: () => handleRemoveFilter('workspace_type') });
+
+    if (f.is_beachfront) chips.push({ key: 'is_beachfront', label: 'Beachfront', onRemove: () => handleRemoveFilter('is_beachfront') });
+    if (f.is_riverfront) chips.push({ key: 'is_riverfront', label: 'Riverfront', onRemove: () => handleRemoveFilter('is_riverfront') });
+    if (f.has_moped_parking) chips.push({ key: 'has_moped_parking', label: 'Moped Parking', onRemove: () => handleRemoveFilter('has_moped_parking') });
+
+    f.amenities?.forEach(amenity => {
+        // Use formatLabel here to ensure nice display for any key
+        chips.push({ key: `amenity-${amenity}`, label: formatLabel(amenity), onRemove: () => handleRemoveFilter('amenities', amenity) });
+    });
+
+    if (chips.length === 0) return null;
+
+    return (
+        <div className="flex flex-wrap gap-2 mt-3">
+            {chips.map((chip) => (
+                <Badge key={chip.key} variant="secondary" className="px-3 py-1 text-sm font-normal flex items-center gap-2">
+                    {chip.label}
+                    <button onClick={chip.onRemove} className="hover:bg-black/10 rounded-full p-0.5 transition-colors">
+                        <X className="w-3 h-3" />
+                    </button>
+                </Badge>
+            ))}
+        </div>
+    );
+  };
 
   return (
     <main className="min-h-screen bg-background">
@@ -263,11 +376,16 @@ const AIResults = () => {
         </div>
       </section>
 
-      {isAiMode && aiUnderstanding && (
+      {isAiMode && (aiUnderstanding || (aiExtractedFilters && Object.keys(aiExtractedFilters).length > 0)) && (
         <div className="container mx-auto px-4 py-6">
             <div className="max-w-4xl mx-auto bg-primary/5 border border-primary/20 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-2"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
-                <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
+                {aiUnderstanding && (
+                    <div className="mb-2">
+                        <div className="flex items-center gap-2 mb-1"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
+                        <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
+                    </div>
+                )}
+                {renderFilterChips()}
             </div>
         </div>
       )}
@@ -292,7 +410,25 @@ const AIResults = () => {
             {displayLoading ? (
               <div className="text-center py-12"><Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" /><p className="text-muted-foreground">Loading properties...</p></div>
             ) : displayProperties.length === 0 ? (
-              <div className="text-center py-12"><h3 className="text-lg font-semibold mb-2">No properties found</h3><p className="text-muted-foreground">Try a different search or refinement.</p></div>
+              <div className="bg-card border border-dashed border-border rounded-xl p-8 text-center max-w-2xl mx-auto">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4">
+                    <SearchX className="w-8 h-8 text-muted-foreground" />
+                </div>
+                <h3 className="text-xl font-semibold mb-2">No exact matches found</h3>
+                <p className="text-muted-foreground mb-6">
+                    We couldn't find properties matching all your specific criteria.
+                </p>
+                <div className="bg-primary/5 rounded-lg p-4 text-left">
+                    <p className="text-sm font-medium mb-2 text-primary">Suggestions to get more results:</p>
+                    <ul className="text-sm text-muted-foreground space-y-2 list-disc pl-4">
+                        <li>Try removing specific filters (like "Pool" or "Gym") using the badges above.</li>
+                        <li>Broaden your location (e.g., search "Da Nang" instead of a specific street).</li>
+                        <li>Increase your price range slightly.</li>
+                        <li>Search for core features (e.g., "2 bedroom apartment") and check descriptions for details like "quiet".</li>
+                    </ul>
+                </div>
+                <Button variant="outline" className="mt-6" onClick={() => handleNewSearch()}>Start a New Search</Button>
+              </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>
             )}
