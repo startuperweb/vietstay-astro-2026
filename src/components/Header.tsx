@@ -39,10 +39,10 @@ const Header = () => {
         }`}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
-        <Link to="/" className="flex items-center space-x-2 group">
-          <div className="w-10 h-10 flex items-center justify-center">
+        <Link to="/" className="flex items-center space-x-1 sm:space-x-2 group">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center">
             {/* Simple Logo Icon - V Shape or similar */}
-            <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg width="32" height="32" viewBox="0 0 100 100" className="sm:w-10 sm:h-10 transition-all" fill="none" xmlns="http://www.w3.org/2000/svg">
               {/* Outer V */}
               <path d="M25 22 L50 78 L75 22"
                 stroke={theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
@@ -60,7 +60,7 @@ const Header = () => {
                 strokeLinejoin="round" />
             </svg>
           </div>
-          <span className={`text-2xl font-serif font-bold tracking-wide transition-colors ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}>
+          <span className={`text-xl sm:text-2xl font-serif font-bold tracking-wide transition-colors ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}>
             VietStay
           </span>
         </Link>
@@ -142,19 +142,19 @@ const Header = () => {
               </DropdownMenu>
             </div>
           ) : (
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2 sm:space-x-4">
               <ThemeToggle isTransparentHeader={!isScrolled && isHomePage} />
               <Link to="/auth">
                 <Button
                   variant="ghost"
                   className={cn(
-                    "relative h-10 w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
+                    "relative h-8 w-8 sm:h-10 sm:w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
                     (!isScrolled && isHomePage)
                       ? "border-[#D4AF37]/50 bg-black/20 text-[#D4AF37] hover:bg-black/40 hover:text-[#D4AF37]"
                       : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
                   )}
                 >
-                  <User className="w-5 h-5" />
+                  <User className="w-4 h-4 sm:w-5 sm:h-5" />
                 </Button>
               </Link>
             </div>

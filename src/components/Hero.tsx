@@ -58,7 +58,7 @@ const Hero = () => {
   };
 
   return (
-    <section className="relative min-h-[500px] md:h-screen md:min-h-[600px] flex flex-col justify-center overflow-hidden">
+    <section className="relative min-h-[600px] sm:h-screen flex flex-col justify-start md:justify-center overflow-hidden">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img
@@ -73,13 +73,13 @@ const Hero = () => {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 container mx-auto px-4 text-center mt-0 md:mt-[-60px] pt-20 md:pt-0">
+      <div className="relative z-10 container mx-auto px-4 text-center pt-28 md:pt-0 mt-0 md:mt-[-60px]">
         <div className="max-w-5xl mx-auto space-y-8">
 
           <div className="space-y-4 animate-fade-in-up">
-            <h1 className="text-3xl sm:text-4xl md:text-7xl font-serif text-[#F0E6D2] drop-shadow-lg leading-tight">
+            <h1 className="text-3xl sm:text-5xl md:text-7xl font-serif text-[#F0E6D2] drop-shadow-lg leading-tight px-2">
               Discover Your Vietnam Luxury.<br className="hidden sm:block" />
-              <span className="text-white/80 italic text-2xl sm:text-3xl md:text-5xl">Tailored for the discerning</span>
+              <span className="text-white/80 italic text-xl sm:text-3xl md:text-5xl block mt-2 sm:mt-0">Tailored for the discerning</span>
             </h1>
             <p className="text-sm sm:text-base md:text-xl text-white/90 font-light tracking-wide max-w-2xl mx-auto px-4">
               Discover premier Vietnam luxury editorial properties
@@ -107,24 +107,24 @@ const Hero = () => {
                     handleAISearch(searchQuery);
                   }
                 }}
-                className="flex-1 border-none bg-transparent text-white placeholder:text-white/50 focus-visible:ring-0 focus-visible:ring-offset-0 h-12 md:h-16 px-5 text-base md:text-lg font-light"
+                className="flex-1 border-none bg-transparent text-white placeholder:text-white/50 focus-visible:ring-0 focus-visible:ring-offset-0 h-10 md:h-16 px-4 md:px-5 text-sm md:text-lg font-light"
                 disabled={isSearching}
               />
 
               <Button
-                className="rounded-full bg-[#D4AF37] hover:bg-[#C5A065] text-[#1A1F2C] h-12 w-12 md:h-14 md:w-14 hover:w-40 px-0 flex items-center justify-center transition-all duration-500 shadow-lg overflow-hidden group/btn relative"
+                className="rounded-full bg-[#D4AF37] hover:bg-[#C5A065] text-[#1A1F2C] h-10 w-10 md:h-14 md:w-14 md:hover:w-40 px-0 flex items-center justify-center transition-all duration-500 shadow-lg overflow-hidden group/btn relative"
                 onClick={() => handleAISearch(searchQuery)}
                 disabled={isSearching}
               >
                 <div className="flex items-center justify-center gap-3 whitespace-nowrap px-0 w-full h-full">
-                  <div className="flex items-center justify-center w-12 md:w-14 h-12 md:h-14 flex-shrink-0 absolute left-0">
+                  <div className="flex items-center justify-center w-10 md:w-14 h-10 md:h-14 flex-shrink-0 absolute left-0">
                     {isSearching ? (
-                      <Loader2 className="w-7 h-7 animate-spin" />
+                      <Loader2 className="w-5 h-5 md:w-7 md:h-7 animate-spin" />
                     ) : (
-                      <Search className="w-7 h-7 flex-shrink-0 transition-transform group-hover/btn:scale-110" />
+                      <Search className="w-5 h-5 md:w-7 md:h-7 flex-shrink-0 transition-transform group-hover/btn:scale-110" />
                     )}
                   </div>
-                  <span className="opacity-0 group-hover/btn:opacity-100 transition-all duration-300 delay-100 font-bold text-sm uppercase tracking-wider pl-12 pr-4">
+                  <span className="hidden md:block opacity-0 group-hover/btn:opacity-100 transition-all duration-300 delay-100 font-bold text-sm uppercase tracking-wider pl-12 pr-4">
                     Ask AI
                   </span>
                 </div>
@@ -143,7 +143,7 @@ const Hero = () => {
               <Button
                 key={suggestion}
                 variant="outline"
-                className="rounded-full bg-[#C5A065]/90 hover:bg-[#D4AF37] border-none text-[#1A1F2C] font-medium px-6 py-2 text-sm transition-all hover:scale-105 shadow-lg"
+                className="rounded-full bg-[#C5A065]/90 hover:bg-[#D4AF37] border-none text-[#1A1F2C] font-medium px-4 md:px-6 py-1.5 md:py-2 text-xs md:text-sm transition-all hover:scale-105 shadow-lg"
                 onClick={() => handleSuggestionClick(suggestion)}
                 disabled={isSearching}
               >

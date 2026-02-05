@@ -18,11 +18,11 @@ const NewArrivals: React.FC<NewArrivalsProps> = ({ properties, loading }) => {
     const displayProps = properties.slice(0, 4);
 
     return (
-        <section className="py-20 bg-secondary/30"> {/* Subtle shade for separation */}
+        <section className="py-12 sm:py-20 bg-secondary/30"> {/* Subtle shade for separation */}
             <div className="container mx-auto px-4">
-                <div className="flex justify-between items-end mb-12">
+                <div className="flex justify-between items-end mb-8 sm:mb-12">
                     <div>
-                        <h2 className="text-3xl md:text-4xl font-serif text-foreground mb-2">New Arrivals</h2>
+                        <h2 className="text-2xl sm:text-4xl font-serif text-foreground mb-2">New Arrivals</h2>
                         <div className="w-16 h-[1px] bg-[#C5A065]"></div>
                     </div>
                 </div>

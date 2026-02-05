@@ -157,7 +157,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-2xl overflow-hidden border border-[#C5A065]/20 bg-background/80 backdrop-blur-xl">
-      <CardContent className="p-8 space-y-6">
+      <CardContent className="p-4 sm:p-8 space-y-6">
         <div className="space-y-4">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-primary/50 w-5 h-5" />
@@ -166,7 +166,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
               value={filters.query}
               onChange={(e) => handleInputChange('query', e.target.value)}
               onKeyPress={handleKeyPress}
-              className="pl-12 h-14 bg-background border-primary/20 text-foreground text-lg placeholder:text-muted-foreground focus-visible:ring-primary shadow-sm rounded-xl"
+              className="pl-12 h-12 sm:h-14 bg-background border-primary/20 text-foreground text-base sm:text-lg placeholder:text-muted-foreground focus-visible:ring-primary shadow-sm rounded-xl"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
