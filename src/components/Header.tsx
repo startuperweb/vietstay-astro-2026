@@ -34,8 +34,8 @@ const Header = () => {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b border-transparent ${(isScrolled || !isHomePage)
-        ? 'bg-background/90 backdrop-blur-md border-[#C5A065]/20 shadow-lg py-2'
-        : 'bg-transparent py-4'
+        ? 'bg-background/90 backdrop-blur-md border-[#C5A065]/20 shadow-lg py-1 md:py-2'
+        : 'bg-transparent py-2 md:py-4'
         }`}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">

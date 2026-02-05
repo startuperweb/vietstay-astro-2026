@@ -58,7 +58,7 @@ const Hero = () => {
   };
 
   return (
-    <section className="relative h-screen min-h-[600px] flex flex-col justify-center overflow-hidden">
+    <section className="relative min-h-[500px] md:h-screen md:min-h-[600px] flex flex-col justify-center overflow-hidden">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img
@@ -73,21 +73,21 @@ const Hero = () => {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 container mx-auto px-4 text-center mt-[-60px]">
+      <div className="relative z-10 container mx-auto px-4 text-center mt-0 md:mt-[-60px] pt-20 md:pt-0">
         <div className="max-w-5xl mx-auto space-y-8">
 
           <div className="space-y-4 animate-fade-in-up">
-            <h1 className="text-5xl md:text-7xl font-serif text-[#F0E6D2] drop-shadow-lg leading-tight">
-              Discover Your Vietnam Luxury.<br />
-              <span className="text-white/80 italic">Tailored for the discerning</span>
+            <h1 className="text-3xl sm:text-4xl md:text-7xl font-serif text-[#F0E6D2] drop-shadow-lg leading-tight">
+              Discover Your Vietnam Luxury.<br className="hidden sm:block" />
+              <span className="text-white/80 italic text-2xl sm:text-3xl md:text-5xl">Tailored for the discerning</span>
             </h1>
-            <p className="text-lg md:text-xl text-white/90 font-light tracking-wide max-w-2xl mx-auto">
+            <p className="text-sm sm:text-base md:text-xl text-white/90 font-light tracking-wide max-w-2xl mx-auto px-4">
               Discover premier Vietnam luxury editorial properties
             </p>
           </div>
 
           {/* AI Search Section */}
-          <div className="max-w-3xl mx-auto mt-12 animate-fade-in-up delay-100">
+          <div className="max-w-3xl mx-auto mt-8 md:mt-12 animate-fade-in-up delay-100">
             {/* Prominent AI Label - Adjusted to standard block flow to prevent overlap */}
             <div className="flex justify-center mb-6">
               <div className="bg-[#C5A065] text-[#1A1F2C] text-xs md:text-sm font-bold px-5 py-2 rounded-full uppercase tracking-widest shadow-xl flex items-center gap-2 border border-[#F0E6D2]/20">
