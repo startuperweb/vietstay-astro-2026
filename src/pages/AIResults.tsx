@@ -71,8 +71,8 @@ const AMENITY_LABELS: Record<string, string> = {
 
 // Helper to format unknown keys nicely (e.g. is_luxurious -> Is Luxurious)
 const formatLabel = (key: string) => {
-    if (AMENITY_LABELS[key]) return AMENITY_LABELS[key];
-    return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  if (AMENITY_LABELS[key]) return AMENITY_LABELS[key];
+  return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 };
 
 const AIResults = () => {
@@ -90,7 +90,15 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(true);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
   const [totalResults, setTotalResults] = useState<number | null>(null);
-  
+
+  const showResultToast = useCallback((count: number) => {
+    toast.success(`Found ${count} property${count === 1 ? '' : 'ies'}`, {
+      description: `Matching your ${isAiMode ? 'AI' : 'manual'} search criteria.`,
+      icon: <Sparkles className="h-5 w-5 text-primary" />,
+      duration: 5000,
+    });
+  }, [isAiMode]);
+
   const stableSearchParams = useMemo(() => searchParams.toString(), [searchParams]);
 
   const augmentPropertiesWithFavorites = useCallback(async (props: any[]) => {
@@ -112,27 +120,27 @@ const AIResults = () => {
     }));
   }, [user]);
 
-  const performAISearch = useCallback(async (query: string): Promise<{properties:any[]; understanding:string; filters:any}> => {
+  const performAISearch = useCallback(async (query: string): Promise<{ properties: any[]; understanding: string; filters: any }> => {
     if (!query) return { properties: [], understanding: '', filters: {} };
     setIsSearching(true);
     setAiProperties([]);
     try {
-      const { data, error } = await supabase.functions.invoke('natural-language-search', { 
+      const { data, error } = await supabase.functions.invoke('natural-language-search', {
         method: 'POST',
-        body: { query } 
+        body: { query }
       });
       if (error) throw error;
-  
+
       const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
       const uiFilters = toUiFilters(data.filters || {});
-  
+
       setAiProperties(augmentedProperties);
       setAiUnderstanding(data.understanding || '');
       setOriginalQuery(query);
       setAiExtractedFilters(uiFilters);
-  
+
       return { properties: augmentedProperties, understanding: data.understanding || '', filters: uiFilters };
-    } catch (err:any) {
+    } catch (err: any) {
       console.error("Full AI Search Error:", err);
       const errorMessage = err.context?.error_message || err.message || 'An unexpected error occurred during the AI search.';
       toast.error("AI Search Failed", { description: errorMessage });
@@ -147,24 +155,24 @@ const AIResults = () => {
     const searchId = crypto.randomUUID();
 
     try {
-        const cacheData = {
-            query,
-            type,
-            filters,
-            results: searchResults,
-            understanding,
-            timestamp: Date.now()
-        };
-        sessionStorage.setItem(`search_${searchId}`, JSON.stringify(cacheData));
-        
-        newParams.delete('results');
-        newParams.delete('query');
-        newParams.set('searchId', searchId);
-        newParams.set('type', type);
-        
-        setSearchParams(newParams, { replace: true, state: { searchId } });
+      const cacheData = {
+        query,
+        type,
+        filters,
+        results: searchResults,
+        understanding,
+        timestamp: Date.now()
+      };
+      sessionStorage.setItem(`search_${searchId}`, JSON.stringify(cacheData));
+
+      newParams.delete('results');
+      newParams.delete('query');
+      newParams.set('searchId', searchId);
+      newParams.set('type', type);
+
+      setSearchParams(newParams, { replace: true, state: { searchId } });
     } catch (e) {
-        console.error("Failed to save search to session storage", e);
+      console.error("Failed to save search to session storage", e);
     }
   }, [searchParams, setSearchParams]);
 
@@ -172,7 +180,8 @@ const AIResults = () => {
     setAiExtractedFilters(filters);
     searchProperties(filters).then(searchResults => {
       handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding);
-      if (isAiMode) setAiProperties(searchResults); 
+      if (isAiMode) setAiProperties(searchResults);
+      showResultToast(searchResults.length);
     });
   };
 
@@ -182,18 +191,18 @@ const AIResults = () => {
     if (key === 'amenities' && value) {
       newFilters.amenities = newFilters.amenities.filter(a => a !== value);
     } else if (key === 'priceRange') {
-      newFilters.priceRange = [1000000, 50000000]; 
+      newFilters.priceRange = [1000000, 50000000];
     } else if (typeof newFilters[key] === 'boolean') {
       (newFilters as any)[key] = false;
     } else if (key === 'bedrooms' || key === 'bathrooms' || key === 'wifi_speed' || key === 'workspace_type' || key === 'max_tenants' || key === 'min_rental_period') {
-        (newFilters as any)[key] = 'Any';
+      (newFilters as any)[key] = 'Any';
     } else if (key === 'city') {
-        newFilters.city = 'All Cities';
-        newFilters.ward = 'All Wards'; 
+      newFilters.city = 'All Cities';
+      newFilters.ward = 'All Wards';
     } else if (key === 'area') {
-        newFilters.area = 'All Areas';
+      newFilters.area = 'All Areas';
     } else if (key === 'ward') {
-        newFilters.ward = 'All Wards';
+      newFilters.ward = 'All Wards';
     }
 
     handleManualSearch(newFilters);
@@ -206,67 +215,67 @@ const AIResults = () => {
     const query = stateQuery || searchParams.get('query') || '';
 
     if (searchId) {
-        const cachedDataStr = sessionStorage.getItem(`search_${searchId}`);
-        if (cachedDataStr) {
-            try {
-                const cachedData = JSON.parse(cachedDataStr);
-                
-                setOriginalQuery(cachedData.query);
-                setIsAiMode(cachedData.type === 'ai');
-                if (cachedData.type === 'ai') {
-                    setAiProperties(cachedData.results);
-                } else {
-                    setManualProperties(cachedData.results);
-                }
-                setTotalResults(cachedData.results.length);
-                if (cachedData.understanding) setAiUnderstanding(cachedData.understanding);
-                if (cachedData.filters) setAiExtractedFilters(cachedData.filters);
-                
-                return;
-            } catch (e) {
-                console.error("Failed to parse cached search data", e);
-            }
+      const cachedDataStr = sessionStorage.getItem(`search_${searchId}`);
+      if (cachedDataStr) {
+        try {
+          const cachedData = JSON.parse(cachedDataStr);
+
+          setOriginalQuery(cachedData.query);
+          setIsAiMode(cachedData.type === 'ai');
+          if (cachedData.type === 'ai') {
+            setAiProperties(cachedData.results);
+          } else {
+            setManualProperties(cachedData.results);
+          }
+          setTotalResults(cachedData.results.length);
+          if (cachedData.understanding) setAiUnderstanding(cachedData.understanding);
+          if (cachedData.filters) setAiExtractedFilters(cachedData.filters);
+
+          return;
+        } catch (e) {
+          console.error("Failed to parse cached search data", e);
         }
+      }
     }
 
-    if (query) {
-        setOriginalQuery(query);
-        setIsAiMode(type === 'ai');
-        setTotalResults(null);
+    if (query || type === 'manual') {
+      setOriginalQuery(query || '');
+      setIsAiMode(type === 'ai');
+      setTotalResults(null);
 
-        if (type === 'ai') {
-            performAISearch(query).then(({ properties, understanding }) => {
-              setTotalResults(properties.length);
-              toast.success(`Found ${properties.length} properties matching your search.`);
-              handleSearchWithCache(query, 'ai', undefined, properties, understanding);
-            });
-        } else {
-             const filters: SearchFilters = {
-                query: query,
-                city: searchParams.get('city') || 'All Cities',
-                area: searchParams.get('area') || 'All Areas',
-                ward: searchParams.get('ward') || 'All Wards',
-                priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
-                bedrooms: searchParams.get('bedrooms') || 'Any',
-                bathrooms: searchParams.get('bathrooms') || 'Any',
-                amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
-                has_moped_parking: searchParams.get('has_moped_parking') === 'true',
-                is_beachfront: searchParams.get('is_beachfront') === 'true',
-                is_riverfront: searchParams.get('is_riverfront') === 'true',
-                wifi_speed: searchParams.get('wifi_speed') || 'Any',
-                workspace_type: searchParams.get('workspace_type') || 'Any',
-                min_rental_period: searchParams.get('min_rental_period') || 'Any',
-                checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
-                checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
-                guests: Number(searchParams.get('guests')) || 1,
-                max_tenants: searchParams.get('max_tenants') || 'Any',
-            };
-             searchProperties(filters).then(searchResults => {
-                setTotalResults(searchResults.length);
-                toast.success(`Found ${searchResults.length} properties matching your filters.`);
-                handleSearchWithCache(query, 'manual', filters, searchResults);
-            });
-        }
+      if (type === 'ai') {
+        performAISearch(query).then(({ properties, understanding }) => {
+          setTotalResults(properties.length);
+          showResultToast(properties.length);
+          handleSearchWithCache(query, 'ai', undefined, properties, understanding);
+        });
+      } else {
+        const filters: SearchFilters = {
+          query: query,
+          city: searchParams.get('city') || 'All Cities',
+          area: searchParams.get('area') || 'All Areas',
+          ward: searchParams.get('ward') || 'All Wards',
+          priceRange: (searchParams.get('priceRange')?.split('-').map(Number) as [number, number]) || [1000000, 50000000],
+          bedrooms: searchParams.get('bedrooms') || 'Any',
+          bathrooms: searchParams.get('bathrooms') || 'Any',
+          amenities: searchParams.get('amenities')?.split(',').filter(Boolean) || [],
+          has_moped_parking: searchParams.get('has_moped_parking') === 'true',
+          is_beachfront: searchParams.get('is_beachfront') === 'true',
+          is_riverfront: searchParams.get('is_riverfront') === 'true',
+          wifi_speed: searchParams.get('wifi_speed') || 'Any',
+          workspace_type: searchParams.get('workspace_type') || 'Any',
+          min_rental_period: searchParams.get('min_rental_period') || 'Any',
+          checkIn: searchParams.get('checkIn') ? new Date(searchParams.get('checkIn')!) : null,
+          checkOut: searchParams.get('checkOut') ? new Date(searchParams.get('checkOut')!) : null,
+          guests: Number(searchParams.get('guests')) || 1,
+          max_tenants: searchParams.get('max_tenants') || 'Any',
+        };
+        searchProperties(filters).then(searchResults => {
+          setTotalResults(searchResults.length);
+          showResultToast(searchResults.length);
+          handleSearchWithCache(query, 'manual', filters, searchResults);
+        });
+      }
     }
   }, [stableSearchParams]);
 
@@ -274,13 +283,15 @@ const AIResults = () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
     const { properties, understanding } = await performAISearch(combinedQuery);
+    showResultToast(properties.length);
     handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
-    setRefineQuery(''); 
+    setRefineQuery('');
   };
-  
+
   const handleNewSearch = async () => {
     if (!refineQuery.trim()) return;
     const { properties, understanding } = await performAISearch(refineQuery);
+    showResultToast(properties.length);
     handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding);
     setRefineQuery('');
   };
@@ -288,9 +299,10 @@ const AIResults = () => {
   const handleRefineWithSuggestion = async (suggestion: string) => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
     const { properties, understanding } = await performAISearch(combinedQuery);
+    showResultToast(properties.length);
     handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
   };
-  
+
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
 
@@ -302,12 +314,12 @@ const AIResults = () => {
     if (f.city && f.city !== 'All Cities') chips.push({ key: 'city', label: `City: ${f.city}`, onRemove: () => handleRemoveFilter('city') });
     if (f.area && f.area !== 'All Areas') chips.push({ key: 'area', label: `Area: ${f.area}`, onRemove: () => handleRemoveFilter('area') });
     if (f.ward && f.ward !== 'All Wards') chips.push({ key: 'ward', label: `Ward: ${f.ward}`, onRemove: () => handleRemoveFilter('ward') });
-    
+
     if (f.bedrooms && f.bedrooms !== 'Any') chips.push({ key: 'bedrooms', label: `${f.bedrooms} Bed+`, onRemove: () => handleRemoveFilter('bedrooms') });
     if (f.bathrooms && f.bathrooms !== 'Any') chips.push({ key: 'bathrooms', label: `${f.bathrooms} Bath+`, onRemove: () => handleRemoveFilter('bathrooms') });
-    
+
     if (f.priceRange && (f.priceRange[0] !== 1000000 || f.priceRange[1] !== 50000000)) {
-        chips.push({ key: 'priceRange', label: `${formatPrice(f.priceRange[0])} - ${formatPrice(f.priceRange[1])}`, onRemove: () => handleRemoveFilter('priceRange') });
+      chips.push({ key: 'priceRange', label: `${formatPrice(f.priceRange[0])} - ${formatPrice(f.priceRange[1])}`, onRemove: () => handleRemoveFilter('priceRange') });
     }
 
     if (f.wifi_speed && f.wifi_speed !== 'Any') chips.push({ key: 'wifi_speed', label: `WiFi: ${f.wifi_speed}`, onRemove: () => handleRemoveFilter('wifi_speed') });
@@ -318,23 +330,23 @@ const AIResults = () => {
     if (f.has_moped_parking) chips.push({ key: 'has_moped_parking', label: 'Moped Parking', onRemove: () => handleRemoveFilter('has_moped_parking') });
 
     f.amenities?.forEach(amenity => {
-        // Use formatLabel here to ensure nice display for any key
-        chips.push({ key: `amenity-${amenity}`, label: formatLabel(amenity), onRemove: () => handleRemoveFilter('amenities', amenity) });
+      // Use formatLabel here to ensure nice display for any key
+      chips.push({ key: `amenity-${amenity}`, label: formatLabel(amenity), onRemove: () => handleRemoveFilter('amenities', amenity) });
     });
 
     if (chips.length === 0) return null;
 
     return (
-        <div className="flex flex-wrap gap-2 mt-3">
-            {chips.map((chip) => (
-                <Badge key={chip.key} variant="secondary" className="px-3 py-1 text-sm font-normal flex items-center gap-2">
-                    {chip.label}
-                    <button onClick={chip.onRemove} className="hover:bg-black/10 rounded-full p-0.5 transition-colors">
-                        <X className="w-3 h-3" />
-                    </button>
-                </Badge>
-            ))}
-        </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {chips.map((chip) => (
+          <Badge key={chip.key} variant="secondary" className="px-3 py-1 text-sm font-normal flex items-center gap-2">
+            {chip.label}
+            <button onClick={chip.onRemove} className="hover:bg-black/10 rounded-full p-0.5 transition-colors">
+              <X className="w-3 h-3" />
+            </button>
+          </Badge>
+        ))}
+      </div>
     );
   };
 
@@ -346,9 +358,9 @@ const AIResults = () => {
 
           <div className="max-w-4xl mx-auto">
             <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
-            
+
             <div className="flex flex-col sm:flex-row gap-3">
-              <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching}/>
+              <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching} />
               <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>
                 {isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}
               </Button>
@@ -378,15 +390,15 @@ const AIResults = () => {
 
       {isAiMode && (aiUnderstanding || (aiExtractedFilters && Object.keys(aiExtractedFilters).length > 0)) && (
         <div className="container mx-auto px-4 py-6">
-            <div className="max-w-4xl mx-auto bg-primary/5 border border-primary/20 rounded-lg p-4">
-                {aiUnderstanding && (
-                    <div className="mb-2">
-                        <div className="flex items-center gap-2 mb-1"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
-                        <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
-                    </div>
-                )}
-                {renderFilterChips()}
-            </div>
+          <div className="max-w-4xl mx-auto bg-primary/5 border border-primary/20 rounded-lg p-4">
+            {aiUnderstanding && (
+              <div className="mb-2">
+                <div className="flex items-center gap-2 mb-1"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
+                <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
+              </div>
+            )}
+            {renderFilterChips()}
+          </div>
         </div>
       )}
 
@@ -395,7 +407,7 @@ const AIResults = () => {
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
-              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{...aiExtractedFilters} as SearchFilters} />
+              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{ ...aiExtractedFilters } as SearchFilters} />
             </div>
           </div>
 
@@ -412,20 +424,20 @@ const AIResults = () => {
             ) : displayProperties.length === 0 ? (
               <div className="bg-card border border-dashed border-border rounded-xl p-8 text-center max-w-2xl mx-auto">
                 <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-muted mb-4">
-                    <SearchX className="w-8 h-8 text-muted-foreground" />
+                  <SearchX className="w-8 h-8 text-muted-foreground" />
                 </div>
                 <h3 className="text-xl font-semibold mb-2">No exact matches found</h3>
                 <p className="text-muted-foreground mb-6">
-                    We couldn't find properties matching all your specific criteria.
+                  We couldn't find properties matching all your specific criteria.
                 </p>
                 <div className="bg-primary/5 rounded-lg p-4 text-left">
-                    <p className="text-sm font-medium mb-2 text-primary">Suggestions to get more results:</p>
-                    <ul className="text-sm text-muted-foreground space-y-2 list-disc pl-4">
-                        <li>Try removing specific filters (like "Pool" or "Gym") using the badges above.</li>
-                        <li>Broaden your location (e.g., search "Da Nang" instead of a specific street).</li>
-                        <li>Increase your price range slightly.</li>
-                        <li>Search for core features (e.g., "2 bedroom apartment") and check descriptions for details like "quiet".</li>
-                    </ul>
+                  <p className="text-sm font-medium mb-2 text-primary">Suggestions to get more results:</p>
+                  <ul className="text-sm text-muted-foreground space-y-2 list-disc pl-4">
+                    <li>Try removing specific filters (like "Pool" or "Gym") using the badges above.</li>
+                    <li>Broaden your location (e.g., search "Da Nang" instead of a specific street).</li>
+                    <li>Increase your price range slightly.</li>
+                    <li>Search for core features (e.g., "2 bedroom apartment") and check descriptions for details like "quiet".</li>
+                  </ul>
                 </div>
                 <Button variant="outline" className="mt-6" onClick={() => handleNewSearch()}>Start a New Search</Button>
               </div>
