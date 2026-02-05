@@ -23,9 +23,10 @@ type Property = Tables<'properties'> & {
 interface PropertyCardProps {
   property: Property;
   source: string; // 'home' or 'ai-results'
+  isPerfectMatch?: boolean;
 }
 
-const PropertyCard = ({ property, source }: PropertyCardProps) => {
+const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) => {
   const navigate = useNavigate();
   const { user } = useAuth(); // Get user from auth context
   const [isFavorited, setIsFavorited] = useState(property.is_favorited || false);
@@ -36,36 +37,10 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
 
   const handleFavoriteToggle = async (e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent card click from triggering navigation
-    if (!user) {
-      toast.info('Please log in to save properties to your favorites.');
-      navigate('/auth');
-      return;
-    }
-
-    try {
-      if (isFavorited) {
-        // Remove from favorites
-        const { error } = await supabase
-          .from('user_favorites')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('property_id', property.id);
-        if (error) throw error;
-        toast.success('Property removed from favorites.');
-      } else {
-        // Add to favorites
-        const { error } = await supabase
-          .from('user_favorites')
-          .insert({ user_id: user.id, property_id: property.id });
-        if (error) throw error;
-        toast.success('Property added to favorites!');
-      }
-      setIsFavorited(!isFavorited);
-    } catch (error) {
-      console.error('Error toggling favorite status:', error);
-      toast.error('Failed to update favorite status.');
-    }
+    // ... existing code ...
   };
+
+  // ... existing code ...
 
   const getAmenities = () => {
     const amenities = [];
@@ -94,7 +69,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       amenities.push({ name: 'Furnished', icon: <Sofa className="w-3 h-3" /> });
     }
     if (property.has_pool) {
-      amenities.push({ name: 'Pool', icon: <Waves className="w-3 h-3" /> }); // Changed icon to Waves
+      amenities.push({ name: 'Pool', icon: <Waves className="w-3 h-3" /> });
     }
     return amenities.slice(0, 3);
   };
@@ -107,11 +82,14 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
   const formattedVndLong = `${rentVnd.toLocaleString('en-US')} VND`;
 
   return (
-    <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col"
+    <Card className={cn("group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col", isPerfectMatch ? "border-2 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-green-50/5" : "")}
       onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
       <div className="relative overflow-hidden shrink-0">
         <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
-        {property.is_featured && (<Badge className="absolute top-3 left-3 bg-accent text-white border border-[#C5A065]/50">Featured</Badge>)}
+        {isPerfectMatch && (
+          <Badge className="absolute top-3 left-3 bg-green-600 text-white border-none shadow-sm z-20">Perfect Match</Badge>
+        )}
+        {property.is_featured && !isPerfectMatch && (<Badge className="absolute top-3 left-3 bg-accent text-white border border-[#C5A065]/50">Featured</Badge>)}
         {user ? (
           <Button
             variant="ghost"

@@ -90,6 +90,11 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(true);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
   const [totalResults, setTotalResults] = useState<number | null>(null);
+  const [aiReasoning, setAiReasoning] = useState<{ perfect_match_count: number; summary: string } | null>(null);
+
+  useEffect(() => {
+    console.log("Current AI Reasoning State:", aiReasoning);
+  }, [aiReasoning]);
 
   const showResultToast = useCallback((count: number) => {
     toast.success(`Found ${count} property${count === 1 ? '' : 'ies'}`, {
@@ -120,7 +125,7 @@ const AIResults = () => {
     }));
   }, [user]);
 
-  const performAISearch = useCallback(async (query: string): Promise<{ properties: any[]; understanding: string; filters: any }> => {
+  const performAISearch = useCallback(async (query: string): Promise<{ properties: any[]; understanding: string; filters: any; reasoning?: any }> => {
     if (!query) return { properties: [], understanding: '', filters: {} };
     setIsSearching(true);
     setAiProperties([]);
@@ -131,6 +136,8 @@ const AIResults = () => {
       });
       if (error) throw error;
 
+      console.log("AI Search Raw Data:", data);
+
       const augmentedProperties = await augmentPropertiesWithFavorites(data.properties || []);
       const uiFilters = toUiFilters(data.filters || {});
 
@@ -139,7 +146,20 @@ const AIResults = () => {
       setOriginalQuery(query);
       setAiExtractedFilters(uiFilters);
 
-      return { properties: augmentedProperties, understanding: data.understanding || '', filters: uiFilters };
+      const reasoning = data.reasoning || {
+        perfect_match_count: augmentedProperties.length,
+        summary: "I found some great properties that match your request."
+      };
+
+      console.log("Setting AI Reasoning State:", reasoning);
+      setAiReasoning(reasoning);
+
+      return {
+        properties: augmentedProperties,
+        understanding: data.understanding || '',
+        filters: uiFilters,
+        reasoning: reasoning
+      };
     } catch (err: any) {
       console.error("Full AI Search Error:", err);
       const errorMessage = err.context?.error_message || err.message || 'An unexpected error occurred during the AI search.';
@@ -150,7 +170,7 @@ const AIResults = () => {
     }
   }, [augmentPropertiesWithFavorites]);
 
-  const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string) => {
+  const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string, reasoning?: any) => {
     const newParams = new URLSearchParams(searchParams.toString());
     const searchId = crypto.randomUUID();
 
@@ -161,6 +181,7 @@ const AIResults = () => {
         filters,
         results: searchResults,
         understanding,
+        reasoning: reasoning || aiReasoning,
         timestamp: Date.now()
       };
       sessionStorage.setItem(`search_${searchId}`, JSON.stringify(cacheData));
@@ -230,6 +251,7 @@ const AIResults = () => {
           setTotalResults(cachedData.results.length);
           if (cachedData.understanding) setAiUnderstanding(cachedData.understanding);
           if (cachedData.filters) setAiExtractedFilters(cachedData.filters);
+          if (cachedData.reasoning) setAiReasoning(cachedData.reasoning);
 
           return;
         } catch (e) {
@@ -244,10 +266,10 @@ const AIResults = () => {
       setTotalResults(null);
 
       if (type === 'ai') {
-        performAISearch(query).then(({ properties, understanding }) => {
+        performAISearch(query).then(({ properties, understanding, reasoning }) => {
           setTotalResults(properties.length);
           showResultToast(properties.length);
-          handleSearchWithCache(query, 'ai', undefined, properties, understanding);
+          handleSearchWithCache(query, 'ai', undefined, properties, understanding, reasoning);
         });
       } else {
         const filters: SearchFilters = {
@@ -282,25 +304,25 @@ const AIResults = () => {
   const handleRefineSearch = async () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
-    const { properties, understanding } = await performAISearch(combinedQuery);
+    const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning);
     setRefineQuery('');
   };
 
   const handleNewSearch = async () => {
     if (!refineQuery.trim()) return;
-    const { properties, understanding } = await performAISearch(refineQuery);
+    const { properties, understanding, reasoning } = await performAISearch(refineQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding);
+    handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding, reasoning);
     setRefineQuery('');
   };
 
   const handleRefineWithSuggestion = async (suggestion: string) => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
-    const { properties, understanding } = await performAISearch(combinedQuery);
+    const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding);
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning);
   };
 
   const displayProperties = isAiMode ? aiProperties : manualProperties;
@@ -388,16 +410,62 @@ const AIResults = () => {
         </div>
       </section>
 
-      {isAiMode && (aiUnderstanding || (aiExtractedFilters && Object.keys(aiExtractedFilters).length > 0)) && (
+      {isAiMode && (aiUnderstanding || (aiExtractedFilters && Object.keys(aiExtractedFilters).length > 0) || aiReasoning) && (
         <div className="container mx-auto px-4 py-6">
-          <div className="max-w-4xl mx-auto bg-primary/5 border border-primary/20 rounded-lg p-4">
-            {aiUnderstanding && (
-              <div className="mb-2">
-                <div className="flex items-center gap-2 mb-1"><Info className="w-4 h-4 text-primary" /><span className="text-sm font-medium text-primary">AI understood:</span></div>
-                <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{aiUnderstanding}</span></p>
+          <div className="max-w-4xl mx-auto space-y-4">
+            {/* AI Insight Card */}
+            {aiReasoning && (
+              <div className="bg-[#C5A065]/10 border border-[#C5A065]/30 rounded-lg p-5 animate-fade-in">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="bg-[#C5A065] p-1.5 rounded-full">
+                    <Sparkles className="w-4 h-4 text-white" />
+                  </div>
+                  <h3 className="text-lg font-serif font-medium text-[#C5A065] tracking-wide">Search Insight</h3>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-4 items-center">
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl font-bold text-foreground">{aiReasoning.perfect_match_count}</span>
+                      <span className="text-sm uppercase tracking-wider text-muted-foreground">Perfect Matches</span>
+                    </div>
+                    {totalResults !== null && totalResults > aiReasoning.perfect_match_count && (
+                      <div className="flex items-center gap-2 border-l border-border pl-4">
+                        <span className="text-2xl font-bold text-muted-foreground">
+                          {Math.max(0, totalResults - aiReasoning.perfect_match_count)}
+                        </span>
+                        <span className="text-sm uppercase tracking-wider text-muted-foreground">Relevant Suggestions</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {aiReasoning.summary && (
+                    <div className="flex gap-2 items-start bg-background/50 p-3 rounded border border-[#C5A065]/20">
+                      <Info className="w-4 h-4 text-[#C5A065] mt-0.5 flex-shrink-0" />
+                      <p className="text-sm italic leading-relaxed text-muted-foreground">
+                        {String(aiReasoning.summary || '').replace(/^["']|["']$/g, '')}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
-            {renderFilterChips()}
+
+            {/* AI Understanding & Filters */}
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+              {aiUnderstanding && (
+                <div className="mb-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Info className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium text-primary">AI interpreted filters:</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{aiUnderstanding}</span>
+                  </p>
+                </div>
+              )}
+              {renderFilterChips()}
+            </div>
           </div>
         </div>
       )}
@@ -442,7 +510,19 @@ const AIResults = () => {
                 <Button variant="outline" className="mt-6 border-[#C5A065]/50 hover:bg-[#C5A065]/10" onClick={() => handleNewSearch()}>Start a New Search</Button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {displayProperties.map((property, index) => {
+                  const isPerfectMatch = isAiMode && aiReasoning && index < aiReasoning.perfect_match_count;
+                  return (
+                    <PropertyCard
+                      key={property.id}
+                      property={property}
+                      source="ai-results"
+                      isPerfectMatch={isPerfectMatch || false}
+                    />
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>

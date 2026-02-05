@@ -26,8 +26,7 @@ const Index = () => {
           .select('*, property_images(*)')
           .eq('is_featured', true)
           .in('status', ['available', 'available_from'])
-          .order('created_at', { ascending: false })
-          .limit(3);
+          .order('created_at', { ascending: false });
 
         if (featuredError) throw featuredError;
         setFeaturedProperties(featuredData);

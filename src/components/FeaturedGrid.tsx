@@ -1,8 +1,7 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
 import PropertyCard from '@/components/PropertyCard';
+import { Button } from '@/components/ui/button';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 
 interface FeaturedGridProps {
     properties: any[];
@@ -10,22 +9,18 @@ interface FeaturedGridProps {
 }
 
 const FeaturedGrid: React.FC<FeaturedGridProps> = ({ properties, loading }) => {
-    const navigate = useNavigate();
+    const [isExpanded, setIsExpanded] = useState(false);
 
     if (loading) {
         return <div className="container mx-auto px-4 py-20 text-center text-foreground">Loading featured collection...</div>;
     }
 
-    if (!properties || properties.length < 3) {
+    if (!properties || properties.length === 0) {
         return null;
     }
 
-    // We need at least 3 properties for this specific layout
-    // 1: Large (featured)
-    // 2: Tall (vertical)
-    // 3: Standard
-    const [largeProps, tallProps, standardProps] = properties;
-
+    const displayedProperties = isExpanded ? properties : properties.slice(0, 3);
+    const hasMore = properties.length > 3;
 
     return (
         <section className="py-20 bg-background">
@@ -36,22 +31,28 @@ const FeaturedGrid: React.FC<FeaturedGridProps> = ({ properties, loading }) => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-                    {properties.slice(0, 3).map((property) => (
+                    {displayedProperties.map((property) => (
                         <div key={property.id} className="transform hover:-translate-y-2 transition-transform duration-300 h-full">
                             <PropertyCard property={property} source="featured" />
                         </div>
                     ))}
                 </div>
 
-                <div className="text-center mt-16">
-                    <Button
-                        variant="outline"
-                        className="border-primary text-primary hover:bg-primary hover:text-primary-foreground gap-2 px-8 py-6 text-lg rounded-none uppercase tracking-widest"
-                        onClick={() => navigate('/ai-results?type=manual')}
-                    >
-                        View All Collection <ArrowRight className="w-5 h-5" />
-                    </Button>
-                </div>
+                {hasMore && (
+                    <div className="text-center mt-16">
+                        <Button
+                            variant="outline"
+                            className="border-primary text-primary hover:bg-primary hover:text-primary-foreground gap-2 px-8 py-6 text-lg rounded-none uppercase tracking-widest transition-all duration-300"
+                            onClick={() => setIsExpanded(!isExpanded)}
+                        >
+                            {isExpanded ? (
+                                <>Show Less <ChevronDown className="w-5 h-5 rotate-180 transition-transform duration-300" /></>
+                            ) : (
+                                <>View All Collection <ArrowRight className="w-5 h-5" /></>
+                            )}
+                        </Button>
+                    </div>
+                )}
             </div>
         </section>
     );

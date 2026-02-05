@@ -1,6 +1,6 @@
-import { serve } from "std/http/server.ts";
-import { createClient } from "@supabase/supabase-js";
-import { format } from "std/datetime/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
+import { format } from "https://deno.land/std@0.168.0/datetime/mod.ts";
 import { corsHeaders } from "./cors.ts";
 import type { Database } from "./database.types.ts";
 
@@ -121,50 +121,50 @@ serve(async (req: Request) => {
 
     let parsedResponse;
     try {
-        const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
-        parsedResponse = JSON.parse(extracted);
+      const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
+      parsedResponse = JSON.parse(extracted);
     } catch (_e) {
-        console.error("Failed to parse AI JSON response:", jsonResponse);
-        throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
+      console.error("Failed to parse AI JSON response:", jsonResponse);
+      throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
     }
 
     const filters = parsedResponse.filters || {};
-    
+
     // --- SANITIZATION BLOCK ---
     // 1. Validate Amenities against DB schema
     const allowedAmenities = new Set([
-      'is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen', 
-      'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator', 
-      'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly', 
+      'is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen',
+      'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator',
+      'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly',
       'is_beachfront', 'is_riverfront'
     ]);
-    
+
     if (filters.p_amenities && Array.isArray(filters.p_amenities)) {
-        filters.p_amenities = filters.p_amenities.filter((a: string) => allowedAmenities.has(a));
+      filters.p_amenities = filters.p_amenities.filter((a: string) => allowedAmenities.has(a));
     }
 
     // 2. Sanitize p_query (Safety Net)
     if (filters.p_query) {
-        const forbiddenWords = [
-            "luxury", "luxurious", "beautiful", "modern", "quiet", "peaceful", "calm", 
-            "private", "safe", "secure", "cheap", "best", "nice", "clean", "spacious", 
-            "high-end", "premium", "area", "standard", "place", "location", "with", "and", "in", "a", "the",
-            "apartment", "studio", "room", "villa", "house", "flat"
-        ];
-        let cleanedQuery = filters.p_query;
-        
-        forbiddenWords.forEach(word => {
-            const regex = new RegExp(`\\b${word}\\b`, 'gi');
-            cleanedQuery = cleanedQuery.replace(regex, '');
-        });
-        
-        cleanedQuery = cleanedQuery.replace(/\s+/g, ' ').trim();
-        
-        if (cleanedQuery.length === 0 || cleanedQuery.length < 2) {
-             delete filters.p_query;
-        } else {
-             filters.p_query = cleanedQuery;
-        }
+      const forbiddenWords = [
+        "luxury", "luxurious", "beautiful", "modern", "quiet", "peaceful", "calm",
+        "private", "safe", "secure", "cheap", "best", "nice", "clean", "spacious",
+        "high-end", "premium", "area", "standard", "place", "location", "with", "and", "in", "a", "the",
+        "apartment", "studio", "room", "villa", "house", "flat"
+      ];
+      let cleanedQuery = filters.p_query;
+
+      forbiddenWords.forEach(word => {
+        const regex = new RegExp(`\\b${word}\\b`, 'gi');
+        cleanedQuery = cleanedQuery.replace(regex, '');
+      });
+
+      cleanedQuery = cleanedQuery.replace(/\s+/g, ' ').trim();
+
+      if (cleanedQuery.length === 0 || cleanedQuery.length < 2) {
+        delete filters.p_query;
+      } else {
+        filters.p_query = cleanedQuery;
+      }
     }
     // --------------------------
 
@@ -195,22 +195,21 @@ Your job is to READ the descriptions and titles of these candidates and rank the
 User Query: "${message}"
 
 Candidate Properties:
-${
-          JSON.stringify(
-            properties.map((p: Property) => ({
-              id: p.id,
-              title: p.title,
-              description: p.description?.substring(0, 1000),
-              bedrooms: p.bedrooms,
-              monthly_rent_vnd: p.monthly_rent_vnd,
-              features: [
-                  p.has_pool ? "Pool" : null,
-                  p.has_gym ? "Gym" : null,
-                  p.is_pet_friendly ? "Pet Friendly" : null,
-                  p.is_beachfront ? "Beachfront" : null
-              ].filter(Boolean).join(", ")
-            })),
-          )
+${JSON.stringify(
+          properties.map((p: Property) => ({
+            id: p.id,
+            title: p.title,
+            description: p.description?.substring(0, 1000),
+            bedrooms: p.bedrooms,
+            monthly_rent_vnd: p.monthly_rent_vnd,
+            features: [
+              p.has_pool ? "Pool" : null,
+              p.has_gym ? "Gym" : null,
+              p.is_pet_friendly ? "Pet Friendly" : null,
+              p.is_beachfront ? "Beachfront" : null
+            ].filter(Boolean).join(", ")
+          })),
+        )
         }
 
 Ranking Instructions:
@@ -219,8 +218,14 @@ Ranking Instructions:
 3.  **Handle Unique Words:** If the user uses specific or unique descriptive words not covered by filters (e.g., "artistic", "minimalist", "huge terrace", "no construction"), you MUST read the descriptions carefully to find these. Score matches significantly higher.
 4.  **Handle Synonyms:** User asked for "${message}". Interpret this broadly. "Work from home" -> look for "desk", "fast wifi", "quiet".
 5.  **Rank, Don't Filter:** Return ALL valid property IDs, but ordered from Best Match to Worst Match.
+6.  **Reasoning Metadata:** You MUST also provide a summary explaining the categorization.
 
-Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
+Final Output: Return a JSON object with:
+- "ordered_ids": [array of all property IDs in rank order]
+- "perfect_match_count": number (Count of properties that perfectly fit the "vibe" and semantic request. This MUST be <= the total number of property IDs returned.)
+- "summary": (A concise, friendly explanation of why you chose these. e.g., "I found 2 perfect matches for your request. I've also included 3 great alternatives in the same area that feature high-speed internet.")`;
+
+      console.log(`Sending ${properties.length} properties for re-ranking...`);
 
       const rerankResponse = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
@@ -230,7 +235,7 @@ Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
           body: JSON.stringify({
             contents: [{ parts: [{ text: rerankPrompt }] }],
             generationConfig: {
-              temperature: 0.2,
+              temperature: 0.1, // Lower temperature for more stable JSON
               maxOutputTokens: 2000,
               responseMimeType: "application/json",
             },
@@ -249,27 +254,37 @@ Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
         ?.text?.trim();
 
       try {
-        const rerankExtracted = rerankJsonResponse.match(/\[[\s\S]*\]/)?.[0] || rerankJsonResponse;
-        const rerankedIds = JSON.parse(rerankExtracted);
-        if (Array.isArray(rerankedIds)) {
-          const propertyMap = new Map(properties.map((p: Property) => [p.id, p]));
-          const rerankedProperties = rerankedIds.map((id) =>
+        const rerankExtracted = rerankJsonResponse.match(/\{[\s\S]*\}/)?.[0] || rerankJsonResponse;
+        const rerankResult = JSON.parse(rerankExtracted);
+
+        // Support both snake_case and camelCase from AI
+        const orderedIds = rerankResult.ordered_ids || rerankResult.orderedIds;
+        const perfectCount = rerankResult.perfect_match_count ?? rerankResult.perfectMatchCount;
+        const summary = rerankResult.summary || rerankResult.explanation;
+
+        if (orderedIds && Array.isArray(orderedIds)) {
+          const propertyMap = new Map(properties.map((p: any) => [p.id, p]));
+          const rerankedProperties = orderedIds.map((id: string) =>
             propertyMap.get(id)
           ).filter(Boolean);
+
+          console.log(`Re-ranking successful. Perfect matches: ${perfectCount}`);
+
           return new Response(
             JSON.stringify({
-              properties: rerankedProperties,
+              properties: rerankedProperties.length > 0 ? rerankedProperties : properties,
               understanding: understandingText,
               filters: filters,
+              reasoning: {
+                perfect_match_count: typeof perfectCount === 'number' ? perfectCount : rerankedProperties.length,
+                summary: summary || "I've re-ordered these results to better match your specific request."
+              }
             }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } },
           );
         }
       } catch (e) {
-        console.error(
-          "Re-ranking failed. Returning original property list. Error:",
-          e,
-        );
+        console.error("Re-ranking parse failed:", e, "Raw AI output:", rerankJsonResponse);
       }
     }
 
@@ -278,6 +293,10 @@ Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
         properties: properties || [],
         understanding: understandingText,
         filters: filters,
+        reasoning: {
+          perfect_match_count: properties?.length || 0,
+          summary: "I found some great options for you."
+        }
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
