@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Hero from "@/components/Hero";
 import PropertySearch, { SearchFilters } from "@/components/PropertySearch";
 import PropertyGrid from "@/components/PropertyGrid";
+import FeaturedGrid from "@/components/FeaturedGrid";
+import NewArrivals from "@/components/NewArrivals";
 import Features from "@/components/Features";
 import Footer from "@/components/Footer";
 import { supabase } from '@/integrations/supabase/client';
@@ -11,35 +13,50 @@ import { toast } from 'sonner';
 const Index = () => {
   const navigate = useNavigate();
   const [featuredProperties, setFeaturedProperties] = useState<any[] | null>(null);
+  const [newArrivals, setNewArrivals] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchFeaturedProperties = async () => {
+    const fetchProperties = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
+        // Fetch Featured
+        const { data: featuredData, error: featuredError } = await supabase
           .from('properties')
           .select('*, property_images(*)')
           .eq('is_featured', true)
           .in('status', ['available', 'available_from'])
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false })
+          .limit(3);
 
-        if (error) throw error;
-        setFeaturedProperties(data);
+        if (featuredError) throw featuredError;
+        setFeaturedProperties(featuredData);
+
+        // Fetch New Arrivals (Just latest available)
+        const { data: newData, error: newError } = await supabase
+          .from('properties')
+          .select('*, property_images(*)')
+          .in('status', ['available', 'available_from'])
+          .order('created_at', { ascending: false })
+          .limit(4);
+
+        if (newError) throw newError;
+        setNewArrivals(newData);
+
       } catch (error) {
-        console.error('Error fetching featured properties:', error);
-        toast.error('Failed to load featured properties.');
+        console.error('Error fetching properties:', error);
+        toast.error('Failed to load properties.');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchFeaturedProperties();
+    fetchProperties();
   }, []);
 
   const handleSearch = (filters: SearchFilters) => {
     const searchParams = new URLSearchParams();
-    
+
     // Serialize filters into URL parameters
     Object.entries(filters).forEach(([key, value]) => {
       if (value) {
@@ -53,9 +70,9 @@ const Index = () => {
             }
           }
         } else if (value instanceof Date) {
-            searchParams.append(key, value.toISOString());
+          searchParams.append(key, value.toISOString());
         } else if (typeof value === 'boolean') {
-            searchParams.append(key, value.toString());
+          searchParams.append(key, value.toString());
         }
         else {
           searchParams.append(key, value.toString());
@@ -71,24 +88,43 @@ const Index = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-background">
       <main className="flex-1">
         <Hero />
-        <section className="py-12 md:py-20">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold tracking-tight">Find Your Perfect Property</h2>
-              <p className="text-muted-foreground mt-2 max-w-2xl mx-auto">Search through our curated selection of apartments in Vietnam's most beautiful cities</p>
-            </div>
-            <PropertySearch onSearch={handleSearch} isLoading={false} />
+
+        {/* Traditional Search Section */}
+        <section className="relative z-10 container mx-auto px-4 py-20">
+          <div className="max-w-4xl mx-auto space-y-4 text-center mb-8">
+            <h2 className="text-3xl md:text-5xl font-serif text-foreground mb-2">Find Your Perfect Property</h2>
+            <p className="text-muted-foreground font-light max-w-2xl mx-auto">
+              Search through our curated selection of apartments in Vietnam's most beautiful cities
+            </p>
           </div>
+          <PropertySearch onSearch={handleSearch} />
         </section>
-        <PropertyGrid properties={featuredProperties} loading={loading} source="home" />
+
+        {/* Featured Section */}
+        <div id="featured">
+          <FeaturedGrid properties={featuredProperties || []} loading={loading} />
+        </div>
+
+        {/* New Arrivals Section */}
+        <div id="new-arrivals">
+          <NewArrivals properties={newArrivals || []} loading={loading} />
+        </div>
+
+        {/* Traditional Search Fallback Section - Optional if they want it visible on home still */}
+        {/* Keeping it simple as per design request, but maybe a link or small section? 
+            The design has search in Hero. We can hide the big PropertySearch block for now 
+            or style it darker if needed. Let's omit it to match the clean luxury look, 
+            as Hero has the main entry point. 
+        */}
+
         <Features />
       </main>
       <Footer />
     </div>
   );
-};
+}; // End Component
 
 export default Index;

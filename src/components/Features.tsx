@@ -39,8 +39,8 @@ const Features = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {features.map((feature, index) => (
             <div key={index} className="text-center group">
-              <div className="w-16 h-16 bg-gradient-primary rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:shadow-elegant transition-all duration-300 transform group-hover:scale-110">
-                <feature.icon className="w-8 h-8 text-white" />
+              <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:shadow-elegant transition-all duration-300 transform group-hover:scale-110 border border-primary/20">
+                <feature.icon className="w-8 h-8 text-primary" />
               </div>
               <h3 className="text-xl font-semibold text-foreground mb-3">
                 {feature.title}

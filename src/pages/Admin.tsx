@@ -13,7 +13,9 @@ import InquiryManagement from '@/components/admin/InquiryManagement';
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tables } from '@/integrations/supabase/types';
 
-type AdminProperty = Tables<'properties'>;
+type AdminProperty = Tables<'properties'> & {
+  property_images: Tables<'property_images'>[];
+};
 
 interface Inquiry {
   id: string;
@@ -73,10 +75,10 @@ const Admin = () => {
     try {
       const { data, error } = await supabase
         .from('properties')
-        .select('*')
+        .select('*, property_images(*)')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      setProperties(data || []);
+      setProperties(data as AdminProperty[] || []);
     } catch (error) {
       console.error('Error fetching properties:', error);
       toast({ title: "Error fetching properties", variant: "destructive" });
@@ -102,14 +104,14 @@ const Admin = () => {
       const { data: propertiesData, count: totalProperties } = await supabase.from('properties').select('status', { count: 'exact' });
       const { count: totalInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' });
       const { count: newInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' }).eq('status', 'new');
-      
+
       const availableProperties = propertiesData?.filter(p => p.status === 'available').length || 0;
       setStats({ totalProperties: totalProperties ?? 0, availableProperties, totalInquiries: totalInquiries ?? 0, newInquiries: newInquiries ?? 0 });
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
   };
-  
+
   const handleInquiryUpdate = async () => {
     // This is a non-disruptive refresh
     try {
@@ -145,19 +147,20 @@ const Admin = () => {
   };
 
   const togglePropertySelection = (id: string) => {
-    setSelectedProperties(prev => 
+    setSelectedProperties(prev =>
       prev.includes(id) ? prev.filter(pId => pId !== id) : [...prev, id]
     );
   };
 
   if (loading || dataLoading) {
-    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 
   if (!isAdmin) return null;
 
   return (
-    <div className="min-h-screen bg-gradient-subtle">
+    <main className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground mb-2">Admin Dashboard</h1>
@@ -194,7 +197,7 @@ const Admin = () => {
                 <Card key={property.id}>
                   <CardContent className="p-6">
                     <div className="flex items-center">
-                      <Checkbox 
+                      <Checkbox
                         id={`select-${property.id}`}
                         checked={selectedProperties.includes(property.id)}
                         onCheckedChange={() => togglePropertySelection(property.id)}
@@ -224,7 +227,7 @@ const Admin = () => {
           </TabsContent>
 
           <TabsContent value="inquiries">
-             <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} />
+            <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} />
           </TabsContent>
         </Tabs>
 
@@ -236,7 +239,7 @@ const Admin = () => {
           />
         )}
       </div>
-    </div>
+    </main>
   );
 };
 

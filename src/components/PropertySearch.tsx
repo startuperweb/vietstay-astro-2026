@@ -66,23 +66,23 @@ const HOI_AN_WARDS = [
 ];
 
 const AMENITIES = [
-    { id: 'is_furnished', label: 'Furnished', icon: Sofa },
-    { id: 'has_kitchen', label: 'Kitchen', icon: Utensils },
-    { id: 'has_air_conditioning', label: 'Air Conditioning', icon: AirConditioning },
-    { id: 'has_balcony', label: 'Balcony', icon: Sun },
-    { id: 'has_pool', label: 'Pool', icon: Waves },
-    { id: 'has_gym', label: 'Gym', icon: Dumbbell },
-    { id: 'has_parking', label: 'Car Parking', icon: Car },
-    { id: 'has_moped_parking', label: 'Moped Parking', icon: Bike },
-    { id: 'has_elevator', label: 'Elevator', icon: Elevator },
-    { id: 'has_washing_machine', label: 'Washing Machine', icon: WashingMachine },
-    { id: 'has_tv', label: 'TV', icon: Tv },
-    { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
-    { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
-    { id: 'is_beachfront', label: 'Beachfront', icon: Waves },
-    { id: 'is_riverfront', label: 'Riverfront', icon: Waves },
-    { id: 'is_airy', label: 'Airy', icon: Cloud },
-    { id: 'is_bright', label: 'Bright', icon: Eye },
+  { id: 'is_furnished', label: 'Furnished', icon: Sofa },
+  { id: 'has_kitchen', label: 'Kitchen', icon: Utensils },
+  { id: 'has_air_conditioning', label: 'Air Conditioning', icon: AirConditioning },
+  { id: 'has_balcony', label: 'Balcony', icon: Sun },
+  { id: 'has_pool', label: 'Pool', icon: Waves },
+  { id: 'has_gym', label: 'Gym', icon: Dumbbell },
+  { id: 'has_parking', label: 'Car Parking', icon: Car },
+  { id: 'has_moped_parking', label: 'Moped Parking', icon: Bike },
+  { id: 'has_elevator', label: 'Elevator', icon: Elevator },
+  { id: 'has_washing_machine', label: 'Washing Machine', icon: WashingMachine },
+  { id: 'has_tv', label: 'TV', icon: Tv },
+  { id: 'is_serviced', label: 'Serviced', icon: Sparkles },
+  { id: 'is_pet_friendly', label: 'Pet-friendly', icon: PawPrint },
+  { id: 'is_beachfront', label: 'Beachfront', icon: Waves },
+  { id: 'is_riverfront', label: 'Riverfront', icon: Waves },
+  { id: 'is_airy', label: 'Airy', icon: Cloud },
+  { id: 'is_bright', label: 'Bright', icon: Eye },
 ];
 
 const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, initialFilters }) => {
@@ -92,7 +92,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
     checkIn: null, checkOut: null, guests: 1, max_tenants: 'Any', min_rental_period: 'Any',
     ...initialFilters
   });
-  
+
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   useEffect(() => {
@@ -156,88 +156,176 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
   const areaOptions = ['All Areas', 'Beach Side', 'City Side', 'Country Side'];
 
   return (
-    <Card className="w-full max-w-4xl mx-auto shadow-xl overflow-hidden border-2 border-primary/10">
-      <CardContent className="p-6 space-y-6">
+    <Card className="w-full max-w-4xl mx-auto shadow-2xl overflow-hidden border border-[#C5A065]/20 bg-background/80 backdrop-blur-xl">
+      <CardContent className="p-8 space-y-6">
         <div className="space-y-4">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-primary/50 w-5 h-5" />
             <Input
               placeholder="Search properties, neighborhoods, wards..."
               value={filters.query}
               onChange={(e) => handleInputChange('query', e.target.value)}
               onKeyPress={handleKeyPress}
-              className="pl-10 h-12 text-base"
+              className="pl-12 h-14 bg-background border-primary/20 text-foreground text-lg placeholder:text-muted-foreground focus-visible:ring-primary shadow-sm rounded-xl"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-foreground mb-2 block"><MapPin className="inline w-4 h-4 mr-1" />City</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <Label className="text-sm font-bold text-primary flex items-center gap-2">
+                <MapPin className="w-4 h-4" /> City
+              </Label>
               <Select value={filters.city} onValueChange={handleCityChange}>
-                <SelectTrigger><SelectValue placeholder="Select city" /></SelectTrigger>
-                <SelectContent>{CITIES.map(city => (<SelectItem key={city} value={city}>{city}</SelectItem>))}</SelectContent>
+                <SelectTrigger className="h-12 bg-muted border-[#C5A065]/20 text-foreground rounded-lg focus:ring-[#D4AF37]">
+                  <SelectValue placeholder="Select city" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">
+                  {CITIES.map(city => (<SelectItem key={city} value={city} className="focus:bg-primary/20 focus:text-primary cursor-pointer">{city}</SelectItem>))}
+                </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label className="text-sm font-medium text-foreground mb-2 block"><b>Area</b></Label>
+            <div className="space-y-2">
+              <Label className="text-sm font-bold text-primary block">Area</Label>
               <Select value={filters.area} onValueChange={(value) => handleInputChange('area', value)}>
-                <SelectTrigger><SelectValue placeholder="All Areas" /></SelectTrigger>
-                <SelectContent>
-                  {areaOptions.map(area => (<SelectItem key={area} value={area}>{area}</SelectItem>))}
+                <SelectTrigger className="h-12 bg-muted border-[#C5A065]/20 text-foreground rounded-lg focus:ring-[#D4AF37]">
+                  <SelectValue placeholder="All Areas" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">
+                  {areaOptions.map(area => (<SelectItem key={area} value={area} className="focus:bg-primary/20 focus:text-primary cursor-pointer">{area}</SelectItem>))}
                 </SelectContent>
               </Select>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("justify-start text-left font-normal h-10", !filters.checkIn && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filters.checkIn || undefined} onSelect={(date) => handleInputChange('checkIn', date || null)} disabled={(date) => date < new Date()} initialFocus /></PopoverContent></Popover>
-            <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("justify-start text-left font-normal h-10", !filters.checkOut && "text-muted-foreground")}><CalendarIcon className="mr-2 h-4 w-4" />{filters.checkOut ? format(filters.checkOut, "MMM dd") : "Check-out"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filters.checkOut || undefined} onSelect={(date) => handleInputChange('checkOut', date || null)} disabled={(date) => date < (filters.checkIn || new Date())} initialFocus /></PopoverContent></Popover>
-            <div className="flex items-center border rounded-md px-3"><Users className="mr-2 h-4 w-4 text-muted-foreground" /><Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.max(1, filters.guests - 1))} disabled={filters.guests <= 1} className="h-6 w-6 p-0"><Minus className="h-3 w-3" /></Button><span className="mx-2 text-center text-sm">{filters.guests} guest{filters.guests > 1 ? 's' : ''}</span><Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.min(10, filters.guests + 1))} disabled={filters.guests >= 10} className="h-6 w-6 p-0"><Plus className="h-3 w-3" /></Button></div>
-            <Button onClick={handleSearch} disabled={isLoading} size="lg" className="w-full h-10">{isLoading ? 'Searching...' : 'Search'}</Button>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+            <div className="space-y-2 col-span-1">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal h-12 bg-muted border-[#C5A065]/20 text-foreground hover:bg-[#C5A065]/10 hover:text-[#D4AF37] rounded-lg", !filters.checkIn && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4 text-[#C5A065]" />
+                    {filters.checkIn ? format(filters.checkIn, "MMM dd") : "Check-in"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 bg-popover border border-[#C5A065]/30" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.checkIn || undefined}
+                    onSelect={(date) => handleInputChange('checkIn', date || null)}
+                    disabled={(date) => date < new Date()}
+                    initialFocus
+                    className="bg-popover text-popover-foreground"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-2 col-span-1">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal h-12 bg-muted border-[#C5A065]/20 text-foreground hover:bg-[#C5A065]/10 hover:text-[#D4AF37] rounded-lg", !filters.checkOut && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4 text-[#C5A065]" />
+                    {filters.checkOut ? format(filters.checkOut, "MMM dd") : "Check-out"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 bg-popover border border-[#C5A065]/30" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.checkOut || undefined}
+                    onSelect={(date) => handleInputChange('checkOut', date || null)}
+                    disabled={(date) => date < (filters.checkIn || new Date())}
+                    initialFocus
+                    className="bg-popover text-popover-foreground"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="h-12 flex items-center bg-muted border border-[#C5A065]/20 rounded-lg px-3 col-span-1">
+              <Users className="mr-3 h-4 w-4 text-primary" />
+              <div className="flex items-center justify-between w-full">
+                <Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.max(1, filters.guests - 1))} disabled={filters.guests <= 1} className="h-8 w-8 p-0 text-primary hover:text-primary/80 hover:bg-white/5">
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <span className="mx-2 text-center text-sm font-medium text-foreground">{filters.guests} guest{filters.guests > 1 ? 's' : ''}</span>
+                <Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.min(10, filters.guests + 1))} disabled={filters.guests >= 10} className="h-8 w-8 p-0 text-primary hover:text-primary/80 hover:bg-white/5">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            <Button
+              onClick={handleSearch}
+              disabled={isLoading}
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-white dark:text-black font-bold text-lg shadow-lg transition-all rounded-lg"
+            >
+              {isLoading ? 'Searching...' : 'Search'}
+            </Button>
           </div>
         </div>
-        <div className="flex items-center justify-between border-t pt-4">
-          <Button variant="link" onClick={() => setShowAdvanced(!showAdvanced)} className="text-sm p-0 h-auto">{showAdvanced ? 'Hide Advanced Filters' : 'Show Advanced Filters'}</Button>
-          <Button variant="ghost" size="sm" onClick={clearFilters}><X className="w-4 h-4 mr-1" />Clear All</Button>
+        <div className="flex items-center justify-between border-t border-[#C5A065]/10 pt-6">
+          <Button variant="link" onClick={() => setShowAdvanced(!showAdvanced)} className="text-primary hover:text-primary/80 font-semibold p-0 h-auto">
+            {showAdvanced ? 'Hide Advanced Filters' : 'Show Advanced Filters'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="text-gray-500 hover:text-gray-400 border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
+            <X className="w-4 h-4 mr-1" /> Clear All
+          </Button>
         </div>
         {showAdvanced && (
-          <div className="space-y-6 pt-6 border-t">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <Label>Ward</Label>
+          <div className="space-y-6 pt-6 border-t border-[#C5A065]/10 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <Label className="text-[#C5A065] font-medium">Ward</Label>
                 <Select value={filters.ward} onValueChange={(value) => handleInputChange('ward', value)} disabled={filters.city === 'All Cities'}>
-                    <SelectTrigger><SelectValue placeholder="Select a city first" /></SelectTrigger>
-                    <SelectContent>{availableWards.map(ward => (<SelectItem key={ward} value={ward}>{ward}</SelectItem>))}</SelectContent>
+                  <SelectTrigger className="bg-muted border-[#C5A065]/20 text-foreground rounded-lg"><SelectValue placeholder="Select a city first" /></SelectTrigger>
+                  <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">{availableWards.map(ward => (<SelectItem key={ward} value={ward} className="focus:bg-[#C5A065]/20 cursor-pointer">{ward}</SelectItem>))}</SelectContent>
                 </Select>
               </div>
-              <div><Label>Bedrooms</Label><Select value={filters.bedrooms} onValueChange={(value) => handleInputChange('bedrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3</SelectItem><SelectItem value="4">4+</SelectItem></SelectContent></Select></div>
-              <div><Label>Bathrooms</Label><Select value={filters.bathrooms} onValueChange={(value) => handleInputChange('bathrooms', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="1">1</SelectItem><SelectItem value="2">2</SelectItem><SelectItem value="3">3+</SelectItem></SelectContent></Select></div>
-              <div><Label>WiFi Speed</Label><Select value={filters.wifi_speed} onValueChange={(value) => handleInputChange('wifi_speed', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="fast">Fast</SelectItem><SelectItem value="fiber">Fiber</SelectItem></SelectContent></Select></div>
-              <div><Label>Workspace</Label><Select value={filters.workspace_type} onValueChange={(value) => handleInputChange('workspace_type', value)}><SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="Any">Any</SelectItem><SelectItem value="none">None</SelectItem><SelectItem value="simple_desk">Simple Desk</SelectItem><SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem></SelectContent></Select></div>
-              <div><Label>Max Tenants</Label><Input type="number" value={filters.max_tenants} onChange={(e) => handleInputChange('max_tenants', e.target.value)} placeholder="Any" /></div>
-              <div>
-                <Label>Min Rental Period</Label>
-                <Select value={filters.min_rental_period} onValueChange={(value) => handleInputChange('min_rental_period', value)}>
-                  <SelectTrigger><SelectValue placeholder="Any" /></SelectTrigger>
-                  <SelectContent>
+              <div className="space-y-2">
+                <Label className="text-[#C5A065] font-medium">Bedrooms</Label>
+                <Select value={filters.bedrooms} onValueChange={(value) => handleInputChange('bedrooms', value)}>
+                  <SelectTrigger className="bg-muted border-[#C5A065]/20 text-foreground rounded-lg"><SelectValue placeholder="Any" /></SelectTrigger>
+                  <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">
                     <SelectItem value="Any">Any</SelectItem>
-                    <SelectItem value="1">1 Month</SelectItem>
-                    <SelectItem value="3">3 Months</SelectItem>
-                    <SelectItem value="6">6 Months</SelectItem>
-                    <SelectItem value="12">1+ Years</SelectItem>
+                    <SelectItem value="1">1</SelectItem>
+                    <SelectItem value="2">2</SelectItem>
+                    <SelectItem value="3">3</SelectItem>
+                    <SelectItem value="4">4+</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[#C5A065] font-medium">Bathrooms</Label>
+                <Select value={filters.bathrooms} onValueChange={(value) => handleInputChange('bathrooms', value)}>
+                  <SelectTrigger className="bg-muted border-[#C5A065]/20 text-foreground rounded-lg"><SelectValue placeholder="Any" /></SelectTrigger>
+                  <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">
+                    <SelectItem value="Any">Any</SelectItem>
+                    <SelectItem value="1">1</SelectItem>
+                    <SelectItem value="2">2</SelectItem>
+                    <SelectItem value="3">3+</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
-            <div>
-              <Label>Monthly Rent Range: {(filters.priceRange[0] / 1000000).toFixed(1)}M - {(filters.priceRange[1] / 1000000).toFixed(1)}M VND</Label>
-              <Slider value={filters.priceRange} onValueChange={(value) => handleInputChange('priceRange', value)} max={50000000} min={1000000} step={1000000} className="w-full mt-2" />
-              <div className="flex justify-between text-xs text-muted-foreground mt-1"><span>1M VND</span><span>50M+ VND</span></div>
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <Label className="text-[#C5A065] font-medium">Monthly Rent Range</Label>
+                <span className="text-primary font-bold">{(filters.priceRange[0] / 1000000).toFixed(1)}M - {(filters.priceRange[1] / 1000000).toFixed(1)}M VND</span>
+              </div>
+              <Slider value={filters.priceRange} onValueChange={(value) => handleInputChange('priceRange', value)} max={50000000} min={1000000} step={1000000} className="w-full" />
+              <div className="flex justify-between text-xs text-gray-500 font-light"><span>1M VND</span><span>50M+ VND</span></div>
             </div>
-            <div>
-              <Label className="mb-3 block">Features & Amenities</Label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            <div className="space-y-4">
+              <Label className="text-[#C5A065] font-medium block">Features & Amenities</Label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 {AMENITIES.map(({ id, label, icon: Icon }) => (
-                  <Button key={id} variant={ (['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(id) ? (filters[id as keyof SearchFilters] as boolean) : filters.amenities.includes(id)) ? "secondary" : "outline"} className='justify-start gap-2' onClick={() => toggleAmenity(id)}>
-                    <Icon className="w-4 h-4" /><span>{label}</span>
+                  <Button
+                    key={id}
+                    variant={(['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(id) ? (filters[id as keyof SearchFilters] as boolean) : filters.amenities.includes(id)) ? "secondary" : "outline"}
+                    className={cn(
+                      'justify-start gap-2 h-10 border-[#C5A065]/10 transition-all rounded-lg',
+                      (['has_moped_parking', 'is_beachfront', 'is_riverfront'].includes(id) ? (filters[id as keyof SearchFilters] as boolean) : filters.amenities.includes(id))
+                        ? "bg-primary/20 text-primary border-primary/40"
+                        : "bg-muted text-muted-foreground hover:bg-[#C5A065]/10 hover:text-foreground"
+                    )}
+                    onClick={() => toggleAmenity(id)}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="text-xs">{label}</span>
                   </Button>
                 ))}
               </div>

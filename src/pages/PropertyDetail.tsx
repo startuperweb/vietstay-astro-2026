@@ -6,9 +6,9 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { 
-  MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun, 
-  Utensils, Tv, WashingMachine, Snowflake, Building, 
+import {
+  MapPin, Wifi, Car, Dumbbell, Waves, AirVent, Sun,
+  Utensils, Tv, WashingMachine, Snowflake, Building,
   DollarSign, Bed, Bath, Square, CalendarClock, PawPrint, Users, Loader2, ChevronLeft, ChevronRight, Eye, Bike, Umbrella, Edit, Heart, Sofa, Archive
 } from 'lucide-react';
 import AgencyContact from '@/components/agency/AgencyContact';
@@ -45,7 +45,7 @@ const PropertyDetail = () => {
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showEditPropertyModal, setShowEditPropertyModal] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
-  
+
   const fromSource = searchParams.get('from');
 
   useEffect(() => {
@@ -88,7 +88,7 @@ const PropertyDetail = () => {
           .eq('user_id', user.id)
           .eq('property_id', id)
           .single();
-        
+
         if (favoriteError && favoriteError.code !== 'PGRST116') throw favoriteError;
         setIsFavorited(!!favoriteData);
       } else {
@@ -96,6 +96,7 @@ const PropertyDetail = () => {
       }
 
       setProperty(data as Property);
+      // @ts-ignore - increment_view_count is not in the generated types but exists in DB
       await supabase.rpc('increment_view_count', { property_id: data.id });
     } catch (error) {
       console.error('Error fetching property:', error);
@@ -152,23 +153,23 @@ const PropertyDetail = () => {
 
   const getAmenityIcon = (amenity: string) => {
     const icons: { [key: string]: React.ReactNode } = {
-      'WiFi': <Wifi className="w-4 h-4" />, 
+      'WiFi': <Wifi className="w-4 h-4" />,
       'Car Parking': <Car className="w-4 h-4" />,
       'Moped Parking': <Bike className="w-4 h-4" />,
-      'Gym': <Dumbbell className="w-4 h-4" />, 
-      'Pool': <Waves className="w-4 h-4" />, 
-      'Airy': <AirVent className="w-4 h-4" />, 
-      'Bright': <Sun className="w-4 h-4" />, 
-      'Kitchen': <Utensils className="w-4 h-4" />, 
+      'Gym': <Dumbbell className="w-4 h-4" />,
+      'Pool': <Waves className="w-4 h-4" />,
+      'Airy': <AirVent className="w-4 h-4" />,
+      'Bright': <Sun className="w-4 h-4" />,
+      'Kitchen': <Utensils className="w-4 h-4" />,
       'TV': <Tv className="w-4 h-4" />,
       'Washing Machine': <WashingMachine className="w-4 h-4" />,
       'Air Conditioning': <Snowflake className="w-4 h-4" />,
-      'Elevator': <Archive className="w-4 h-4" />, 
+      'Elevator': <Archive className="w-4 h-4" />,
       'Pet-friendly': <PawPrint className="w-4 h-4" />,
-      'Beachfront': <Umbrella className="w-4 h-4" />, 
+      'Beachfront': <Umbrella className="w-4 h-4" />,
       'Riverfront': <Waves className="w-4 h-4" />,
-      'Furnished': <Sofa className="w-4 h-4" />, 
-      'Balcony': <Building className="w-4 h-4" />, 
+      'Furnished': <Sofa className="w-4 h-4" />,
+      'Balcony': <Building className="w-4 h-4" />,
     };
     return icons[amenity] || <div className="w-4 h-4 bg-primary rounded-full" />;
   };
@@ -200,7 +201,7 @@ const PropertyDetail = () => {
   if (!property) return <div className="min-h-screen flex items-center justify-center"><h1 className="text-2xl font-bold">Property Not Found</h1></div>;
 
   const images = property.property_images?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
-  
+
   let backButtonText = "Back to Properties";
   if (fromSource === 'ai-results') {
     backButtonText = "Back to Results";
@@ -232,10 +233,10 @@ const PropertyDetail = () => {
   const workspaceText = property.workspace_type === 'simple_desk' ? 'Simple desk setup' : property.workspace_type === 'ergonomic_setup' ? 'Ergonomic workspace' : 'None';
 
   return (
-    <div className="min-h-screen bg-gradient-subtle">
+    <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-6">
-          <Button variant="ghost" onClick={() => navigate(-1)}>
+          <Button variant="ghost" onClick={() => navigate(-1)} className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
             <ChevronLeft className="w-4 h-4 mr-2" />
             {backButtonText}
           </Button>
@@ -258,19 +259,19 @@ const PropertyDetail = () => {
                       <>
                         <Button variant="secondary" size="sm" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex - 1 + images.length) % images.length)}><ChevronLeft className="w-4 h-4" /></Button>
                         <Button variant="secondary" size="sm" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex + 1) % images.length)}><ChevronRight className="w-4 h-4" /></Button>
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)}/>))}</div>
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)} />))}</div>
                       </>
                     )}
-                    
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
-                        onClick={() => handleActionClick('favorite')}
-                      >
-                        <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
-                      </Button>
-                    
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
+                      onClick={() => handleActionClick('favorite')}
+                    >
+                      <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
+                    </Button>
+
                   </div>
                 </CardContent>
               </Card>
@@ -328,8 +329,12 @@ const PropertyDetail = () => {
                   {property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
                 </div>
                 <div className="space-y-3">
-                  <Button className="w-full" size="lg" onClick={() => handleActionClick('booking')}><DollarSign className="w-4 h-4 mr-2" />Book Now</Button>
-                  <Button className="w-full" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}><Eye className="w-4 h-4 mr-2" />Request Viewing</Button>
+                  <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" size="lg" onClick={() => handleActionClick('booking')}>
+                    <DollarSign className="w-4 h-4 mr-2" />Book Now
+                  </Button>
+                  <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/10" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}>
+                    <Eye className="w-4 h-4 mr-2" />Request Viewing
+                  </Button>
                   <div className="text-xs text-center text-muted-foreground">VietStay handles all bookings • No hidden fees</div>
                 </div>
               </CardContent>
@@ -338,9 +343,9 @@ const PropertyDetail = () => {
           </div>
         </div>
 
-        <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{id: property.id, title: property.title, address: property.address}} />
-        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{id: property.id, title: property.title, address: property.address, monthly_rent_vnd: property.monthly_rent_vnd, deposit_vnd: property.deposit_vnd}} />
-        
+        <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{ id: property.id, title: property.title, address: property.address }} />
+        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{ id: property.id, title: property.title, address: property.address, monthly_rent_vnd: property.monthly_rent_vnd, deposit_vnd: property.deposit_vnd }} />
+
         {/* Property Edit Modal */}
         {showEditPropertyModal && property && (
           <PropertyForm

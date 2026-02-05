@@ -8,10 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { 
+import {
   Home, MessageSquare, Calendar, Upload, Heart,
-  FileText, User, Mail, Phone, MapPin, Loader2, 
-  CheckCircle, Clock, AlertCircle 
+  FileText, User, Mail, Phone, MapPin, Loader2,
+  CheckCircle, Clock, AlertCircle
 } from 'lucide-react';
 import PropertyCard from '@/components/PropertyCard'; // Import PropertyCard
 import { Tables } from '@/integrations/supabase/types';
@@ -20,8 +20,6 @@ interface Inquiry {
   id: string;
   status: string;
   created_at: string;
-  move_in_date: string | null;
-  length_of_stay: string | null;
   message: string | null;
   property: {
     title: string;
@@ -74,7 +72,10 @@ const Dashboard = () => {
       const { data, error } = await supabase
         .from('inquiries')
         .select(`
-          *,
+          id,
+          status,
+          created_at,
+          message,
           property:properties(
             title,
             monthly_rent_vnd,
@@ -108,7 +109,7 @@ const Dashboard = () => {
           property:properties(*, property_images(*))
         `)
         .eq('user_id', user?.id);
-      
+
       if (error) throw error;
 
       // Flatten the structure and add is_favorited flag
@@ -132,14 +133,13 @@ const Dashboard = () => {
 
   const updateProfile = async () => {
     try {
-      const { error } = await supabase
-        .from('profiles')
+      const { error } = await (supabase.from('profiles') as any)
         .update({
           full_name: profileData.fullName,
           phone_number: profileData.phoneNumber,
           avatar_url: profileData.avatarUrl
         })
-        .eq('user_id', user?.id);
+        .eq('id', user?.id);
 
       if (error) throw error;
 
@@ -201,7 +201,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-subtle">
+    <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-foreground mb-2">My Dashboard</h1>
@@ -247,7 +247,7 @@ const Dashboard = () => {
                     onChange={(e) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
                   />
                 </div>
-                <Button onClick={updateProfile} className="w-full">
+                <Button onClick={updateProfile} className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
                   Update Profile
                 </Button>
               </CardContent>
@@ -314,7 +314,7 @@ const Dashboard = () => {
                     <p className="text-muted-foreground mb-4">
                       Find your perfect home and add it to your favorites!
                     </p>
-                    <Button onClick={() => navigate('/')}>
+                    <Button onClick={() => navigate('/')} className="border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
                       Browse Properties
                     </Button>
                   </div>
@@ -388,20 +388,6 @@ const Dashboard = () => {
                                 {new Date(inquiry.created_at).toLocaleDateString()}
                               </p>
                             </div>
-                            {inquiry.move_in_date && (
-                              <div>
-                                <span className="font-medium">Move-in Date:</span>
-                                <p className="text-muted-foreground">
-                                  {new Date(inquiry.move_in_date).toLocaleDateString()}
-                                </p>
-                              </div>
-                            )}
-                            {inquiry.length_of_stay && (
-                              <div>
-                                <span className="font-medium">Duration:</span>
-                                <p className="text-muted-foreground">{inquiry.length_of_stay}</p>
-                              </div>
-                            )}
                           </div>
 
                           {inquiry.message && (

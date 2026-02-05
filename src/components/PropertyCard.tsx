@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart, Sofa, Archive } from 'lucide-react';
+import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart, Sofa } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
@@ -66,7 +66,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       toast.error('Failed to update favorite status.');
     }
   };
-  
+
   const getAmenities = () => {
     const amenities = [];
     if (property.wifi_speed === 'fast' || property.wifi_speed === 'fiber') {
@@ -85,7 +85,7 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
       amenities.push({ name: 'Pet-friendly', icon: <PawPrint className="w-3 h-3" /> });
     }
     if (property.is_beachfront) {
-      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> }); 
+      amenities.push({ name: 'Beachfront', icon: <Umbrella className="w-3 h-3" /> });
     }
     if (property.is_riverfront) {
       amenities.push({ name: 'Riverfront', icon: <Waves className="w-3 h-3" /> });
@@ -107,11 +107,11 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
   const formattedVndLong = `${rentVnd.toLocaleString('en-US')} VND`;
 
   return (
-    <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer"
-          onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
-      <div className="relative overflow-hidden">
+    <Card className="group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col"
+      onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
+      <div className="relative overflow-hidden shrink-0">
         <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
-        {property.is_featured && (<Badge className="absolute top-3 left-3 bg-accent text-white">Featured</Badge>)}
+        {property.is_featured && (<Badge className="absolute top-3 left-3 bg-accent text-white border border-[#C5A065]/50">Featured</Badge>)}
         {user ? (
           <Button
             variant="ghost"
@@ -133,28 +133,40 @@ const PropertyCard = ({ property, source }: PropertyCardProps) => {
           </div>
         )}
       </div>
-      
-      <CardContent className="p-6">
-        <div className="space-y-3">
-          <div>
-            <h3 className="font-semibold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-2">{property.title}</h3>
-            <div className="flex items-center text-muted-foreground text-sm mt-1"><MapPin className="w-4 h-4 mr-1" />{location}</div>
+
+      <CardContent className="p-6 flex flex-col flex-grow">
+        <div className="space-y-3 flex flex-col h-full">
+          <div className="space-y-3">
+            <div>
+              <h3 className="font-semibold text-lg text-foreground group-hover:text-primary transition-colors line-clamp-2">{property.title}</h3>
+              <div className="flex items-center text-muted-foreground text-sm mt-1"><MapPin className="w-4 h-4 mr-1" />{location}</div>
+            </div>
+            <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+              <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms}</span></div>
+              <div className="flex items-center space-x-1"><Bath className="w-4 h-4" /><span>{property.bathrooms}</span></div>
+              {property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {getAmenities().map((amenity, index) => (
+                <div key={index} className="flex items-center space-x-1 text-xs bg-muted border border-[#C5A065]/30 rounded-full px-2 py-1">
+                  {amenity.icon}<span>{amenity.name}</span>
+                </div>
+              ))}
+              {property.workspace_type !== 'none' && (
+                <div className="text-xs bg-blue-100/10 text-blue-400 border border-[#C5A065]/30 rounded-full px-2 py-1">
+                  Workspace
+                </div>
+              )}
+            </div>
           </div>
-          <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-            <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms}</span></div>
-            <div className="flex items-center space-x-1"><Bath className="w-4 h-4" /><span>{property.bathrooms}</span></div>
-            {property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {getAmenities().map((amenity, index) => (<div key={index} className="flex items-center space-x-1 text-xs bg-muted rounded-full px-2 py-1">{amenity.icon}<span>{amenity.name}</span></div>))}
-            {property.workspace_type !== 'none' && <div className="text-xs bg-blue-100 text-blue-800 rounded-full px-2 py-1">Workspace</div>}
-          </div>
-          <div className="flex items-center justify-between pt-4">
+          <div className="flex items-center justify-between pt-4 mt-auto">
             <div>
               <span className="text-2xl font-bold text-primary">{formattedVndLong}</span>
               <span className="text-muted-foreground text-sm">/month</span>
             </div>
-            <Button variant="outline" className="hover:bg-primary hover:text-white transition-colors">View Details</Button>
+            <Button variant="outline" className="border-[#C5A065]/50 hover:bg-primary hover:text-white transition-colors">
+              View Details
+            </Button>
           </div>
         </div>
       </CardContent>

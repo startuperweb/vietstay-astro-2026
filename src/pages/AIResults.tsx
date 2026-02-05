@@ -339,7 +339,7 @@ const AIResults = () => {
     return (
       <div className="flex flex-wrap gap-2 mt-3">
         {chips.map((chip) => (
-          <Badge key={chip.key} variant="secondary" className="px-3 py-1 text-sm font-normal flex items-center gap-2">
+          <Badge key={chip.key} variant="secondary" className="px-3 py-1 text-sm font-normal flex items-center gap-2 border border-[#C5A065]/30">
             {chip.label}
             <button onClick={chip.onRemove} className="hover:bg-black/10 rounded-full p-0.5 transition-colors">
               <X className="w-3 h-3" />
@@ -354,17 +354,19 @@ const AIResults = () => {
     <main className="min-h-screen bg-background">
       <section className="bg-gradient-to-r from-primary/10 to-secondary/10 border-b border-border">
         <div className="container mx-auto px-4 py-8">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="flex items-center gap-2 mb-6"><ArrowLeft className="w-4 h-4" />Back to Home</Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="flex items-center gap-2 mb-6 border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
+            <ArrowLeft className="w-4 h-4" />Back to Home
+          </Button>
 
           <div className="max-w-4xl mx-auto">
-            <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold">AI Search Results</h1></div>
+            <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold text-foreground">AI Search Results</h1></div>
 
             <div className="flex flex-col sm:flex-row gap-3">
               <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching} />
-              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()}>
+              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/10">
                 {isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}
               </Button>
-              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()}>
+              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/20">
                 {isSearching ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
@@ -375,15 +377,13 @@ const AIResults = () => {
                 )}
               </Button>
             </div>
-            <div className="flex flex-wrap justify-center gap-2 mt-4">
-              {[
-                'Add balcony view', 'Near restaurants', 'Swimming pool', 'Under 10 million VND', 'Pet-friendly'
-              ].map((suggestion) => (
-                <Button key={suggestion} variant="ghost" size="sm" className="text-xs" onClick={() => handleRefineWithSuggestion(suggestion)} disabled={isSearching}>
-                  + {suggestion}
-                </Button>
-              ))}
-            </div>
+            {[
+              'Beachfront apartments', 'City center locations', 'Pet-friendly places', 'Rooftop terraces'
+            ].map((suggestion) => (
+              <Button key={suggestion} variant="ghost" size="sm" className="text-xs text-primary hover:text-primary/80 hover:bg-primary/10" onClick={() => handleRefineWithSuggestion(suggestion)} disabled={isSearching}>
+                + {suggestion}
+              </Button>
+            ))}
           </div>
         </div>
       </section>
@@ -406,7 +406,7 @@ const AIResults = () => {
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto mb-8">
             <div className="bg-card border border-border rounded-lg p-6">
-              <h3 className="text-lg font-semibold mb-4">Or use traditional filters</h3>
+              <h3 className="text-lg font-semibold mb-4 text-foreground">Or use traditional filters</h3>
               <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{ ...aiExtractedFilters } as SearchFilters} />
             </div>
           </div>
@@ -439,7 +439,7 @@ const AIResults = () => {
                     <li>Search for core features (e.g., "2 bedroom apartment") and check descriptions for details like "quiet".</li>
                   </ul>
                 </div>
-                <Button variant="outline" className="mt-6" onClick={() => handleNewSearch()}>Start a New Search</Button>
+                <Button variant="outline" className="mt-6 border-[#C5A065]/50 hover:bg-[#C5A065]/10" onClick={() => handleNewSearch()}>Start a New Search</Button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">{displayProperties.map((property) => (<PropertyCard key={property.id} property={property} source="ai-results" />))}</div>

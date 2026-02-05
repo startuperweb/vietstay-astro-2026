@@ -13,8 +13,7 @@ interface Booking {
   id: string;
   start_date: string;
   end_date: string;
-  total_amount_usd: number;
-  total_amount_vnd: number;
+  total_price: number;
   status: string;
   notes: string;
   created_at: string;
@@ -46,7 +45,7 @@ const Bookings: React.FC = () => {
     try {
       let query = supabase
         .from('bookings')
-        .select('id, start_date, end_date, total_amount_usd, total_amount_vnd, status, notes, created_at, property_id')
+        .select('id, start_date, end_date, total_price, status, notes, created_at, property_id')
         .order('created_at', { ascending: false });
 
       // If not admin, only show user's own bookings
@@ -68,7 +67,7 @@ const Bookings: React.FC = () => {
         .in('id', propertyIds);
 
       const propertyMap = new Map(properties?.map(p => [p.id, p]) || []);
-      
+
       const bookingsWithProperties = data?.map(booking => ({
         ...booking,
         properties: propertyMap.get(booking.property_id) || {
@@ -163,8 +162,8 @@ const Bookings: React.FC = () => {
                 {isAdmin ? 'All Bookings' : 'My Bookings'}
               </h1>
               <p className="text-muted-foreground">
-                {isAdmin 
-                  ? 'Manage all property booking requests' 
+                {isAdmin
+                  ? 'Manage all property booking requests'
                   : 'Track your property booking requests'
                 }
               </p>
@@ -201,8 +200,8 @@ const Bookings: React.FC = () => {
                 <div className="text-center text-muted-foreground">
                   <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>
-                    {filter === 'all' 
-                      ? 'No bookings found' 
+                    {filter === 'all'
+                      ? 'No bookings found'
                       : `No ${filter} bookings found`
                     }
                   </p>
@@ -238,9 +237,9 @@ const Bookings: React.FC = () => {
                             </span>
                           </div>
                         </div>
-                        
-                        <Badge 
-                          variant="outline" 
+
+                        <Badge
+                          variant="outline"
                           className={getStatusColor(booking.status)}
                         >
                           {getStatusIcon(booking.status)}
@@ -259,7 +258,7 @@ const Bookings: React.FC = () => {
                             </span>
                           </div>
                         </div>
-                        
+
                         <div className="space-y-1">
                           <p className="text-sm text-muted-foreground">Check-out</p>
                           <div className="flex items-center gap-2">
@@ -269,15 +268,14 @@ const Bookings: React.FC = () => {
                             </span>
                           </div>
                         </div>
-                        
+
                         <div className="space-y-1">
                           <p className="text-sm text-muted-foreground">Total Cost</p>
                           <div className="flex items-center gap-2">
                             <DollarSign className="h-4 w-4 text-muted-foreground" />
                             <div>
-                              <span className="font-medium">${booking.total_amount_usd}</span>
-                              <span className="text-sm text-muted-foreground ml-2">
-                                (₫{booking.total_amount_vnd.toLocaleString()})
+                              <span className="font-medium">
+                                {(booking.total_price ?? 0).toLocaleString('vi-VN')} VND
                               </span>
                             </div>
                           </div>
@@ -311,7 +309,7 @@ const Bookings: React.FC = () => {
                             </Button>
                           </>
                         )}
-                        
+
                         {isAdmin && booking.status === 'confirmed' && (
                           <Button
                             variant="outline"

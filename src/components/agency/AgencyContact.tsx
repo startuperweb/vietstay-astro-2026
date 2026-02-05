@@ -42,8 +42,8 @@ const AgencyContact = () => {
 
         {/* Contact Options */}
         <div className="space-y-3">
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             className="w-full justify-start gap-3 bg-green-50 border-green-200 text-green-800 hover:bg-green-100"
             onClick={() => handleWhatsAppClick()}
           >
@@ -51,18 +51,18 @@ const AgencyContact = () => {
             WhatsApp: {whatsappNumber}
           </Button>
 
-          <Button 
-            variant="outline" 
-            className="w-full justify-start gap-3"
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-3 border-[#C5A065]/50 hover:bg-[#C5A065]/10"
             onClick={handlePhoneClick}
           >
             <Phone className="w-4 h-4" />
             Call: {phoneNumber}
           </Button>
 
-          <Button 
-            variant="outline" 
-            className="w-full justify-start gap-3"
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-3 border-[#C5A065]/50 hover:bg-[#C5A065]/10"
             onClick={handleEmailClick}
           >
             <Mail className="w-4 h-4" />

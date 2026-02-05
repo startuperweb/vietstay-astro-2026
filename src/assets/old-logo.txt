@@ -1,0 +1,15 @@
+Old Header Logo (SVG):
+<svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M20 40L0 0H10L20 25L30 0H40L20 40Z" fill="url(#paint0_linear)" />
+  <defs>
+    <linearGradient id="paint0_linear" x1="20" y1="0" x2="20" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stopColor="#D4AF37" />
+      <stop offset="1" stopColor="#C5A065" />
+    </linearGradient>
+  </defs>
+</svg>
+
+Old Footer Logo (HTML/Text):
+<div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
+  <span className="text-white font-bold text-sm">VS</span>
+</div>
