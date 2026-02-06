@@ -69,7 +69,7 @@ const Hero = () => {
         {/* Darker overlay for luxury text pop */}
         <div className="absolute inset-0 bg-black/40"></div>
         {/* Richer, smoother gradient at bottom for seamless transition */}
-        <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-background via-background/60 via-background/20 to-transparent"></div>
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
       </div>
 
       {/* Content */}
