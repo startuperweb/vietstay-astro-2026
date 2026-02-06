@@ -79,7 +79,7 @@ const Hero = () => {
           <div className="space-y-4 animate-fade-in-up">
             <h1 className="text-3xl sm:text-5xl md:text-7xl font-serif text-[#F0E6D2] drop-shadow-lg leading-tight px-2">
               Discover Your Vietnam Luxury.<br className="hidden sm:block" />
-              <span className="text-white/80 italic text-xl sm:text-3xl md:text-5xl block mt-2 sm:mt-0">Tailored for the discerning</span>
+              <span className="text-white/80 italic text-xl sm:text-3xl md:text-5xl block mt-4 sm:mt-6">Tailored for the discerning</span>
             </h1>
             <p className="text-sm sm:text-base md:text-xl text-white/90 font-light tracking-wide max-w-2xl mx-auto px-4">
               Discover premier Vietnam luxury editorial properties
@@ -90,13 +90,13 @@ const Hero = () => {
           <div className="max-w-3xl mx-auto mt-8 md:mt-12 animate-fade-in-up delay-100">
             {/* Prominent AI Label - Adjusted to standard block flow to prevent overlap */}
             <div className="flex justify-center mb-6">
-              <div className="bg-[#C5A065] text-[#1A1F2C] text-xs md:text-sm font-bold px-5 py-2 rounded-full uppercase tracking-widest shadow-xl flex items-center gap-2 border border-[#F0E6D2]/20">
+              <div className="bg-[#C5A065] text-[#1A1F2C] text-xs md:text-sm font-bold px-5 py-2 rounded-full uppercase tracking-widest shadow-xl flex items-center gap-2 border border-[#F0E6D2]/20 animate-glint">
                 <Sparkles className="w-4 h-4" />
                 AI-Powered Intelligent Search
               </div>
             </div>
 
-            <div className="bg-black/60 backdrop-blur-xl rounded-full border border-[#C5A065]/40 p-2 flex items-center shadow-2xl transition-all duration-500 hover:bg-black/80 hover:border-[#C5A065] group/search relative z-10 hover:ring-1 hover:ring-[#C5A065]/20">
+            <div className="bg-black/60 backdrop-blur-xl rounded-full border border-white/10 p-2 flex items-center shadow-2xl transition-all duration-500 hover:bg-black/80 hover:border-[#C5A065]/20 group/search relative z-10 hover:ring-1 hover:ring-[#C5A065]/10 animate-border-beam">
               <Search className="ml-5 w-6 h-6 text-[#C5A065] group-focus-within/search:text-[#F0E6D2] transition-colors" />
               <Input
                 placeholder="Describe your dream stay (e.g., 'Modern villa with ocean view')..."

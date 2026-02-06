@@ -92,7 +92,7 @@ const Footer = () => {
 
         <div className="border-t border-border pt-8 mt-8">
           <div className="flex flex-col sm:flex-row justify-between items-center text-sm text-muted-foreground">
-            <div>© 2025 VietStay. All rights reserved.</div>
+            <div>© {new Date().getFullYear()} VietStay. All rights reserved.</div>
             <div className="mt-4 sm:mt-0">
               Licensed Vietnamese Real Estate Agency
             </div>
