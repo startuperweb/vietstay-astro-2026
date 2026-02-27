@@ -261,6 +261,12 @@ const AIResults = () => {
     }
 
     if (query || type === 'manual') {
+      if (type === 'ai' && !user) {
+        toast.info('Please log in to use the AI search feature.');
+        navigate('/auth', { state: { redirectTo: location.pathname + location.search } });
+        return;
+      }
+
       setOriginalQuery(query || '');
       setIsAiMode(type === 'ai');
       setTotalResults(null);
