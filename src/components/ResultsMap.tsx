@@ -14,6 +14,7 @@ interface Property {
   latitude: number;
   longitude: number;
   property_images?: { image_url: string }[];
+  address?: string;
   isPerfectMatch?: boolean;
 }
 
@@ -127,7 +128,8 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
               <img src="${prop.property_images[0].image_url}" class="w-full h-32 object-cover rounded-t-lg mb-2" />
             ` : ''}
             <div class="px-3 pb-3">
-              <h4 class="font-bold text-base leading-tight mb-2 text-[#0f172a]">${prop.title}</h4>
+              <h4 class="font-bold text-base leading-tight mb-1 text-[#0f172a]">${prop.title}</h4>
+              ${prop.address ? `<p class="text-xs text-muted-foreground mb-2 flex items-center"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>${prop.address}</p>` : ''}
               <p class="text-primary font-bold text-lg">${formattedPrice}</p>
               <button class="mt-3 w-full bg-primary text-white text-sm py-2 rounded-md font-medium hover:bg-primary/90 transition-all shadow-sm" onclick="window.dispatchEvent(new CustomEvent('viewProperty', { detail: '${prop.id}' }))">
                 View Details

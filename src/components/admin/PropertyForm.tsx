@@ -53,6 +53,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
+  const [coordinatePaste, setCoordinatePaste] = useState('');
 
   const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>(() => {
     if (property) {
@@ -194,6 +195,76 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleCoordinatePaste = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setCoordinatePaste(value);
+
+    // Try to parse "lat, lng" format
+    if (value.includes(',')) {
+      const parts = value.split(',').map(p => p.trim());
+      if (parts.length === 2) {
+        const lat = parseFloat(parts[0]);
+        const lng = parseFloat(parts[1]);
+
+        if (!isNaN(lat) && !isNaN(lng)) {
+          setFormData(prev => ({
+            ...prev,
+            latitude: lat,
+            longitude: lng
+          }));
+          toast({
+            title: "Coordinates Parsed",
+            description: `Latitude: ${lat}, Longitude: ${lng}`,
+          });
+        }
+      }
+    }
+  };
+
+  const handleGeocode = async () => {
+    if (!formData.address) {
+      toast({
+        title: "Address Required",
+        description: "Please enter an address to geocode.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('geocode-address', {
+        body: { address: formData.address },
+      });
+
+      if (error) throw error;
+
+      if (data.lat && data.lng) {
+        setFormData(prev => ({
+          ...prev,
+          latitude: data.lat,
+          longitude: data.lng
+        }));
+        toast({
+          title: "Success",
+          description: `Location found! Coordinates: ${data.lat}, ${data.lng}`,
+        });
+      } else {
+        throw new Error("Could not find coordinates for this address.");
+      }
+    } catch (error) {
+      console.error('Geocoding error:', error);
+      toast({
+        title: "Geocoding Failed",
+        description: (error as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(true); // Keep loading state until form is ready or reset
+      setIsLoading(false);
+    }
+  };
+
   const handleCheckboxChange = (name: string, checked: boolean) => {
     setFormData(prev => ({ ...prev, [name]: checked }));
   };
@@ -248,6 +319,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         floor_number: Number(formData.floor_number),
         max_tenants: Number(formData.max_tenants),
         min_rental_period: Number(formData.min_rental_period),
+        latitude: formData.latitude ? Number(formData.latitude) : null,
+        longitude: formData.longitude ? Number(formData.longitude) : null,
       };
 
       let propertyId = property?.id;
@@ -304,7 +377,53 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title || ''} onChange={handleInputChange} required /></div>
               <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description || ''} onChange={handleInputChange} rows={3} /></div>
-              <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address || ''} onChange={handleInputChange} required /></div>
+              <div className="md:col-span-2">
+                <Label htmlFor="address">Address *</Label>
+                <div className="flex gap-2">
+                  <Input id="address" name="address" value={formData.address || ''} onChange={handleInputChange} required className="flex-1" />
+                  {/* Google Maps Geocoding is temporarily deactivated to avoid billing/API configuration issues */}
+                  {/* 
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGeocode}
+                    disabled={isLoading || !formData.address}
+                  >
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify Location"}
+                  </Button>
+                  */}
+                </div>
+                {/* 
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Click "Verify Location" to automatically find coordinates on the map.
+                </p>
+                */}
+              </div>
+
+              <div className="md:col-span-2">
+                <Label htmlFor="coordinatePaste">Map Coordinates (Paste "latitude, longitude" from Google Maps)</Label>
+                <Input
+                  id="coordinatePaste"
+                  placeholder="e.g. 15.877421, 108.328302"
+                  value={coordinatePaste}
+                  onChange={handleCoordinatePaste}
+                />
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Right-click on Google Maps to copy coordinates, then paste them here.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 md:col-span-1">
+                <div>
+                  <Label htmlFor="latitude">Latitude</Label>
+                  <Input id="latitude" name="latitude" type="number" step="any" value={formData.latitude || ''} onChange={handleInputChange} />
+                </div>
+                <div>
+                  <Label htmlFor="longitude">Longitude</Label>
+                  <Input id="longitude" name="longitude" type="number" step="any" value={formData.longitude || ''} onChange={handleInputChange} />
+                </div>
+              </div>
 
               {/* --- City, Area, and Ward Selection --- */}
               <div>
