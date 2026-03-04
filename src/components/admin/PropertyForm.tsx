@@ -54,58 +54,103 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
 
-  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>({
-    title: '',
-    description: '',
-    address: '',
-    city: 'Da Nang',
-    area: '', // State for the conceptual Area
-    ward: '', // State for the specific Ward
-    monthly_rent_vnd: 0,
-    deposit_vnd: 0,
-    size_sqm: 0,
-    bedrooms: 1,
-    bathrooms: 1,
-    floor_number: 0,
-    max_tenants: 0,
-    min_rental_period: 1, // Default to 1 month
-    status: 'available',
-    available_from: null,
-    is_serviced: false,
-    has_balcony: false,
-    has_pool: false,
-    has_gym: false,
-    has_tv: false,
-    has_kitchen: true,
-    is_airy: false,
-    is_bright: false,
-    has_parking: false, // For cars
-    has_moped_parking: false, // For mopeds
-    has_elevator: false,
-    is_furnished: true,
-    has_washing_machine: false,
-    has_air_conditioning: true,
-    is_pet_friendly: false,
-    is_beachfront: false, // New
-    is_riverfront: false, // New
-    wifi_speed: 'normal',
-    workspace_type: 'none',
-    notes_private: '',
-    is_featured: false,
-    latitude: null,
-    longitude: null,
+  const [formData, setFormData] = useState<Omit<PropertyInsert, 'id' | 'created_at'>>(() => {
+    if (property) {
+      return {
+        title: property.title,
+        description: property.description || '',
+        address: property.address || '',
+        city: (property.city as 'Da Nang' | 'Hoi An') || 'Da Nang',
+        area: (property.area as any) || '',
+        ward: (property.ward as string) || '',
+        monthly_rent_vnd: property.monthly_rent_vnd || 0,
+        deposit_vnd: property.deposit_vnd || 0,
+        size_sqm: property.size_sqm || 0,
+        bedrooms: property.bedrooms,
+        bathrooms: property.bathrooms,
+        floor_number: property.floor_number || 0,
+        max_tenants: property.max_tenants || 0,
+        min_rental_period: (property as any).min_rental_period || 1,
+        status: property.available_from ? 'available_from' : (property.status as any) || 'available',
+        available_from: property.available_from ? new Date(property.available_from).toISOString() : null,
+        is_serviced: property.is_serviced || false,
+        has_balcony: property.has_balcony || false,
+        has_pool: property.has_pool || false,
+        has_gym: property.has_gym || false,
+        has_tv: property.has_tv || false,
+        has_kitchen: property.has_kitchen || true,
+        is_airy: property.is_airy || false,
+        is_bright: property.is_bright || false,
+        has_parking: property.has_parking || false,
+        has_moped_parking: (property as any).has_moped_parking || false,
+        has_elevator: property.has_elevator || false,
+        is_furnished: property.is_furnished || true,
+        has_washing_machine: property.has_washing_machine || false,
+        has_air_conditioning: property.has_air_conditioning || true,
+        is_pet_friendly: property.is_pet_friendly || false,
+        is_beachfront: (property as any).is_beachfront || false,
+        is_riverfront: (property as any).is_riverfront || false,
+        wifi_speed: (property.wifi_speed as any) || 'normal',
+        workspace_type: (property.workspace_type as any) || 'none',
+        notes_private: property.notes_private || '',
+        is_featured: property.is_featured || false,
+        latitude: property.latitude || null,
+        longitude: property.longitude || null,
+      };
+    }
+    return {
+      title: '',
+      description: '',
+      address: '',
+      city: 'Da Nang',
+      area: '',
+      ward: '',
+      monthly_rent_vnd: 0,
+      deposit_vnd: 0,
+      size_sqm: 0,
+      bedrooms: 1,
+      bathrooms: 1,
+      floor_number: 0,
+      max_tenants: 0,
+      min_rental_period: 1,
+      status: 'available',
+      available_from: null,
+      is_serviced: false,
+      has_balcony: false,
+      has_pool: false,
+      has_gym: false,
+      has_tv: false,
+      has_kitchen: true,
+      is_airy: false,
+      is_bright: false,
+      has_parking: false,
+      has_moped_parking: false,
+      has_elevator: false,
+      is_furnished: true,
+      has_washing_machine: false,
+      has_air_conditioning: true,
+      is_pet_friendly: false,
+      is_beachfront: false,
+      is_riverfront: false,
+      wifi_speed: 'normal',
+      workspace_type: 'none',
+      notes_private: '',
+      is_featured: false,
+      latitude: null,
+      longitude: null,
+    };
   });
 
   useEffect(() => {
-    // This effect runs when the 'property' prop changes (i.e., when editing a property)
+    // This effect ensures state is synced if the 'property' prop actually changes
     if (property) {
       setFormData({
         title: property.title,
         description: property.description || '',
         address: property.address || '',
-        city: property.city as 'Da Nang' | 'Hoi An',
-        area: (property.area as any) || '', // Correctly loads the conceptual area from the 'area' column
-        ward: (property.ward as string) || '', // Correctly loads the specific ward from the 'ward' column
+        city: (property.city as 'Da Nang' | 'Hoi An') || 'Da Nang',
+        area: (property.area as any) || '',
+        ward: (property.ward as string) || '',
         monthly_rent_vnd: property.monthly_rent_vnd || 0,
         deposit_vnd: property.deposit_vnd || 0,
         size_sqm: property.size_sqm || 0,
@@ -164,17 +209,17 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
     }
     setFormData(newFormData);
   };
-  
+
   const handleDateChange = (date: Date | undefined) => {
     setFormData(prev => ({ ...prev, available_from: date ? date.toISOString() : null }));
   };
-  
+
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       setImageFiles(Array.from(e.target.files));
     }
   };
-  
+
   const uploadImages = async (propertyId: string) => {
     for (const [index, file] of imageFiles.entries()) {
       const fileExt = file.name.split('.').pop();
@@ -232,7 +277,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       setIsLoading(false);
     }
   };
-  
+
   let availableWards: string[] = [];
   if (formData.city === 'Da Nang') {
     availableWards = DA_NANG_WARDS;
@@ -260,7 +305,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               <div className="md:col-span-2"><Label htmlFor="title">Property Title *</Label><Input id="title" name="title" value={formData.title || ''} onChange={handleInputChange} required /></div>
               <div className="md:col-span-2"><Label htmlFor="description">Description</Label><Textarea id="description" name="description" value={formData.description || ''} onChange={handleInputChange} rows={3} /></div>
               <div className="md:col-span-2"><Label htmlFor="address">Address *</Label><Input id="address" name="address" value={formData.address || ''} onChange={handleInputChange} required /></div>
-              
+
               {/* --- City, Area, and Ward Selection --- */}
               <div>
                 <Label htmlFor="city">City *</Label>
@@ -283,7 +328,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
               </div>
               <div>
                 <Label htmlFor="ward">Ward</Label>
-                <Select name="ward" value={formData.ward || ''} onValueChange={(value) => handleSelectChange('ward', value)}>
+                <Select key={formData.city} name="ward" value={formData.ward || ''} onValueChange={(value) => handleSelectChange('ward', value)}>
                   <SelectTrigger><SelectValue placeholder="Select a ward" /></SelectTrigger>
                   <SelectContent>
                     {availableWards.map(ward => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}
@@ -291,11 +336,11 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 </Select>
               </div>
               {/* --- End Selection Section --- */}
-              
+
               <div><Label htmlFor="monthly_rent_vnd">Monthly Rent (VND) *</Label><Input id="monthly_rent_vnd" name="monthly_rent_vnd" type="number" value={formData.monthly_rent_vnd || ''} onChange={handleInputChange} required /></div>
               <div><Label htmlFor="deposit_vnd">Deposit (VND)</Label><Input id="deposit_vnd" name="deposit_vnd" type="number" value={formData.deposit_vnd || ''} onChange={handleInputChange} /></div>
-              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={String(formData.bedrooms)} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={String(formData.bathrooms)} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n>1?'s':''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="bedrooms">Bedrooms *</Label><Select name="bedrooms" value={String(formData.bedrooms)} onValueChange={(value) => handleSelectChange('bedrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1, 2, 3, 4, 5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bedroom{n > 1 ? 's' : ''}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="bathrooms">Bathrooms *</Label><Select name="bathrooms" value={String(formData.bathrooms)} onValueChange={(value) => handleSelectChange('bathrooms', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[1, 2, 3, 4, 5].map(n => <SelectItem key={n} value={n.toString()}>{n} Bathroom{n > 1 ? 's' : ''}</SelectItem>)}</SelectContent></Select></div>
               <div><Label htmlFor="size_sqm">Size (sq m)</Label><Input id="size_sqm" name="size_sqm" type="number" value={formData.size_sqm || ''} onChange={handleInputChange} /></div>
               <div><Label htmlFor="floor_number">Floor Number</Label><Input id="floor_number" name="floor_number" type="number" value={formData.floor_number || ''} onChange={handleInputChange} /></div>
               <div><Label htmlFor="max_tenants">Max Tenants</Label><Input id="max_tenants" name="max_tenants" type="number" value={formData.max_tenants || ''} onChange={handleInputChange} /></div>
@@ -322,29 +367,29 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 </div>
               )}
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                  <Label htmlFor="wifi_speed">WiFi Speed</Label>
-                  <Select name="wifi_speed" value={formData.wifi_speed || ''} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                          <SelectItem value="normal">Normal</SelectItem>
-                          <SelectItem value="fast">Fast</SelectItem>
-                          <SelectItem value="fiber">Fiber</SelectItem>
-                      </SelectContent>
-                  </Select>
+                <Label htmlFor="wifi_speed">WiFi Speed</Label>
+                <Select name="wifi_speed" value={formData.wifi_speed || ''} onValueChange={(value) => handleSelectChange('wifi_speed', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="fast">Fast</SelectItem>
+                    <SelectItem value="fiber">Fiber</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div>
-                  <Label htmlFor="workspace_type">Workspace</Label>
-                  <Select name="workspace_type" value={formData.workspace_type || ''} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                          <SelectItem value="none">None</SelectItem>
-                          <SelectItem value="simple_desk">Simple Desk</SelectItem>
-                          <SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem>
-                      </SelectContent>
-                  </Select>
+                <Label htmlFor="workspace_type">Workspace</Label>
+                <Select name="workspace_type" value={formData.workspace_type || ''} onValueChange={(value) => handleSelectChange('workspace_type', value)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="simple_desk">Simple Desk</SelectItem>
+                    <SelectItem value="ergonomic_setup">Ergonomic Setup</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -389,8 +434,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
 
       {property && (
         <PropertyImageManager isOpen={showImageManager} onClose={() => setShowImageManager(false)} propertyId={property.id} images={existingImages} onImagesUpdate={() => {
-            setShowImageManager(false);
-            onSuccess();
+          setShowImageManager(false);
+          onSuccess();
         }} />
       )}
     </div>

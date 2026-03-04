@@ -122,7 +122,7 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
             <div className="flex items-center space-x-4 text-sm text-muted-foreground">
               <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms}</span></div>
               <div className="flex items-center space-x-1"><Bath className="w-4 h-4" /><span>{property.bathrooms}</span></div>
-              {property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
+              {!!property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
             </div>
             <div className="flex flex-wrap gap-2">
               {getAmenities().map((amenity, index) => (

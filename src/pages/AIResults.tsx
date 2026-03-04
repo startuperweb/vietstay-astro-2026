@@ -3,11 +3,12 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ArrowLeft, Sparkles, Info, X, SearchX } from 'lucide-react';
+import { Loader2, ArrowLeft, Sparkles, Info, X, SearchX, Map as MapIcon, LayoutGrid } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import PropertyCard from '@/components/PropertyCard';
 import PropertySearch, { SearchFilters } from '@/components/PropertySearch';
+import ResultsMap from '@/components/ResultsMap';
 import { usePropertySearch } from '@/hooks/usePropertySearch';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -89,8 +90,20 @@ const AIResults = () => {
   const [originalQuery, setOriginalQuery] = useState<string>('');
   const [isAiMode, setIsAiMode] = useState(true);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
+  const [isMapView, setIsMapView] = useState(false);
   const [totalResults, setTotalResults] = useState<number | null>(null);
   const [aiReasoning, setAiReasoning] = useState<{ perfect_match_count: number; summary: string } | null>(null);
+
+  // Handle custom event from map popups
+  useEffect(() => {
+    const handleViewProperty = (e: any) => {
+      const propertyId = e.detail;
+      navigate(`/property/${propertyId}`);
+    };
+
+    window.addEventListener('viewProperty', handleViewProperty);
+    return () => window.removeEventListener('viewProperty', handleViewProperty);
+  }, [navigate]);
 
   useEffect(() => {
     console.log("Current AI Reasoning State:", aiReasoning);
@@ -163,7 +176,12 @@ const AIResults = () => {
     } catch (err: any) {
       console.error("Full AI Search Error:", err);
       const errorMessage = err.context?.error_message || err.message || 'An unexpected error occurred during the AI search.';
-      toast.error("AI Search Failed", { description: errorMessage });
+      const errorDetail = err.details || err.hint || '';
+
+      toast.error("AI Search Failed", {
+        description: `${errorMessage}${errorDetail ? ` (${errorDetail})` : ''}. Please try refining your query or check back soon.`,
+        duration: 8000
+      });
       return { properties: [], understanding: '', filters: {} };
     } finally {
       setIsSearching(false);
@@ -486,13 +504,36 @@ const AIResults = () => {
           </div>
 
           <div className="max-w-6xl mx-auto">
-            {!displayLoading && totalResults !== null && (
-              <div className="mb-6 text-center">
-                <p className="text-lg text-muted-foreground">
+            <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+              {!displayLoading && totalResults !== null && (
+                <p className="text-lg text-muted-foreground order-2 sm:order-1">
                   Found <span className="font-bold text-foreground">{totalResults}</span> matching properties.
                 </p>
-              </div>
-            )}
+              )}
+
+              {!displayLoading && displayProperties.length > 0 && (
+                <div className="flex items-center bg-muted/50 p-1 rounded-lg border border-border order-1 sm:order-2">
+                  <Button
+                    variant={isMapView ? "ghost" : "secondary"}
+                    size="sm"
+                    onClick={() => setIsMapView(false)}
+                    className="flex items-center gap-2 h-8"
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                    Grid
+                  </Button>
+                  <Button
+                    variant={isMapView ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={() => setIsMapView(true)}
+                    className="flex items-center gap-2 h-8"
+                  >
+                    <MapIcon className="w-4 h-4" />
+                    Map
+                  </Button>
+                </div>
+              )}
+            </div>
             {displayLoading ? (
               <div className="text-center py-12"><Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" /><p className="text-muted-foreground">Loading properties...</p></div>
             ) : displayProperties.length === 0 ? (
@@ -514,6 +555,16 @@ const AIResults = () => {
                   </ul>
                 </div>
                 <Button variant="outline" className="mt-6 border-[#C5A065]/50 hover:bg-[#C5A065]/10" onClick={() => handleNewSearch()}>Start a New Search</Button>
+              </div>
+            ) : isMapView ? (
+              <div className="w-full h-[600px] animate-fade-in">
+                <ResultsMap
+                  properties={displayProperties.map((prop, index) => ({
+                    ...prop,
+                    isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count
+                  }))}
+                  onMarkerClick={(id) => console.log("Marker clicked:", id)}
+                />
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

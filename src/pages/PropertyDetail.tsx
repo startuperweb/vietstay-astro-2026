@@ -297,9 +297,9 @@ const PropertyDetail = () => {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="flex items-center space-x-2"><Bed className="w-5 h-5 text-muted-foreground" /><span>{property.bedrooms} {property.bedrooms === 1 ? 'Bedroom' : 'Bedrooms'}</span></div>
                   <div className="flex items-center space-x-2"><Bath className="w-5 h-5 text-muted-foreground" /><span>{property.bathrooms} {property.bathrooms === 1 ? 'Bathroom' : 'Bathrooms'}</span></div>
-                  {property.size_sqm && <div className="flex items-center space-x-2"><Square className="w-5 h-5 text-muted-foreground" /><span>{property.size_sqm} m²</span></div>}
-                  {property.floor_number && <div className="flex items-center space-x-2"><Building className="w-5 h-5 text-muted-foreground" /><span>Floor {property.floor_number}</span></div>}
-                  {property.max_tenants && <div className="flex items-center space-x-2"><Users className="w-5 h-5 text-muted-foreground" /><span>Max {property.max_tenants} Tenants</span></div>}
+                  {!!property.size_sqm && <div className="flex items-center space-x-2"><Square className="w-5 h-5 text-muted-foreground" /><span>{property.size_sqm} m²</span></div>}
+                  {!!property.floor_number && <div className="flex items-center space-x-2"><Building className="w-5 h-5 text-muted-foreground" /><span>Floor {property.floor_number}</span></div>}
+                  {!!property.max_tenants && <div className="flex items-center space-x-2"><Users className="w-5 h-5 text-muted-foreground" /><span>Max {property.max_tenants} Tenants</span></div>}
                 </div>
                 {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>
@@ -326,7 +326,7 @@ const PropertyDetail = () => {
               <CardContent className="p-6">
                 <div className="text-center mb-6">
                   <div className="text-3xl font-bold text-primary">{property.monthly_rent_vnd.toLocaleString('vi-VN')} VND</div>
-                  {property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
+                  {!!property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
                 </div>
                 <div className="space-y-3">
                   <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" size="lg" onClick={() => handleActionClick('booking')}>
