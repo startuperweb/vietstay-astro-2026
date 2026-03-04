@@ -12,10 +12,3 @@ BEGIN
     WHERE id = property_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- 2. Fix Hoi An property location (Move it out of the water)
--- This moves 45 Tran Phu to its real land coordinates
-UPDATE properties
-SET latitude = 15.877421,
-    longitude = 108.328302
-WHERE title = 'Charming Hoi An Townhouse with Tropical Garden';
