@@ -418,4 +418,59 @@ serve(async (req) => {
   - "serviced apartment", "serviced" -> "is_serviced"
   - "pet-friendly" -> "is_pet_friendly"
   - "pool" -> "has_pool"
-  - "gym" -> "has_gym
+  - "gym" -> "has_gym"
+  - "washing machine" -> "has_washing_machine"
+  // ... (Full mapping)
+  - "quiet" -> "location_keywords": ["quiet"]
+
+  Output format MUST be a valid JSON object matching the parameters above. Do not include markdown formatting.\`;
+
+    // ... AI API call logic
+  } catch (error) {
+    // ... error handling
+  }
+});
+```
+
+---
+
+## 4. Map Interface and State Preservation Defaults
+
+This section details issues related to embedding and managing the interactive map (Leaflet) within the React frontend, particularly focusing on retaining user context during navigation.
+
+### Issue 1: Automated Geocoding Overuse and Errors
+
+*   **Issue:** The "Verify Location" button in the admin property form relied on a Google Maps Geocoding integration that frequently failed due to API limitations or improper key configuration, blocking admins from adding properties.
+*   **Error:** HTTP 400 (Bad Request) from the `geocode-address` Edge Function.
+*   **Fix:** We pivoted to a more robust, manual approach. We introduced a "Map Coordinates" input field that parses a pasted string (\`"latitude, longitude"\`) copied directly from Google Maps. The automated "Verify Location" button was gracefully deactivated (commented out) to prevent further unnecessary API calls and errors, while keeping the logic intact for potential future reinstatement.
+
+### Issue 2: Map State Reset on Navigation
+
+*   **Issue:** When a user searched for properties, switched to the "Map" view, zoomed in on a specific area, and then clicked "View Details" to see a property, clicking the browser's "Back" button resulted in a deeply frustrating experience: the app defaulted back to the "Grid" view and completely reset the map's zoom and center coordinates.
+*   **Fix:** We implemented a comprehensive state preservation mechanism utilizing browser `sessionStorage` (an extension of the existing search caching logic).
+    1.  **ResultsMap.tsx Updates:** We added `initialCenter`, `initialZoom`, and an `onMapChange` prop. We bound a listener to the Leaflet map's `moveend` event to capture and bubble up the latest pan/zoom coordinates. Crucially, we added a condition `if (... && !initialCenter && !initialZoom)` before calling `fitBounds()`, preventing the automatic map centering from overriding the user's restored manual position.
+    2.  **AIResults.tsx Updates:** We introduced a React state for `mapState` and a helper `updateSearchCache()`. Every time the user toggles the view mode or pans/zooms the map, these values are written into the active `sessionStorage` cache entry. When the component mounts (e.g., after hitting "Back"), it reads this cache and initializes the map perfectly to the user's previous context.
+
+---
+
+## 5. Database Consistency and Missing RPCs
+
+### Issue 1: Missing `increment_view_count` Function
+
+*   **Issue:** When navigating to the Property Detail page, the console threw a 404/500 Supabase error because the frontend was attempting to call `supabase.rpc('increment_view_count')`, which did not exist on the remote database.
+*   **Fix:** We created a consolidated SQL script (`final-backend-fix.sql`) and executed it in the Supabase SQL Editor. This script included:
+    ```sql
+    -- 1. Ensure the column exists
+    ALTER TABLE properties ADD COLUMN IF NOT EXISTS views_count INTEGER DEFAULT 0;
+
+    -- 2. Create the RPC function
+    CREATE OR REPLACE FUNCTION increment_view_count(property_uuid UUID)
+    RETURNS void AS $$
+    BEGIN
+      UPDATE properties
+      SET views_count = COALESCE(views_count, 0) + 1
+      WHERE id = property_uuid;
+    END;
+    $$ LANGUAGE plpgsql;
+    ```
+    *Important Note:* Initial attempts to run this failed with \`ERROR: 42P13: cannot change name of input parameter "property_uuid"\`. This occurs if the function signature changes (e.g., you change the parameter name from `property_id` to `property_uuid`). The solution is to explicitly `DROP FUNCTION increment_view_count(uuid);` before trying to `CREATE OR REPLACE` it with the new signature.

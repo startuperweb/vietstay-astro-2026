@@ -30,9 +30,12 @@ interface ResultsMapProps {
   properties: Property[];
   onMarkerClick?: (id: string) => void;
   className?: string;
+  initialCenter?: [number, number];
+  initialZoom?: number;
+  onMapChange?: (center: [number, number], zoom: number) => void;
 }
 
-const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, className }) => {
+const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, className, initialCenter, initialZoom, onMapChange }) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<L.Map | null>(null);
   const markerClusterGroup = useRef<any>(null);
@@ -42,8 +45,8 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
 
     // Initialize map
     mapInstance.current = L.map(mapRef.current, {
-      center: [16.0544, 108.2022], // Da Nang center
-      zoom: 12,
+      center: initialCenter || [16.0544, 108.2022], // Da Nang center as fallback
+      zoom: initialZoom || 12,
       scrollWheelZoom: true,
     });
 
@@ -62,6 +65,15 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
     });
 
     mapInstance.current.addLayer(markerClusterGroup.current);
+
+    // Setup map change listener
+    mapInstance.current.on('moveend', () => {
+      if (mapInstance.current && onMapChange) {
+        const center = mapInstance.current.getCenter();
+        const zoom = mapInstance.current.getZoom();
+        onMapChange([center.lat, center.lng], zoom);
+      }
+    });
 
     return () => {
       if (mapInstance.current) {
@@ -155,12 +167,13 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
       }
     });
 
-    // Fit bounds if we have markers
-    if (hasValidCoords && mapInstance.current) {
+    // Fit bounds if we have markers AND we don't have an initial saved state
+    // This allows the map to restore to the exact view the user had before clicking a property
+    if (hasValidCoords && mapInstance.current && !initialCenter && !initialZoom) {
       mapInstance.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
     }
 
-  }, [properties, onMarkerClick]);
+  }, [properties, onMarkerClick, initialCenter, initialZoom]);
 
   return (
     <div className={cn("w-full h-full rounded-xl overflow-hidden border border-border shadow-md relative z-0", className)}>

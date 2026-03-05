@@ -91,8 +91,35 @@ const AIResults = () => {
   const [isAiMode, setIsAiMode] = useState(true);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
   const [isMapView, setIsMapView] = useState(false);
+  const [mapState, setMapState] = useState<{ center: [number, number], zoom: number } | null>(null);
   const [totalResults, setTotalResults] = useState<number | null>(null);
   const [aiReasoning, setAiReasoning] = useState<{ perfect_match_count: number; summary: string } | null>(null);
+
+  const updateSearchCache = useCallback((updates: any) => {
+    const searchId = searchParams.get('searchId');
+    if (!searchId) return;
+    const cacheKey = `search_${searchId}`;
+    const cachedDataStr = sessionStorage.getItem(cacheKey);
+    if (cachedDataStr) {
+      try {
+        const cachedData = JSON.parse(cachedDataStr);
+        const newData = { ...cachedData, ...updates };
+        sessionStorage.setItem(cacheKey, JSON.stringify(newData));
+      } catch (e) {
+        console.error("Failed to update cache", e);
+      }
+    }
+  }, [searchParams]);
+
+  const toggleMapView = (view: boolean) => {
+    setIsMapView(view);
+    updateSearchCache({ isMapView: view });
+  };
+
+  const handleMapChange = useCallback((center: [number, number], zoom: number) => {
+    setMapState({ center, zoom });
+    updateSearchCache({ mapCenter: center, mapZoom: zoom });
+  }, [updateSearchCache]);
 
   // Handle custom event from map popups
   useEffect(() => {
@@ -188,7 +215,7 @@ const AIResults = () => {
     }
   }, [augmentPropertiesWithFavorites]);
 
-  const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string, reasoning?: any) => {
+  const handleSearchWithCache = useCallback((query: string, type: 'ai' | 'manual', filters?: SearchFilters, searchResults?: any[], understanding?: string, reasoning?: any, viewState?: { isMapView?: boolean, mapCenter?: [number, number], mapZoom?: number }) => {
     const newParams = new URLSearchParams(searchParams.toString());
     const searchId = crypto.randomUUID();
 
@@ -200,7 +227,8 @@ const AIResults = () => {
         results: searchResults,
         understanding,
         reasoning: reasoning || aiReasoning,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        ...(viewState || {})
       };
       sessionStorage.setItem(`search_${searchId}`, JSON.stringify(cacheData));
 
@@ -218,7 +246,8 @@ const AIResults = () => {
   const handleManualSearch = (filters: SearchFilters) => {
     setAiExtractedFilters(filters);
     searchProperties(filters).then(searchResults => {
-      handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding);
+      setMapState(null); // Reset bounds
+      handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding, undefined, { isMapView });
       if (isAiMode) setAiProperties(searchResults);
       showResultToast(searchResults.length);
     });
@@ -270,6 +299,8 @@ const AIResults = () => {
           if (cachedData.understanding) setAiUnderstanding(cachedData.understanding);
           if (cachedData.filters) setAiExtractedFilters(cachedData.filters);
           if (cachedData.reasoning) setAiReasoning(cachedData.reasoning);
+          if (cachedData.isMapView !== undefined) setIsMapView(cachedData.isMapView);
+          if (cachedData.mapCenter) setMapState({ center: cachedData.mapCenter, zoom: cachedData.mapZoom });
 
           return;
         } catch (e) {
@@ -293,7 +324,7 @@ const AIResults = () => {
         performAISearch(query).then(({ properties, understanding, reasoning }) => {
           setTotalResults(properties.length);
           showResultToast(properties.length);
-          handleSearchWithCache(query, 'ai', undefined, properties, understanding, reasoning);
+          handleSearchWithCache(query, 'ai', undefined, properties, understanding, reasoning, { isMapView });
         });
       } else {
         const filters: SearchFilters = {
@@ -319,7 +350,7 @@ const AIResults = () => {
         searchProperties(filters).then(searchResults => {
           setTotalResults(searchResults.length);
           showResultToast(searchResults.length);
-          handleSearchWithCache(query, 'manual', filters, searchResults);
+          handleSearchWithCache(query, 'manual', filters, searchResults, undefined, undefined, { isMapView });
         });
       }
     }
@@ -330,7 +361,8 @@ const AIResults = () => {
     const combinedQuery = `${originalQuery} ${refineQuery}`;
     const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning);
+    setMapState(null); // Reset bounds
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
     setRefineQuery('');
   };
 
@@ -338,7 +370,8 @@ const AIResults = () => {
     if (!refineQuery.trim()) return;
     const { properties, understanding, reasoning } = await performAISearch(refineQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding, reasoning);
+    setMapState(null); // Reset bounds
+    handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
     setRefineQuery('');
   };
 
@@ -346,7 +379,8 @@ const AIResults = () => {
     const combinedQuery = `${originalQuery} ${suggestion}`;
     const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
     showResultToast(properties.length);
-    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning);
+    setMapState(null); // Reset bounds
+    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
   };
 
   const displayProperties = isAiMode ? aiProperties : manualProperties;
@@ -516,7 +550,7 @@ const AIResults = () => {
                   <Button
                     variant={isMapView ? "ghost" : "secondary"}
                     size="sm"
-                    onClick={() => setIsMapView(false)}
+                    onClick={() => toggleMapView(false)}
                     className="flex items-center gap-2 h-8"
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -525,7 +559,7 @@ const AIResults = () => {
                   <Button
                     variant={isMapView ? "secondary" : "ghost"}
                     size="sm"
-                    onClick={() => setIsMapView(true)}
+                    onClick={() => toggleMapView(true)}
                     className="flex items-center gap-2 h-8"
                   >
                     <MapIcon className="w-4 h-4" />
@@ -564,6 +598,9 @@ const AIResults = () => {
                     isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count
                   }))}
                   onMarkerClick={(id) => console.log("Marker clicked:", id)}
+                  initialCenter={mapState?.center}
+                  initialZoom={mapState?.zoom}
+                  onMapChange={handleMapChange}
                 />
               </div>
             ) : (

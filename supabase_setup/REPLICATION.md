@@ -1,35 +1,62 @@
 # Supabase Backend Replication Guide
 
-Use this guide to recreate the entire "Danang Dream Rentals" backend in a new Supabase project.
+Follow this guide to recreate the "Danang Dream Rentals" backend in a new Supabase project.
 
 ## Prerequisites
 - A new [Supabase Project](https://supabase.com)
-- Standard Supabase schema settings (Public schema enabled)
+- [Supabase CLI](https://supabase.com/docs/guides/cli) installed and linked to your project
+- Google Cloud Project with the following APIs enabled:
+    - **Generative AI API** (for Gemini search/chat)
+    - **Geocoding API** (optional, for automated map pinning)
 
-## Step 1: Initialize Database Schema
-1. Open your project on the **Supabase Dashboard**.
-2. Go to the **SQL Editor** in the left sidebar.
-3. Click **"New query"**.
-4. Copy the entire contents of [complete_setup.sql](./complete_setup.sql) and paste them into the editor.
-5. Click **"Run"**.
-   - This will create all enums, tables (profiles, properties, inquiries, etc.), RLS policies, and core search functions.
+## Step 1: Database Schema
+1.  **Run Migrations**: If you have the repo locally, simply run:
+    ```bash
+    supabase db push
+    ```
+    This will apply all migrations in `supabase/migrations/` sequentially.
+2.  **SQL Editor (Manual)**: Alternatively, run the latest combined SQL scripts in the Supabase SQL Editor to sets up tables (`properties`, `property_images`, `user_favorites`, `viewings`) and functions (`search_properties`, `increment_view_count`).
 
-## Step 2: Seed Initial Data
-1. Create another **New query** in the SQL Editor.
-2. Copy the contents of [seed_data.sql](./seed_data.sql) and paste them into the editor.
-3. Click **"Run"**.
-   - This will populate your database with 20+ properties, including the fixed images and optimized search content.
+## Step 2: Edge Functions Setup
+We use 4 main Edge Functions for AI and Geocoding:
 
-## Step 3: Configure Storage
-1. Go to **Storage** in the left sidebar.
-2. Create a new bucket named `property-images`.
-3. Set the bucket to **"Public"**.
-   - *Note: Our seed data currently references local `/images/properties/` paths for a local dev server. For a cloud deployment, you should upload your assets here and update the `property_images` table URLs.*
+1.  **AI Search**: `natural-language-search`
+2.  **AI Chat**: `ai-chat`
+3.  **Manual Geocoding**: `geocode-address`
+4.  **Batch Geocoding**: `batch-geocode`
+
+### Configure Secrets
+Run these commands to set up the necessary API keys in Supabase:
+```bash
+# For Gemini AI and Geocoding
+supabase secrets set GOOGLE_API_KEY=your_google_api_key
+
+# For internal Supabase access within functions
+supabase secrets set SUPABASE_URL=your_project_url
+supabase secrets set SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+```
+
+### Deploy Functions
+```bash
+supabase functions deploy natural-language-search --no-verify-jwt
+supabase functions deploy ai-chat --no-verify-jwt
+supabase functions deploy geocode-address --no-verify-jwt
+supabase functions deploy batch-geocode --no-verify-jwt
+```
+
+## Step 3: Storage
+1.  Go to **Storage** in the Supabase Dashboard.
+2.  Create a public bucket named `property-images`.
+3.  Add the following RLS policy to allow public reads and authenticated uploads:
+    - **SELECT**: `true` (public)
+    - **INSERT**: `authenticated` users only.
 
 ## Step 4: Environment Variables
-Ensure your frontend `.env` file is updated with the new project's credentials:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+Update your `.env` file with the new project details:
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
 
 ---
-**Tip:** If you are developing locally with the Supabase CLI, you can simply place these files in your `supabase/` directory (renaming `complete_setup.sql` as a migration) and run `supabase db reset`.
+**Note:** For first-time setups, you may want to run `batch-geocode` once after seeding data to populate the map coordinates if you aren't using the manual entry method.
