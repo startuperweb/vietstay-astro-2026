@@ -1,3 +1,30 @@
+# RECENT FIXES & IMPROVEMENTS
+
+## [2026-03-06] AI Search: City Limit Restriction for Generic Queries
+- **Issue**: Search suggestions like "City center locations" were restricted to Da Nang results only.
+- **Root Cause**: The AI model (Gemini) was inferring "Da Nang" from the word "City" in the prompt due to training bias.
+- **Fix**: Updated `natural-language-search` system prompt to strictly require explicit city names ("Da Nang" or "Hoi An") before applying a city filter. Defaulted to "All Cities" for generic queries.
+- **Verification**: Verified that "City center locations" now returns properties from all cities.
+
+## [2026-03-04] UX: Map State Persistence
+- **Issue**: Map view, zoom level, and center coordinates were reset when navigating back from property details.
+- **Fix**: Implemented `sessionStorage` caching in `AIResults.tsx` to preserve `viewMode`, `mapZoom`, and `mapCenter`.
+- **Result**: Seamless navigation between results and property details without losing map context.
+
+## [2026-03-02] Database: RPC Ambiguity Fix
+- **Issue**: `search_properties` function failed on remote Supabase with "p_city is ambiguous" error.
+- **Fix**: Updated the SQL function to use explicit table aliases (`p.city`) and distinctive parameter names (`p_city`) to resolve scoping conflicts.
+
+## [2026-03-06] Database: Stabilizing Hotfixes for Schema Drift
+- **Issue**: Site returned HTTP 400 and 406 errors on property details and admin saving.
+- **Root Cause**: The frontend was attempting to use a new `video_url` column and a `user_favorites.id` column that were not correctly applied or represented in the remote database/types due to migration drift.
+- **Fix**: 
+    1. Temporarily excluded `video_url` from the `PropertyForm` save payload.
+    2. Updated `PropertyDetail` to query `property_id` instead of `id` for favorites check.
+- **Status**: Site is stabilized. Full video walkthrough deployment is pending resolution of database migration drift.
+
+---
+
 # Debugging Supabase Function Payload Issues
 
 This document outlines a common issue encountered when sending data to Supabase Edge Functions from a frontend application and the corresponding fix.
@@ -119,7 +146,7 @@ This was a major focus, transforming a non-functional search into an intelligent
     4.  **Database Query Inefficiency:** Broad keyword searches without specific filters caused database timeouts.
     5.  **Frontend Display Issues:** The `AIResults.tsx` page was not correctly displaying the AI's `understanding` message or handling its loading states.
 *   **Fixes Implemented:**
-    1.  **AI Model Update:** The `supabase/functions/natural-language-search/index.ts` function was updated to consistently use the supported **`gemini-2.5-flash-lite`** model.
+    1.  **AI Model Update:** The `supabase/functions/natural-language-search/index.ts` function was updated to consistently use the supported **`gemini-flash-lite-latest`** model.
     2.  **Robust Payload Handling:** The `natural-language-search` function was made resilient to varying frontend payload structures, specifically to correctly extract `message` and `propertyIds` (for refinement) from the incoming `requestBody`.
     3.  **Intelligent AI Prompt Engineering:** The `systemPrompt` in `natural-language-search/index.ts` was significantly refined:
         *   **Strict City Priority:** Explicitly instructs the AI to use `city` as a primary, non-negotiable filter.

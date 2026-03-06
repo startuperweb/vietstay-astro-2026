@@ -97,6 +97,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_featured: property.is_featured || false,
         latitude: property.latitude || null,
         longitude: property.longitude || null,
+        video_url: (property as any).video_url || '',
       };
     }
     return {
@@ -139,7 +140,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       is_featured: false,
       latitude: null,
       longitude: null,
-    };
+      video_url: '',
+    } as any;
   });
 
   useEffect(() => {
@@ -185,7 +187,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         is_featured: property.is_featured || false,
         latitude: property.latitude || null,
         longitude: property.longitude || null,
-      });
+        video_url: (property as any).video_url || '',
+      } as any);
       setExistingImages(property.property_images || []);
     }
   }, [property]);
@@ -542,6 +545,20 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                 <div className="mt-4"><Label htmlFor="images" className="relative cursor-pointer"><span className="text-primary hover:text-primary/80">Upload new images</span><Input id="images" type="file" multiple accept="image/*" className="sr-only" onChange={handleImageFileChange} /></Label><p className="text-xs text-muted-foreground mt-1">PNG, JPG up to 5MB each.</p></div>
                 {imageFiles.length > 0 && <div className="mt-2 text-sm text-green-600">{imageFiles.length} new image(s) selected</div>}
               </div>
+            </div>
+
+            <div>
+              <Label htmlFor="video_url">Video Walkthrough URL (YouTube, Vimeo, etc.)</Label>
+              <Input
+                id="video_url"
+                name="video_url"
+                placeholder="https://www.youtube.com/watch?v=..."
+                value={(formData as any).video_url || ''}
+                onChange={handleInputChange}
+              />
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Paste a link to a video walkthrough of the property.
+              </p>
             </div>
 
             <div><Label htmlFor="notes_private">Private Notes (Admin Only)</Label><Textarea id="notes_private" name="notes_private" value={formData.notes_private || ''} onChange={handleInputChange} rows={3} /></div>

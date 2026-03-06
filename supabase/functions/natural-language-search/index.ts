@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 import { format } from "https://deno.land/std@0.168.0/datetime/mod.ts";
 import { corsHeaders } from "./cors.ts";
 import type { Database } from "./database.types.ts";
+// Force deployment with updated model identifier: gemini-flash-lite-latest
 
 type Property = Database["public"]["Functions"]["search_properties"]["Returns"][number];
 
@@ -42,9 +43,9 @@ serve(async (req: Request) => {
   Filter Parameters:
   - p_query: string. ***STRICTLY FOR PROPER NOUNS ONLY***. Use this ONLY for specific Building Names (e.g., 'Hiyori', 'Monarchy', 'Azura', 'FHome'), Specific Streets (e.g., 'An Thuong', 'Le Quang Dao'), or Famous Landmarks (e.g., 'Dragon Bridge', 'My Khe Beach'). **NEVER** put adjectives or general nouns here.
   - p_city: string ('Da Nang', 'Hoi An', or 'All Cities'). 
-      * IF the query mentions BOTH "Da Nang" AND "Hoi An", you MUST set this to "All Cities".
-      * IF the query mentions NO city, set this to "All Cities".
-      * ONLY set to "Da Nang" or "Hoi An" if the user explicitly asks for ONE city.
+      * IF the query mentions BOTH EXPLICIT NAMES "Da Nang" AND "Hoi An", you MUST set this to "All Cities".
+      * IF the query mentions NO city, you MUST set this to "All Cities". Do not assume a city based on words like 'city'.
+      * ONLY set to "Da Nang" or "Hoi An" if the user explicitly types the exact name "Da Nang" (or "Danang") or "Hoi An".
   - p_area: string ('Beach Side', 'City Side', 'Country Side').
       * "Near the beach", "Close to beach", "Beach area" -> "Beach Side"
       * "Near the river", "Close to river", "River area" -> "City Side"
@@ -82,6 +83,7 @@ serve(async (req: Request) => {
 
   Example Output:
   - User: "The most luxurious apartments you have" -> {"filters": {"p_min_price": 25000000, "p_query": ""}}
+  - User: "City center locations" -> {"filters": {"p_city": "All Cities", "p_area": "City Side"}}
   - User: "quiet and peaceful area with luxurious standard" -> {"filters": {"p_min_price": 20000000, "p_query": ""}} (No "quiet" in p_query!)
   - User: "2 bedroom in Monarchy" -> {"filters": {"p_min_bedrooms": 2, "p_query": "Monarchy"}}
   - User: "apartments in Da Nang and Hoi An" -> {"filters": {"p_city": "All Cities"}}
@@ -93,7 +95,7 @@ serve(async (req: Request) => {
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
     const aiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -228,7 +230,7 @@ Final Output: Return a JSON object with:
       console.log(`Sending ${properties.length} properties for re-ranking...`);
 
       const rerankResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

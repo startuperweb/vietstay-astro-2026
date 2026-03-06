@@ -77,7 +77,7 @@ serve(async (req: Request) => {
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
     const aiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -105,11 +105,11 @@ serve(async (req: Request) => {
 
     let parsedResponse;
     try {
-        const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
-        parsedResponse = JSON.parse(extracted);
+      const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
+      parsedResponse = JSON.parse(extracted);
     } catch (_e) {
-        console.error("Failed to parse AI JSON response:", jsonResponse);
-        throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
+      console.error("Failed to parse AI JSON response:", jsonResponse);
+      throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
     }
 
     const filters = parsedResponse.filters || {};
@@ -138,18 +138,17 @@ serve(async (req: Request) => {
 User Query: "${message}"
 
 Properties:
-${
-          JSON.stringify(
-            properties.map((p: Property) => ({
-              id: p.id,
-              title: p.title,
-              description: p.description?.substring(0, 1000),
-              // Include structured data for better ranking
-              bedrooms: p.bedrooms,
-              monthly_rent_vnd: p.monthly_rent_vnd,
-              is_pet_friendly: p.is_pet_friendly
-            })),
-          )
+${JSON.stringify(
+          properties.map((p: Property) => ({
+            id: p.id,
+            title: p.title,
+            description: p.description?.substring(0, 1000),
+            // Include structured data for better ranking
+            bedrooms: p.bedrooms,
+            monthly_rent_vnd: p.monthly_rent_vnd,
+            is_pet_friendly: p.is_pet_friendly
+          })),
+        )
         }
 
 Instructions:
@@ -162,7 +161,7 @@ Instructions:
 Response:`;
 
       const rerankResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

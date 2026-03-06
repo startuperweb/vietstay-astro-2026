@@ -6,7 +6,7 @@ This document outlines the specific AI models to be used in this project. This i
 
 The only model to be used for all Google Generative AI API calls in this project is:
 
-**`gemini-2.5-flash-lite`**
+**`gemini-flash-lite-latest`**
 
 ### Rationale:
 
@@ -18,7 +18,7 @@ All `fetch` calls to `https://generativelanguage.googleapis.com` within any Supa
 
 **Correct Example:**
 ```typescript
-const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`, {
+const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`, {
   // ...
 });
 ```

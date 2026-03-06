@@ -93,7 +93,7 @@ serve(async (req: Request) => {
         const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
         const aiResponse = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
             {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -222,7 +222,7 @@ Ranking Instructions:
 Final Output: Return ONLY a valid JSON array of property IDs in the new order.`;
 
             const rerankResponse = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_API_KEY}`,
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },

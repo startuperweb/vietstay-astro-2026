@@ -1,0 +1,1 @@
+ALTER TABLE public.properties ADD COLUMN is_pet_friendly BOOLEAN DEFAULT FALSE;

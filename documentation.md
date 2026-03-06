@@ -16,8 +16,9 @@ Danang Dream Rentals is a premium property rental platform specializing in Da Na
 ### AI-Powered Search
 -   **How it works**: Users enter queries like "2-bedroom apartment with a pool." The backend Edge Function uses Gemini to translate this into structured database filters.
 -   **Two-Pass System**:
-    1.  **Filter Extraction**: Converts text to structured data (City, Bedrooms, Amenities).
-    2.  **Qualitative Re-ranking**: Gemini reads the text descriptions of matches to prioritize qualitative requests (e.g., "bright," "modern").
+-   **Filter Extraction**: Converts text to structured data (City, Bedrooms, Amenities).
+    -   **City Filtering**: Strict city matching is now enforced. The AI will only filter for "Da Nang" or "Hoi An" if explicitly mentioned. Generic location words (e.g., "city," "center") will correctly return results from all cities.
+    -   **Qualitative Re-ranking**: Gemini reads the text descriptions of matches to prioritize qualitative requests (e.g., "bright," "modern").
 -   **Location**: `supabase/functions/natural-language-search/`
 
 ### Interactive Map
@@ -28,6 +29,7 @@ Danang Dream Rentals is a premium property rental platform specializing in Da Na
 
 ### Admin Dashboard
 -   **Property Management**: Admins can Create, Read, Update, and Delete properties.
+-   **Video Walkthroughs**: Admins can add a YouTube or Vimeo link to the "Video Walkthrough URL" field. This video is embedded directly on the property details page for users.
 -   **Coordinate Management**: Admins copy `latitude, longitude` from Google Maps and paste them into the "Map Coordinates" field for instant pinpointing.
 -   **Image Uploads**: Integrated with Supabase Storage. Images are resized and alt-text is generated automatically.
 -   **Inquiry Portal**: Admins can track messages sent by users for each property.

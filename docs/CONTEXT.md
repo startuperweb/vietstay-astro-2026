@@ -163,7 +163,7 @@ Here is a breakdown for my AI coding agent, using my chosen stack.
 
 `app_settings` (For AI model flexibility)
 - `key` (text, primary key, e.g., 'llm_model_name')
-- `value` (text, e.g., 'gemini-2.5-flash-lite')
+- `value` (text, e.g., 'gemini-flash-lite-latest')
 
 **2. AI Integration (Supabase Edge Functions):**
 

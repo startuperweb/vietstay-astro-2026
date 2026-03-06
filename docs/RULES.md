@@ -23,7 +23,7 @@ The immediate and sole focus is on completing the **Phase 1: Minimum Viable Prod
     *   **Serverless Functions:** Deno/TypeScript Edge Functions located in `supabase/functions/`.
 *   **AI Integration:**
     *   **Provider:** **Google Gemini**.
-    *   **Mandatory Model:** All calls to the Google AI API **MUST** use the model **`gemini-2.5-flash-lite`**. Using any other model name is a critical error and will cause the system to fail. This is a strict project rule.
+    *   **Mandatory Model:** All calls to the Google AI API **MUST** use the model **`gemini-flash-lite-latest`**. Using any other model name is a critical error and will cause the system to fail. This is a strict project rule.
 
 ### 3. Critical Workflows & Business Logic
 
@@ -43,7 +43,7 @@ Based on our development history, the following rules are **ABSOLUTE** and must 
     *   Do not modify `className` attributes, inline `style` attributes, or any CSS files.
     *   The visual layout, colors, and structure of components, particularly `PropertyDetail.tsx` and `PropertyForm.tsx`, must match the designs specified in the `docs` folder (e.g., `propertyDetailOriginal.tsx`, `propertyFormDesign.tsx`).
     *   If a functional change requires a design change, you must stop, present the required change, and get explicit permission before proceeding.
-*   **DO NOT DEVIATE FROM THE AI MODEL:** The only AI model to be used is **`gemini-2.5-flash-lite`**. Do not use any other model, even if it seems like a "newer" or "safer" option.
+*   **DO NOT DEVIATE FROM THE AI MODEL:** The only AI model to be used is **`gemini-flash-lite-latest`**. Do not use any other model, even if it seems like a "newer" or "safer" option.
 *   **DO NOT USE DESTRUCTIVE DATABASE COMMANDS:** The command `supabase db reset` must **never** be used. The database contains valuable user and property data. All schema changes must be handled through **non-destructive `ALTER` statements** in new migration files.
 *   **VERIFY DEPLOYMENTS:** Do not assume a deployment was successful just because the command finishes. After deploying a Supabase function, use `curl` or another method to send a test request to the live function to confirm it is working as expected. If a deployment command reports "No change found," do not assume the latest version is live; a forced change (like adding a comment) is required to ensure the update is pushed.
 *   **DO NOT MAKE ASSUMPTIONS ABOUT THE CODEBASE:** Do not assume the location or content of files. Always **read the file first** to get its current state before proposing a change. This includes verifying component props, function signatures, and data structures.

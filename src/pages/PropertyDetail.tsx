@@ -28,6 +28,7 @@ type Property = Tables<'properties'> & {
   is_beachfront?: boolean;
   is_riverfront?: boolean;
   is_favorited?: boolean;
+  video_url?: string | null;
 };
 
 const PropertyDetail = () => {
@@ -84,7 +85,7 @@ const PropertyDetail = () => {
       if (user) {
         const { data: favoriteData, error: favoriteError } = await supabase
           .from('user_favorites')
-          .select('id')
+          .select('property_id')
           .eq('user_id', user.id)
           .eq('property_id', id)
           .single();
@@ -197,6 +198,26 @@ const PropertyDetail = () => {
     return amenities;
   };
 
+  const getEmbedUrl = (url: string) => {
+    if (!url) return null;
+
+    // YouTube
+    const ytRegex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i;
+    const ytMatch = url.match(ytRegex);
+    if (ytMatch && ytMatch[1]) {
+      return `https://www.youtube.com/embed/${ytMatch[1]}`;
+    }
+
+    // Vimeo
+    const vimeoRegex = /(?:vimeo\.com\/|player\.vimeo\.com\/video\/)([0-9]+)/i;
+    const vimeoMatch = url.match(vimeoRegex);
+    if (vimeoMatch && vimeoMatch[1]) {
+      return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+    }
+
+    return url; // Return as is if it's already an embed link or other
+  };
+
   if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   if (!property) return <div className="min-h-screen flex items-center justify-center"><h1 className="text-2xl font-bold">Property Not Found</h1></div>;
 
@@ -301,6 +322,21 @@ const PropertyDetail = () => {
                   {!!property.floor_number && <div className="flex items-center space-x-2"><Building className="w-5 h-5 text-muted-foreground" /><span>Floor {property.floor_number}</span></div>}
                   {!!property.max_tenants && <div className="flex items-center space-x-2"><Users className="w-5 h-5 text-muted-foreground" /><span>Max {property.max_tenants} Tenants</span></div>}
                 </div>
+                {property.video_url && (
+                  <div className="mb-6">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                      <Tv className="w-4 h-4" /> Video Walkthrough
+                    </h3>
+                    <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
+                      <iframe
+                        src={getEmbedUrl(property.video_url) || ''}
+                        className="absolute inset-0 h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  </div>
+                )}
                 {property.description && <div><h3 className="font-semibold mb-2">Description</h3><p className="text-muted-foreground leading-relaxed">{property.description}</p></div>}
                 <div>
                   <h3 className="font-semibold mb-3">Features & Amenities</h3>
