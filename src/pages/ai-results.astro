@@ -1,0 +1,11 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import AIResults from '../components/AIResults';
+
+// Since we are using SSR (output: 'server'), we don't necessarily need getStaticPaths 
+// unless we want to pre-render some specific search results, which doesn't make sense for AI search.
+---
+
+<MainLayout title="Search Results | VietStay">
+  <AIResults client:only="react" />
+</MainLayout>

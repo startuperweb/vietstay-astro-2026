@@ -1,0 +1,25 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import Auth from '../../components/Auth';
+
+export function getStaticPaths() {
+  return [
+    { params: { lang: 'vi' } },
+    { params: { lang: 'ko' } },
+    { params: { lang: 'zh' } },
+    { params: { lang: 'ja' } },
+    { params: { lang: 'ru' } },
+    { params: { lang: 'fr' } },
+    { params: { lang: 'de' } },
+    { params: { lang: 'es' } },
+  ];
+}
+
+const { lang } = Astro.params;
+---
+
+<MainLayout title="Sign In | VietStay" lang={lang}>
+  <div class="py-20 flex items-center justify-center min-h-[70vh]">
+    <Auth client:load />
+  </div>
+</MainLayout>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { startOfToday } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -209,7 +210,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
                     mode="single"
                     selected={filters.checkIn || undefined}
                     onSelect={(date) => handleInputChange('checkIn', date || null)}
-                    disabled={(date) => date < new Date()}
+                    disabled={(date) => date < startOfToday()}
                     initialFocus
                     className="bg-popover text-popover-foreground"
                   />
@@ -229,7 +230,7 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
                     mode="single"
                     selected={filters.checkOut || undefined}
                     onSelect={(date) => handleInputChange('checkOut', date || null)}
-                    disabled={(date) => date < (filters.checkIn || new Date())}
+                    disabled={(date) => date < (filters.checkIn || startOfToday())}
                     initialFocus
                     className="bg-popover text-popover-foreground"
                   />

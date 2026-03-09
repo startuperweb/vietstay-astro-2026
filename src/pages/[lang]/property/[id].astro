@@ -1,0 +1,10 @@
+---
+import MainLayout from '../../../layouts/MainLayout.astro';
+import PropertyDetail from '../../../components/PropertyDetail';
+
+const { lang, id } = Astro.params;
+---
+
+<MainLayout title="Property Details | VietStay" lang={lang}>
+  <PropertyDetail id={id} client:only="react" />
+</MainLayout>

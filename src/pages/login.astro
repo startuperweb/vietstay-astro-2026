@@ -1,0 +1,4 @@
+<script is:inline>
+    const urlParams = new URLSearchParams(window.location.search);
+    window.location.href = "/auth" + (urlParams.toString() ? "?" + urlParams.toString() : "");
+</script>

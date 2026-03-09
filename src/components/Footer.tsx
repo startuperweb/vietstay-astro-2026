@@ -51,9 +51,9 @@ const Footer = () => {
                 <Phone className="w-4 h-4 mr-3" />
                 <span>Phone: +84 777 803 109</span>
               </a>
-              <a href="mailto:hello@vietnstay.com" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
+              <a href="mailto:hello@vietstay.com" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <Mail className="w-4 h-4 mr-3" />
-                <span>hello@vietnstay.com</span>
+                <span>hello@vietstay.com</span>
               </a>
             </div>
           </div>

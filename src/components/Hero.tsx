@@ -1,32 +1,30 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, Loader2, Sparkles, ArrowRight } from 'lucide-react';
-
-/* ... imports ... */
-
-
-
+import { Search, Loader2, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import heroImage from '@/assets/hero-danang.jpg';
+import heroImage from '../assets/hero-danang.jpg';
+import { AppProvider } from '@/components/SharedProvider';
 
-const Hero = () => {
-  const navigate = useNavigate();
+const HeroContent = () => {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
+  const navigate = (path: string) => {
+    window.location.href = path;
+  };
+
   const handleAISearch = async (query: string) => {
-    // If no text query but "Ask AI" is clicked, we can assume manual explore or prompt for more info
     if (!query.trim()) {
-      // Optional: Navigate to results with no query (manual mode) functionality from bug fix 
+      toast.warning('Please enter a description of what you are looking for.');
+      return;
     }
 
     if (!user && query.trim()) {
       toast.info('Please log in or create an account to use the AI search.');
-      navigate('/auth', { state: { redirectTo: '/ai-results', searchState: { query, type: 'ai' } } });
+      navigate('/auth');
       return;
     }
 
@@ -37,9 +35,8 @@ const Hero = () => {
           query: query,
           type: 'ai'
         });
-        navigate(`/ai-results?${queryParams.toString()}`, { state: { query, type: 'ai' } });
+        navigate(`/ai-results?${queryParams.toString()}`);
       } else {
-        // Manual exploration redirect if empty
         navigate('/ai-results?type=manual');
       }
     } catch (error) {
@@ -62,7 +59,7 @@ const Hero = () => {
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img
-          src={heroImage}
+          src={heroImage.src}
           alt="Luxury Vietnam Real Estate"
           className="w-full h-full object-cover"
         />
@@ -101,8 +98,8 @@ const Hero = () => {
               <Input
                 placeholder="Describe your dream stay (e.g., 'Modern villa with ocean view')..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyPress={(e) => {
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+                onKeyPress={(e: React.KeyboardEvent<HTMLInputElement>) => {
                   if (e.key === 'Enter' && !isSearching) {
                     handleAISearch(searchQuery);
                   }
@@ -157,4 +154,11 @@ const Hero = () => {
   );
 };
 
-export default Hero;
+export default function Hero() {
+  return (
+    <AppProvider>
+      <HeroContent />
+    </AppProvider>
+  );
+}
+

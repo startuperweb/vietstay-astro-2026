@@ -1,0 +1,107 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import Hero from '../components/Hero';
+import PropertySearch from '../components/PropertySearch';
+import GovernmentMap from '../components/GovernmentMap';
+import FeaturedGrid from '../components/FeaturedGrid';
+import NewArrivals from '../components/NewArrivals';
+import Features from '../components/Features';
+import { supabase } from '../integrations/supabase/client';
+
+let featuredProperties = [];
+let newArrivals = [];
+let loading = true;
+
+try {
+    // Fetch Featured
+    const { data: featuredData, error: featuredError } = await supabase
+      .from('properties')
+      .select('*, property_images(*)')
+      .eq('is_featured', true)
+      .in('status', ['available', 'available_from'])
+      .order('created_at', { ascending: false });
+
+    if (featuredError) throw featuredError;
+    featuredProperties = featuredData || [];
+
+    // Fetch New Arrivals
+    const { data: newData, error: newError } = await supabase
+      .from('properties')
+      .select('*, property_images(*)')
+      .in('status', ['available', 'available_from'])
+      .order('created_at', { ascending: false })
+      .limit(4);
+
+    if (newError) throw newError;
+    newArrivals = newData || [];
+} catch (error) {
+    console.error('Error fetching properties:', error);
+} finally {
+    loading = false;
+}
+---
+
+<MainLayout title="Home | VietStay">
+    <Hero client:load />
+
+    {/* Traditional Search Section */}
+    <section class="relative z-10 container mx-auto px-4 py-20">
+      <div class="max-w-4xl mx-auto space-y-4 text-center mb-8">
+        <h2 class="text-3xl md:text-5xl font-serif text-foreground mb-2">Find Your Perfect Property</h2>
+        <p class="text-muted-foreground font-light max-w-2xl mx-auto">
+          Search through our curated selection of apartments in Vietnam's most beautiful cities
+        </p>
+      </div>
+      <PropertySearch client:load />
+    </section>
+
+    {/* Explore by Area Section */}
+    <section class="bg-black/5 py-24 relative overflow-hidden">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(197,160,101,0.05),transparent_70%)]"></div>
+      <div class="container mx-auto px-4 relative z-10">
+        <div class="max-w-4xl mx-auto text-center mb-16 space-y-6">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#C5A065]/10 border border-[#C5A065]/20 text-[#C5A065] text-xs font-bold uppercase tracking-widest animate-fade-in">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            Geographical Discovery
+          </div>
+          <h2 class="text-4xl md:text-6xl font-serif text-foreground leading-tight">Explore by Area</h2>
+          <p class="text-muted-foreground font-light text-lg max-w-2xl mx-auto">
+            Not sure about the name? Use our interactive reference map to discover the unique vibes of Da Nang's premier coastal and city-side districts.
+          </p>
+        </div>
+
+        <div class="flex flex-col lg:flex-row items-center gap-12">
+          <div class="flex-1 w-full animate-fade-in-up">
+            <GovernmentMap client:visible />
+          </div>
+
+          <div class="flex-1 max-w-xl space-y-12 animate-fade-in-up delay-200">
+            <div class="space-y-4">
+              <h3 class="text-2xl font-serif text-primary">Geographic Reference</h3>
+              <p class="font-light text-muted-foreground leading-relaxed">
+                Use our reference map to understand the layout of Da Nang. From the pristine beaches of <span class="text-primary font-medium">Son Tra</span> to the historic charm of <span class="text-primary font-medium">Hoi An</span>, get a clear view of where your next luxury stay could be.
+              </p>
+            </div>
+            <div class="space-y-4">
+              <h3 class="text-2xl font-serif text-primary">District Insights</h3>
+              <p class="font-light text-muted-foreground leading-relaxed">
+                Explore the unique characteristics of each district. Whether you prefer the urban vibrancy of <span class="text-primary font-medium">Hai Chau</span> or the tranquil resort atmosphere of <span class="text-primary font-medium">Ngu Hanh Son</span>, this guide helps you navigate Da Nang with ease.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* Featured Section */}
+    <div id="featured">
+        <FeaturedGrid properties={featuredProperties} loading={loading} client:visible />
+    </div>
+
+    {/* New Arrivals Section */}
+    <div id="new-arrivals">
+        <NewArrivals properties={newArrivals} loading={loading} client:visible />
+    </div>
+
+    <Features client:visible />
+</MainLayout>

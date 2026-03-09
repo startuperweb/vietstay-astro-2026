@@ -1,6 +1,5 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,14 +7,21 @@ import { useAuth } from '@/hooks/useAuth';
 import { User, LogOut, Settings, Phone, MessageCircle } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useTheme } from 'next-themes';
+import { AppProvider } from '@/components/SharedProvider';
 
-const Header = () => {
+const HeaderContent = () => {
   const { theme } = useTheme();
   const { user, profile, isAdmin, signOut } = useAuth();
-  const navigate = useNavigate();
+
+  const navigate = (path: string) => {
+    window.location.href = path;
+  };
+
   const [isScrolled, setIsScrolled] = React.useState(false);
+  const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
+    setMounted(true);
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
@@ -28,8 +34,7 @@ const Header = () => {
     navigate('/');
   };
 
-  const location = useLocation();
-  const isHomePage = location.pathname === '/';
+  const isHomePage = typeof window !== 'undefined' && window.location.pathname === '/';
 
   return (
     <header
@@ -39,13 +44,13 @@ const Header = () => {
         }`}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
-        <Link to="/" className="flex items-center space-x-1 sm:space-x-2 group">
+        <a href="/" className="flex items-center space-x-1 sm:space-x-2 group">
           <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center">
             {/* Simple Logo Icon - V Shape or similar */}
             <svg width="32" height="32" viewBox="0 0 100 100" className="sm:w-10 sm:h-10 transition-all" fill="none" xmlns="http://www.w3.org/2000/svg">
               {/* Outer V */}
               <path d="M25 22 L50 78 L75 22"
-                stroke={theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
+                stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
                 strokeWidth="4"
                 fill="none"
                 strokeLinecap="round"
@@ -53,7 +58,7 @@ const Header = () => {
 
               {/* Inner V */}
               <path d="M37 22 L50 50 L63 22"
-                stroke={theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
+                stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
                 strokeWidth="3"
                 fill="none"
                 strokeLinecap="round"
@@ -63,7 +68,7 @@ const Header = () => {
           <span className={`text-xl sm:text-2xl font-serif font-bold tracking-wide transition-colors ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}>
             VietStay
           </span>
-        </Link>
+        </a>
 
         {/* Centered Agency Contact - Restored & Styled */}
         <div className="hidden lg:flex items-center space-x-6 absolute left-1/2 -translate-x-1/2">
@@ -144,19 +149,20 @@ const Header = () => {
           ) : (
             <div className="flex items-center space-x-2 sm:space-x-4">
               <ThemeToggle isTransparentHeader={!isScrolled && isHomePage} />
-              <Link to="/auth">
-                <Button
-                  variant="ghost"
-                  className={cn(
-                    "relative h-8 w-8 sm:h-10 sm:w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
-                    (!isScrolled && isHomePage)
-                      ? "border-[#D4AF37]/50 bg-black/20 text-[#D4AF37] hover:bg-black/40 hover:text-[#D4AF37]"
-                      : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
-                  )}
-                >
+              <Button
+                asChild
+                variant="ghost"
+                className={cn(
+                  "relative h-8 w-8 sm:h-10 sm:w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
+                  (!isScrolled && isHomePage)
+                    ? "border-[#D4AF37]/50 bg-black/20 text-[#D4AF37] hover:bg-black/40 hover:text-[#D4AF37]"
+                    : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                )}
+              >
+                <a href={mounted ? `/auth?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}` : '/auth'}>
                   <User className="w-4 h-4 sm:w-5 sm:h-5" />
-                </Button>
-              </Link>
+                </a>
+              </Button>
             </div>
           )}
         </div>
@@ -164,4 +170,11 @@ const Header = () => {
     </header>
   );
 };
-export default Header;
+
+export default function Header() {
+  return (
+    <AppProvider>
+      <HeaderContent />
+    </AppProvider>
+  );
+}

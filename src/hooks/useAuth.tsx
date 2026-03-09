@@ -1,17 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, Session } from '@supabase/supabase-js';
+import React, { createContext, useContext, useEffect } from 'react';
+import { useStore } from '@nanostores/react';
+import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-
-interface Profile {
-  id: string;
-  user_id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  phone_number: string | null;
-  role: 'tenant' | 'admin';
-  created_at: string;
-  updated_at: string;
-}
+import { $user, $session, $profile, $authLoading, type Profile } from '@/store/authStore';
 
 interface AuthContextType {
   user: User | null;
@@ -25,11 +16,15 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Keep track of initialization so we only fetch session once across all mounted Providers
+let isInitialized = false;
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Read from global store
+  const user = useStore($user);
+  const session = useStore($session);
+  const profile = useStore($profile);
+  const loading = useStore($authLoading);
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -43,7 +38,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('Error fetching profile:', error);
         return null;
       }
-
       return data;
     } catch (error) {
       console.error('Error in fetchProfile:', error);
@@ -52,50 +46,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const refreshProfile = async () => {
-    if (user) {
-      const profileData = await fetchProfile(user.id);
-      setProfile(profileData);
+    const currentUser = $user.get();
+    if (currentUser) {
+      const profileData = await fetchProfile(currentUser.id);
+      $profile.set(profileData);
     }
   };
 
   useEffect(() => {
-    // Get initial session
-    const getInitialSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setSession(session);
-      setUser(session?.user ?? null);
+    if (isInitialized) return; // Prevent multiple mounts from doing duplicate work
+    isInitialized = true;
 
-      if (session?.user) {
-        const profileData = await fetchProfile(session.user.id);
-        setProfile(profileData);
+    const getInitialSession = async () => {
+      console.log('useAuth (Global): Fetching initial session...');
+      const { data: { session: initialSession } } = await supabase.auth.getSession();
+
+      $session.set(initialSession);
+      $user.set(initialSession?.user ?? null);
+
+      if (initialSession?.user) {
+        const profileData = await fetchProfile(initialSession.user.id);
+        $profile.set(profileData);
       }
 
-      setLoading(false);
+      $authLoading.set(false);
     };
 
     getInitialSession();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+      console.log('useAuth (Global): Auth state change event:', event);
+      $session.set(newSession);
+      $user.set(newSession?.user ?? null);
 
-        if (session?.user) {
-          // Defer profile fetching to avoid potential deadlocks
-          setTimeout(async () => {
-            const profileData = await fetchProfile(session.user.id);
-            setProfile(profileData);
-          }, 0);
-        } else {
-          setProfile(null);
-        }
-
-        setLoading(false);
+      if (newSession?.user) {
+        const profileData = await fetchProfile(newSession.user.id);
+        $profile.set(profileData);
+      } else {
+        $profile.set(null);
       }
-    );
 
-    return () => subscription.unsubscribe();
+      $authLoading.set(false);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      isInitialized = false; // Reset if the entire app unmounts
+    };
   }, []);
 
   const signOut = async () => {

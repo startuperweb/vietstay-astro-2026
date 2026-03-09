@@ -1,7 +1,8 @@
-import { useState, useCallback, Dispatch, SetStateAction } from 'react';
+import { useState, useCallback } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { SearchFilters } from '@/components/PropertySearch';
-import { Database, Tables } from '@/integrations/supabase/types';
+import type { Database, Tables } from '@/integrations/supabase/types';
 import { format } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -42,7 +43,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       .select('property_id')
       .eq('user_id', user.id)
       .in('property_id', propertyIds);
-    
+
     if (error) {
       console.error('Error fetching favorites for properties:', error);
       return props; // Return original properties if there's an error
@@ -74,7 +75,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         const checkInDate = format(filters.checkIn, 'yyyy-MM-dd');
         query = query.or(`available_from.is.null,available_from.lte.${checkInDate}`);
       }
-      
+
       // --- OTHER FILTERS (chained as AND) ---
       if (filters.query) {
         const escapedQuery = filters.query.replace(/'/g, "''");
@@ -82,13 +83,13 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       }
 
       if (filters.city && filters.city !== 'All Cities') {
-        query = query.eq('city', filters.city);
+        query = query.eq('city', filters.city as any);
       }
-      
+
       if (filters.area && filters.area !== 'All Areas') {
-        query = query.eq('area', filters.area);
+        query = query.eq('area', filters.area as any);
       }
-      
+
       if (filters.ward && filters.ward !== 'All Wards') {
         query = query.eq('ward', filters.ward);
       }
@@ -106,7 +107,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       if (filters.bathrooms && filters.bathrooms !== 'Any') {
         query = query.gte('bathrooms', parseInt(filters.bathrooms.replace('+', ''), 10));
       }
-      
+
       if (filters.guests > 1) {
         query = query.not('max_tenants', 'is', null).gte('max_tenants', filters.guests);
       }
@@ -120,10 +121,10 @@ export const usePropertySearch = (): UsePropertySearchResult => {
       }
 
       if (filters.wifi_speed && filters.wifi_speed !== 'Any') {
-        query = query.eq('wifi_speed', filters.wifi_speed);
+        query = query.eq('wifi_speed', filters.wifi_speed as any);
       }
       if (filters.workspace_type && filters.workspace_type !== 'Any') {
-        query = query.eq('workspace_type', filters.workspace_type);
+        query = query.eq('workspace_type', filters.workspace_type as any);
       }
 
       if (filters.amenities && filters.amenities.length > 0) {
@@ -142,20 +143,20 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         console.error("Supabase Search Error:", searchError);
         throw searchError;
       }
-      
+
       // --- DEFINITIVE FIX FOR DUPLICATE KEYS ---
       // The Supabase query can return duplicate properties if they have multiple images.
       // We must de-duplicate them here.
       const uniqueProperties = new Map<string, Property>();
       (data as any[] || []).forEach(p => {
-          if (!uniqueProperties.has(p.id)) {
-              uniqueProperties.set(p.id, { ...p, property_images: p.property_images ? [p.property_images].flat() : [] });
-          } else {
-              const existing = uniqueProperties.get(p.id)!;
-              if (p.property_images) {
-                  existing.property_images.push(...[p.property_images].flat());
-              }
+        if (!uniqueProperties.has(p.id)) {
+          uniqueProperties.set(p.id, { ...p, property_images: p.property_images ? [p.property_images].flat() : [] });
+        } else {
+          const existing = uniqueProperties.get(p.id)!;
+          if (p.property_images) {
+            existing.property_images.push(...[p.property_images].flat());
           }
+        }
       });
 
       const processedData = Array.from(uniqueProperties.values());

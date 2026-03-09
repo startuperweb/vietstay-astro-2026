@@ -1,0 +1,8 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import Bookings from '../components/Bookings';
+---
+
+<MainLayout title="My Bookings | VietStay">
+  <Bookings client:only="react" />
+</MainLayout>

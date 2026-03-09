@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AppProvider } from '@/components/SharedProvider';
 import PropertyCard from '@/components/PropertyCard';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, ChevronDown } from 'lucide-react';
@@ -8,7 +9,7 @@ interface FeaturedGridProps {
     loading: boolean;
 }
 
-const FeaturedGrid: React.FC<FeaturedGridProps> = ({ properties, loading }) => {
+const FeaturedGridContent: React.FC<FeaturedGridProps> = ({ properties, loading }) => {
     const [isExpanded, setIsExpanded] = useState(false);
 
     if (loading) {
@@ -58,4 +59,10 @@ const FeaturedGrid: React.FC<FeaturedGridProps> = ({ properties, loading }) => {
     );
 };
 
-export default FeaturedGrid;
+export default function FeaturedGrid(props: FeaturedGridProps) {
+    return (
+        <AppProvider>
+            <FeaturedGridContent {...props} />
+        </AppProvider>
+    );
+}

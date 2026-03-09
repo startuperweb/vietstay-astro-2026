@@ -1,0 +1,10 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import Auth from '../components/Auth';
+---
+
+<MainLayout title="Sign In | VietStay" description="Sign in to your VietStay account to manage your property rentals and inquiries.">
+  <div class="py-20 flex items-center justify-center min-h-[70vh]">
+    <Auth client:load />
+  </div>
+</MainLayout>

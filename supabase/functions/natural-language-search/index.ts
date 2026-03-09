@@ -5,7 +5,7 @@ import { corsHeaders } from "./cors.ts";
 import type { Database } from "./database.types.ts";
 // Force deployment with updated model identifier: gemini-flash-lite-latest
 
-type Property = Database["public"]["Functions"]["search_properties"]["Returns"][number];
+type Property = Database["public"]["Functions"]["search_properties_v2"]["Returns"][number];
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -13,6 +13,7 @@ serve(async (req: Request) => {
   }
 
   try {
+    console.log("Edge Function natural-language-search: Request received");
     const GOOGLE_API_KEY = Deno.env.get("GOOGLE_API_KEY");
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get(
@@ -25,6 +26,7 @@ serve(async (req: Request) => {
     }
 
     const { query: message } = await req.json();
+    console.log("User query:", message);
     if (!message || typeof message !== "string") {
       throw new Error('"query" is required and must be a string');
     }
@@ -94,6 +96,7 @@ serve(async (req: Request) => {
 
     const fullPrompt = `${systemPrompt}\n\nUser: "${message}"`;
 
+    console.log("Calling Google AI API with query...");
     const aiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GOOGLE_API_KEY}`,
       {
@@ -118,13 +121,18 @@ serve(async (req: Request) => {
     }
 
     const aiData = await aiResponse.json();
+    console.log("AI Response received from Google");
     const jsonResponse = aiData.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!jsonResponse) throw new Error("Received an empty response from the AI.");
+    if (!jsonResponse) {
+      console.error("AI Response candidates structure:", JSON.stringify(aiData.candidates));
+      throw new Error("Received an empty response from the AI.");
+    }
 
     let parsedResponse;
     try {
       const extracted = jsonResponse.match(/\{[\s\S]*\}/)?.[0] || jsonResponse;
       parsedResponse = JSON.parse(extracted);
+      console.log("Parsed AI filters:", JSON.stringify(parsedResponse.filters));
     } catch (_e) {
       console.error("Failed to parse AI JSON response:", jsonResponse);
       throw new Error(`The AI returned malformed JSON. Response: ${jsonResponse}`);
@@ -178,9 +186,11 @@ serve(async (req: Request) => {
 
     let properties, error;
     try {
-      const rpcResponse = await supabase.rpc("search_properties", filters);
+      console.log("Calling database search_properties_v2 RPC with filters:", JSON.stringify(filters));
+      const rpcResponse = await supabase.rpc("search_properties_v2", filters);
       properties = rpcResponse.data;
       error = rpcResponse.error;
+      console.log(`Database returned ${properties?.length || 0} properties`);
     } catch (rpcError) {
       console.error("Database RPC error:", rpcError);
       throw new Error(`Database error: ${(rpcError as Error).message}`);
@@ -303,7 +313,12 @@ Final Output: Return a JSON object with:
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+    console.error("Edge Function Error:", error);
+    return new Response(JSON.stringify({
+      error: (error as Error).message,
+      stack: (error as Error).stack,
+      details: "Check function logs for full trace"
+    }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

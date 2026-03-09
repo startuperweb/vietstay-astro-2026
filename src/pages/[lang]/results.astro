@@ -1,0 +1,23 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import AIResults from '../../components/AIResults';
+
+export function getStaticPaths() {
+  return [
+    { params: { lang: 'vi' } },
+    { params: { lang: 'ko' } },
+    { params: { lang: 'zh' } },
+    { params: { lang: 'ja' } },
+    { params: { lang: 'ru' } },
+    { params: { lang: 'fr' } },
+    { params: { lang: 'de' } },
+    { params: { lang: 'es' } },
+  ];
+}
+
+const { lang } = Astro.params;
+---
+
+<MainLayout title="Search Results | VietStay" lang={lang}>
+  <AIResults client:only="react" />
+</MainLayout>

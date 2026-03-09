@@ -1,0 +1,46 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+
+export function getStaticPaths() {
+  return [
+    { params: { lang: 'vi' } },
+    { params: { lang: 'ko' } },
+    { params: { lang: 'zh' } },
+    { params: { lang: 'ja' } },
+    { params: { lang: 'ru' } },
+    { params: { lang: 'fr' } },
+    { params: { lang: 'de' } },
+    { params: { lang: 'es' } },
+  ];
+}
+
+const { lang } = Astro.params;
+
+const supportedLocales = ['en', 'vi', 'ko', 'zh', 'ja', 'ru', 'fr', 'de', 'es'];
+
+if (!supportedLocales.includes(lang)) {
+  return Astro.redirect('/404');
+}
+
+const titles: Record<string, string> = {
+    vi: "Trang chủ | VietStay",
+    ko: "홈 | VietStay",
+    zh: "首页 | VietStay",
+    ja: "홈 | VietStay",
+    // ... add more or use a translation helper later
+};
+
+const title = titles[lang] || "Home | VietStay";
+---
+
+<MainLayout title={title} lang={lang}>
+	<main class="container mx-auto px-4 py-20 text-center">
+		<h1 class="text-5xl font-serif mb-6 text-[#C5A065]">
+			VietStay ({lang.toUpperCase()})
+		</h1>
+		<p class="text-xl text-muted-foreground mb-12 max-w-2xl mx-auto">
+			Multilingual support for {lang.toUpperCase()} version is active. 
+            Migrating components and syncing translations.
+		</p>
+	</main>
+</MainLayout>

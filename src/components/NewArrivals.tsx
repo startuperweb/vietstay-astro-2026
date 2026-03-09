@@ -1,5 +1,4 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { AppProvider } from '@/components/SharedProvider';
 import { Button } from '@/components/ui/button';
 import { ChevronRight, ChevronLeft, ArrowRight } from 'lucide-react';
 import PropertyCard from '@/components/PropertyCard';
@@ -9,9 +8,7 @@ interface NewArrivalsProps {
     loading: boolean;
 }
 
-const NewArrivals: React.FC<NewArrivalsProps> = ({ properties, loading }) => {
-    const navigate = useNavigate();
-
+const NewArrivalsContent: React.FC<NewArrivalsProps> = ({ properties, loading }) => {
     if (loading || !properties) return null;
 
     // Take top 4 for the carousel/grid
@@ -37,4 +34,10 @@ const NewArrivals: React.FC<NewArrivalsProps> = ({ properties, loading }) => {
     );
 };
 
-export default NewArrivals;
+export default function NewArrivals(props: NewArrivalsProps) {
+    return (
+        <AppProvider>
+            <NewArrivalsContent {...props} />
+        </AppProvider>
+    );
+}

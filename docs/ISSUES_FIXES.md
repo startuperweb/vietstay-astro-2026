@@ -1,5 +1,37 @@
 # RECENT FIXES & IMPROVEMENTS
 
+## [2026-03-09] Astro Migration: Auth, Hydration, and Database Stability
+
+### 1. The "Authenticating..." Loop (Auth Race Condition)
+- **Issue**: The AI Result page would get stuck in a persistent "Authenticating..." overlay.
+- **Root Cause**: In Astro, the `Header` and `AIResults` components are isolated "islands". Each island was independently fetching the Supabase session on page load. `AIResults` was briefly defaulting to an unauthenticated state during hydration, triggering the blocking overlay while it waited for its local session to load.
+- **Fix**: 
+    1. Removed the blocking "Authenticating..." overlay from `AIResults.tsx`.
+    2. Switched from isolated React Context to **Nanostores** for global auth state. This ensures that as soon as the session is fetched *once*, it is instantly shared across all islands on the page via global memory.
+    3. Adjusted `useEffect` logic to wait silently if auth is still loading, rather than blocking the UI.
+
+### 2. UI "Mess" & Crash (Hydration HTML Mismatch)
+- **Issue**: The site would suddenly "break," dropping all CSS styles and showing only basic text/header/footer.
+- **Root Cause**: Invalid HTML nesting in `Header.tsx`—a `<Button>` tag (rendering a `<button>`) was nested inside an `<a>` tag. React's hydration check failed because browsers automatically "correct" the DOM structure, causing a mismatch between the Server-rendered HTML and the Client-side DOM. React then panics and drops the whole app to fall back to client-only rendering.
+- **Fix**: Used the `asChild` pattern for the Radix/Shadcn UI button to ensure valid `<a>` nesting without duplicate `<button>` tags.
+
+### 3. Edge Function 500 & PGRST203 (Database Ambiguity)
+- **Issue**: The AI search returned a 500 error from the Supabase Edge Function.
+- **Root Cause**: **Function Overloading.** Previous attempts to fix the search function left multiple stale versions (signatures) of `search_properties` in the database. PostgREST (Supabase API) didn't know which one to call.
+- **Fix**: Created a brand-new, uniquely named function **`search_properties_v2`** to bypass the "ghost" overloads entirely. Updated the Edge Function to point specifically to `v2`.
+
+### 4. Database Error 42883 (Type Strictness)
+- **Issue**: Search failed with `operator does not exist: wifi_speed = wifi_speed_type`.
+- **Root Cause**: Strict type enforcement in modern PostgreSQL. The filter was trying to compare a `text` search parameter with a custom `enum` column without an explicit cast.
+- **Fix**: Implemented **Type-Blind Casting** in the SQL function (`column::text = parameter`). This forces the database to compare values as strings, making the function immune to future enum changes or mismatch issues.
+
+### 5. Double Search Execution
+- **Issue**: AI Search results would be found, but then immediate search again, showing two "Found X properties" toasts.
+- **Root Cause**: React 18 Strict Mode and Astro hydration caused the `AIResults` `useEffect` to trigger twice (once on mount, and again when auth loaded).
+- **Fix**: Introduced `lastSearchTriggeredRef` (`useRef`) to track the unique hash of the last search. Consecutive identical search triggers are now blocked instantly if the query has not changed.
+
+---
+
 ## [2026-03-06] AI Search: City Limit Restriction for Generic Queries
 - **Issue**: Search suggestions like "City center locations" were restricted to Da Nang results only.
 - **Root Cause**: The AI model (Gemini) was inferring "Da Nang" from the word "City" in the prompt due to training bias.

@@ -1,23 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MapPin, Wifi, Car, Dumbbell, Bed, Bath, Square, PawPrint, CalendarClock, Bike, Waves, Umbrella, Heart, Sofa } from 'lucide-react';
-import { Tables } from '@/integrations/supabase/types';
+import type { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils'; // Import the 'cn' utility
 
-type Property = Tables<'properties'> & {
+export type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
-  available_from?: string | null; // Added available_from to the type definition
-  has_moped_parking?: boolean; // New amenity
-  is_beachfront?: boolean; // New amenity
-  is_riverfront?: boolean; // New amenity
-  is_favorited?: boolean; // Added for favorite status
+  available_from?: string | null;
+  has_moped_parking?: boolean | null;
+  is_beachfront?: boolean | null;
+  is_riverfront?: boolean | null;
+  is_favorited?: boolean;
 };
 
 interface PropertyCardProps {
@@ -27,7 +26,9 @@ interface PropertyCardProps {
 }
 
 const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) => {
-  const navigate = useNavigate();
+  const navigate = (path: string) => {
+    window.location.href = path;
+  };
   const { user } = useAuth(); // Get user from auth context
   const [isFavorited, setIsFavorited] = useState(property.is_favorited || false);
 
@@ -120,7 +121,7 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
               <div className="flex items-center text-muted-foreground text-sm mt-1"><MapPin className="w-4 h-4 mr-1" />{location}</div>
             </div>
             <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-              <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms}</span></div>
+              <div className="flex items-center space-x-1"><Bed className="w-4 h-4" /><span>{property.bedrooms === 0 ? 'Studio' : property.bedrooms}</span></div>
               <div className="flex items-center space-x-1"><Bath className="w-4 h-4" /><span>{property.bathrooms}</span></div>
               {!!property.size_sqm && <div className="flex items-center space-x-1"><Square className="w-4 h-4" /><span>{property.size_sqm}m²</span></div>}
             </div>
