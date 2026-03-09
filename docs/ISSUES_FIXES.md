@@ -1,5 +1,29 @@
 # RECENT FIXES & IMPROVEMENTS
 
+## [2026-03-10] Final Stabilization: Admin Access, Timezones, and Search Polish
+
+### 1. Admin Dashboard Inaccessibility (Auth Race Condition)
+- **Issue**: Clicking "Admin Dashboard" redirected admins back to the homepage or `/auth`.
+- **Root Cause**: A race condition in the **Auth Hydration** logic. The app was reading the Supabase session from `localStorage` and immediately setting `loading: false` to speed up the UI. However, the user's **profile role** (admin check) wasn't fetched yet. `useAuth` was returning `isAdmin: false` while `loading: false`, causing the Admin route guard to trigger a redirect before the profile arrived.
+- **Fix**: Updated `authStore.ts` to keep `$authLoading` as `true` initially. This forces components to wait specifically for the profile fetch from the database before making access control decisions.
+
+### 2. Date Timezone Shift in Search URL
+- **Issue**: Selecting "Mar 20" for check-in resulted in `checkIn=2026-03-18` or `Mar 19` in the results.
+- **Root Cause**: The JS `.toISOString()` method converts local time to UTC. In Vietnam (UTC+7), this often shifts the time backwards by several hours, crossing the date line into the previous day.
+- **Fix**: Replaced all instances of `toISOString().split('T')[0]` with `format(date, 'yyyy-MM-dd')` from **date-fns**. This ensures the date string reflects the user's local selection precisely.
+
+### 3. AI Results Page "Infinite Loading"
+- **Issue**: Periodic "Searching..." hang on the AI Results page without showing data.
+- **Root Cause**: Complex interactions between URL state, `sessionStorage` caching, and `useEffect` hooks caused the AI search to be skipped or the loading state to never be reset in certain edge cases (like unauthenticated search redirects).
+- **Fix**: Standardized the search trigger logic in `AIResults.tsx`. Strengthened the `lastSearchTriggeredRef` hash to include `hideSearch` status and search ID, ensuring that manual searches and AI searches are tracked separately and correctly reset the loading UI on every change.
+
+### 4. Search Button Fix for Authenticated Users
+- **Issue**: The homepage search button did nothing when the user was logged in.
+- **Root Cause**: Missing navigation logic in the `index.astro` integration.
+- **Fix**: Created a robust `PropertySearchHome.tsx` wrapper that handles parameter serialization and navigates the SPA to the `/ai-results` page with the correct filter state.
+
+---
+
 ## [2026-03-09] Astro Migration: Auth, Hydration, and Database Stability
 
 ### 1. The "Authenticating..." Loop (Auth Race Condition)

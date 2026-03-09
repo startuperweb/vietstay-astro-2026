@@ -91,7 +91,7 @@ const HeaderContent = () => {
             <div className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${(isScrolled || !isHomePage) ? 'border-primary/20 bg-primary/5' : 'border-white/30 bg-white/5'}`}>
               <Phone className="w-4 h-4" />
             </div>
-            <span className="font-medium">+84 777 80 31 09</span>
+            <span className="font-medium text-foreground">+84 777 803 109</span>
           </a>
         </div>
 

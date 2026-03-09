@@ -44,13 +44,9 @@ const FeaturedGridContent: React.FC<FeaturedGridProps> = ({ properties, loading 
                         <Button
                             variant="outline"
                             className="border-primary text-primary hover:bg-primary hover:text-primary-foreground gap-2 px-8 py-6 text-lg rounded-none uppercase tracking-widest transition-all duration-300"
-                            onClick={() => setIsExpanded(!isExpanded)}
+                            onClick={() => window.location.href = '/properties'}
                         >
-                            {isExpanded ? (
-                                <>Show Less <ChevronDown className="w-5 h-5 rotate-180 transition-transform duration-300" /></>
-                            ) : (
-                                <>View All Collection <ArrowRight className="w-5 h-5" /></>
-                            )}
+                            View All Collection <ArrowRight className="w-5 h-5" />
                         </Button>
                     </div>
                 )}

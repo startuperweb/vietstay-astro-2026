@@ -58,7 +58,10 @@ const AdminContent = () => {
   }, [isAdmin, loading, navigate]);
 
   const fetchAllData = async () => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      setDataLoading(false);
+      return;
+    }
     setDataLoading(true);
     try {
       await Promise.all([fetchProperties(), fetchInquiries(), fetchStats()]);

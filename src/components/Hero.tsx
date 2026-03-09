@@ -96,6 +96,9 @@ const HeroContent = () => {
             <div className="bg-black/60 backdrop-blur-xl rounded-full border border-white/10 p-2 flex items-center shadow-2xl transition-all duration-500 hover:bg-black/80 hover:border-[#C5A065]/20 group/search relative z-10 hover:ring-1 hover:ring-[#C5A065]/10 animate-border-beam">
               <Search className="ml-5 w-6 h-6 text-[#C5A065] group-focus-within/search:text-[#F0E6D2] transition-colors" />
               <Input
+                id="ai-search-prompt"
+                name="ai-search-prompt"
+                autoComplete="new-password"
                 placeholder="Describe your dream stay (e.g., 'Modern villa with ocean view')..."
                 value={searchQuery}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}

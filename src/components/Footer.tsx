@@ -47,8 +47,10 @@ const Footer = () => {
                 <MessageCircle className="w-4 h-4 mr-3 text-green-600" />
                 <span>WhatsApp: +84 777 803 109</span>
               </a>
-              <a href="tel:+84777803109" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
-                <Phone className="w-4 h-4 mr-3" />
+              <a href="tel:+84777803109" className="flex items-center space-x-3 text-muted-foreground hover:text-primary transition-colors">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Phone className="w-4 h-4 text-primary" />
+                </div>
                 <span>Phone: +84 777 803 109</span>
               </a>
               <a href="mailto:hello@vietstay.com" className="flex items-center text-muted-foreground hover:text-primary transition-colors">

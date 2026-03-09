@@ -13,6 +13,7 @@ import { usePropertySearch } from '@/hooks/usePropertySearch';
 import { useAuth } from '@/hooks/useAuth';
 import type { Tables } from '@/integrations/supabase/types';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { format } from 'date-fns';
 
 const toUiFilters = (ai: any): Partial<SearchFilters> => {
   const p = ai || {};
@@ -80,7 +81,7 @@ const formatLabel = (key: string) => {
 
 
 
-const AIResultsContent = () => {
+const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
   useEffect(() => {
     console.log("AIResultsContent: MOUNTED");
     return () => console.log("AIResultsContent: UNMOUNTED");
@@ -257,6 +258,15 @@ const AIResultsContent = () => {
       newParams.set('searchId', searchId);
       newParams.set('type', type);
 
+      // Persist filters to URL for shareability and timezone fix (YYYY-MM-DD)
+      if (filters) {
+        if (filters.city && filters.city !== 'All Cities') newParams.set('city', filters.city);
+        if (filters.area && filters.area !== 'All Areas') newParams.set('area', filters.area);
+        if (filters.ward && filters.ward !== 'All Wards') newParams.set('ward', filters.ward);
+        if (filters.checkIn) newParams.set('checkIn', format(filters.checkIn, 'yyyy-MM-dd'));
+        if (filters.checkOut) newParams.set('checkOut', format(filters.checkOut, 'yyyy-MM-dd'));
+      }
+
       setSearchParams(newParams);
       window.history.replaceState({ searchId }, '', '?' + newParams.toString());
     } catch (e) {
@@ -332,15 +342,14 @@ const AIResultsContent = () => {
       }
     }
 
-    if (query || type === 'manual') {
-      if (type === 'ai') {
-        if (!user && !authLoading) {
-          toast.info('Please log in to use the AI search feature.');
-          navigate(`/auth?redirectTo=${encodeURIComponent(location.pathname + location.search)}`);
-          return;
-        } else if (!user && authLoading) {
-          return; // Wait silently
-        }
+    if (query || type === 'manual' || hideSearch) {
+      // Redirect unauthenticated users if trying to search (fixing NEW-02)
+      if (!user && !authLoading) {
+        toast.info('Please log in to see search results.');
+        navigate(`/auth?redirectTo=${encodeURIComponent(location.pathname + location.search)}`);
+        return;
+      } else if (!user && authLoading) {
+        return; // Wait silently
       }
 
       setOriginalQuery(query || '');
@@ -359,7 +368,7 @@ const AIResultsContent = () => {
           handleSearchWithCache(query, 'ai', undefined, properties, understanding, reasoning, { isMapView });
         });
       } else {
-        const currentSearchHash = `manual_${stableSearchParams}`;
+        const currentSearchHash = `manual_${stableSearchParams}_${hideSearch}`;
         if (lastSearchTriggeredRef.current === currentSearchHash) return;
         lastSearchTriggeredRef.current = currentSearchHash;
 
@@ -383,10 +392,15 @@ const AIResultsContent = () => {
           guests: Number(searchParams.get('guests')) || 1,
           max_tenants: searchParams.get('max_tenants') || 'Any',
         };
+
+        console.log("AIResults: Starting manual search with filters:", filters);
         searchProperties(filters).then(searchResults => {
           setTotalResults(searchResults.length);
-          showResultToast(searchResults.length);
-          handleSearchWithCache(query, 'manual', filters, searchResults, undefined, undefined, { isMapView });
+          if (query || type === 'manual') showResultToast(searchResults.length);
+          handleSearchWithCache(query || '', 'manual', filters, searchResults, undefined, undefined, { isMapView });
+        }).catch(err => {
+          console.error("Manual search error:", err);
+          setTotalResults(0);
         });
       }
     }
@@ -661,10 +675,10 @@ const AIResultsContent = () => {
   );
 };
 
-export default function AIResults() {
+export default function AIResults({ hideSearch }: { hideSearch?: boolean }) {
   return (
     <AppProvider>
-      <AIResultsContent />
+      <AIResultsContent hideSearch={hideSearch} />
     </AppProvider>
   );
 }

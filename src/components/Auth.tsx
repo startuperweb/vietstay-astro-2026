@@ -25,6 +25,7 @@ const AuthContent = () => {
   const { user } = useAuth();
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     if (user && !isLoading) {
       const params = new URLSearchParams(window.location.search);
       const redirectTo = params.get('redirectTo');

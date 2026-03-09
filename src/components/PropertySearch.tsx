@@ -240,11 +240,33 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
             <div className="h-12 flex items-center bg-muted border border-[#C5A065]/20 rounded-lg px-3 col-span-1">
               <Users className="mr-3 h-4 w-4 text-primary" />
               <div className="flex items-center justify-between w-full">
-                <Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.max(1, filters.guests - 1))} disabled={filters.guests <= 1} className="h-8 w-8 p-0 text-primary hover:text-primary/80 hover:bg-white/5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => filters.guests > 1 && handleInputChange('guests', filters.guests - 1)}
+                  disabled={filters.guests <= 1}
+                  className={cn(
+                    "h-8 w-8 p-0 text-primary transition-all",
+                    filters.guests <= 1
+                      ? "opacity-20 pointer-events-none"
+                      : "hover:text-primary/80 hover:bg-[#C5A065]/10 active:scale-95"
+                  )}
+                >
                   <Minus className="h-4 w-4" />
                 </Button>
                 <span className="mx-2 text-center text-sm font-medium text-foreground">{filters.guests} guest{filters.guests > 1 ? 's' : ''}</span>
-                <Button variant="ghost" size="sm" onClick={() => handleInputChange('guests', Math.min(10, filters.guests + 1))} disabled={filters.guests >= 10} className="h-8 w-8 p-0 text-primary hover:text-primary/80 hover:bg-white/5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => filters.guests < 10 && handleInputChange('guests', filters.guests + 1)}
+                  disabled={filters.guests >= 10}
+                  className={cn(
+                    "h-8 w-8 p-0 text-primary transition-all",
+                    filters.guests >= 10
+                      ? "opacity-20 pointer-events-none"
+                      : "hover:text-primary/80 hover:bg-[#C5A065]/10 active:scale-95"
+                  )}
+                >
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
@@ -272,8 +294,16 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
               <div className="space-y-2">
                 <Label className="text-[#C5A065] font-medium">Ward</Label>
                 <Select value={filters.ward} onValueChange={(value) => handleInputChange('ward', value)} disabled={filters.city === 'All Cities'}>
-                  <SelectTrigger className="bg-muted border-[#C5A065]/20 text-foreground rounded-lg"><SelectValue placeholder="Select a city first" /></SelectTrigger>
-                  <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">{availableWards.map(ward => (<SelectItem key={ward} value={ward} className="focus:bg-[#C5A065]/20 cursor-pointer">{ward}</SelectItem>))}</SelectContent>
+                  <SelectTrigger className="bg-muted border-[#C5A065]/20 text-foreground rounded-lg">
+                    <SelectValue placeholder={filters.city === 'All Cities' ? "Select a city first" : "All Wards"} />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover border border-[#C5A065]/30 text-popover-foreground">
+                    {availableWards.length === 0 ? (
+                      <SelectItem value="All Wards" className="focus:bg-[#C5A065]/20 cursor-pointer">All Wards</SelectItem>
+                    ) : (
+                      availableWards.map(ward => (<SelectItem key={ward} value={ward} className="focus:bg-[#C5A065]/20 cursor-pointer">{ward}</SelectItem>))
+                    )}
+                  </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">

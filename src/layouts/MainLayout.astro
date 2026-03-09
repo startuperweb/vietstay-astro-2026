@@ -36,23 +36,39 @@ import '../styles/global.css';
         <slot name="head" />
 
         <script is:inline>
+            // Theme initialisation - must be blocking to prevent flash
             (function() {
-                const theme = (() => {
+                const getTheme = () => {
                     if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
                         return localStorage.getItem('theme');
                     }
-                    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                        return 'dark';
-                    }
-                    return 'light';
-                })();
+                    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                };
+                const theme = getTheme();
                 if (theme === 'dark') {
                     document.documentElement.classList.add('dark');
+                    document.documentElement.style.colorScheme = 'dark';
                 } else {
                     document.documentElement.classList.remove('dark');
+                    document.documentElement.style.colorScheme = 'light';
                 }
-                window.localStorage.setItem('theme', theme);
             })();
+
+            // Auth bootstrap - attempt to find session in storage synchronously
+            (function() {
+                try {
+                    const storageKey = 'sb-mkphrcqocxspjkmfpsen-auth-token'; // Project-specific key from client.ts
+                    const authData = localStorage.getItem(storageKey);
+                    if (authData) {
+                        window.__INITIAL_AUTH__ = JSON.parse(authData);
+                    }
+                } catch (e) {
+                    console.error('Auth bootstrap failed', e);
+                }
+            })();
+
+            // Scroll to top on every fresh page load (Fixing NEW-01)
+            window.scrollTo(0, 0);
         </script>
 	</head>
 	<body class="min-h-screen bg-background font-sans antialiased text-foreground">
