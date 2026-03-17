@@ -376,7 +376,7 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
                 </div>
                 <div className="space-y-3">
                   <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" size="lg" onClick={() => handleActionClick('booking')}>
-                    <DollarSign className="w-4 h-4 mr-2" />Book Now
+                    <DollarSign className="w-4 h-4 mr-2" />Inquire & Secure
                   </Button>
                   <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/10" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}>
                     <Eye className="w-4 h-4 mr-2" />Request Viewing
@@ -390,7 +390,7 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
         </div>
 
         <ViewingRequestModal isOpen={showViewingRequest} onClose={() => setShowViewingRequest(false)} property={{ id: property.id, title: property.title, address: property.address }} />
-        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{ id: property.id, title: property.title, address: property.address, monthly_rent_vnd: property.monthly_rent_vnd, deposit_vnd: property.deposit_vnd ?? undefined }} />
+        <AgencyBookingModal isOpen={showBookingModal} onClose={() => setShowBookingModal(false)} property={{ id: property.id, title: property.title, address: property.address, monthly_rent_vnd: property.monthly_rent_vnd, deposit_vnd: property.deposit_vnd ?? undefined, min_rental_period: property.min_rental_period ?? undefined, available_from: property.available_from ?? undefined }} />
 
         {/* Property Edit Modal */}
         {showEditPropertyModal && property && (

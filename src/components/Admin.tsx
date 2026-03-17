@@ -32,7 +32,7 @@ interface Inquiry {
 }
 
 const AdminContent = () => {
-  const { isAdmin, loading } = useAuth();
+  const { isAdmin, loading, user, profile } = useAuth();
   const navigate = (path: string) => {
     window.location.href = path;
   };
@@ -52,10 +52,21 @@ const AdminContent = () => {
   });
 
   useEffect(() => {
-    if (!loading && !isAdmin) {
-      navigate('/auth');
+    // Only redirect if auth is finished loading, AND we definitively know the profile role is not admin
+    // If user is null, they aren't logged in. If profile is loaded but role isn't admin, kick them out.
+    if (!loading && !dataLoading) {
+      const isDefinitelyNotAdmin = (user === null) || (profile !== null && profile.role !== 'admin');
+      if (isDefinitelyNotAdmin) {
+        console.log('Admin check failed definitively, redirecting to /auth');
+        toast({
+          title: "Access Denied",
+          description: "You do not have permission to view this page.",
+          variant: "destructive"
+        });
+        navigate('/auth');
+      }
     }
-  }, [isAdmin, loading, navigate]);
+  }, [loading, dataLoading, user, profile, navigate, toast]);
 
   const fetchAllData = async () => {
     if (!isAdmin) {
@@ -157,12 +168,26 @@ const AdminContent = () => {
     );
   };
 
-  if (loading || dataLoading) {
-    return <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <Loader2 className="h-8 w-8 animate-spin" /></div>;
+  // Consider it still loading if we have a user but haven't fetched their profile yet
+  const isProfilePending = user !== null && profile === null;
+
+  if (loading || dataLoading || isProfilePending) {
+    return <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+      <Loader2 className="h-8 w-8 animate-spin mb-4 text-primary" />
+      <p className="text-muted-foreground">Verifying access...</p>
+    </div>;
   }
 
-  if (!isAdmin) return null;
+  // Double check rendered access - show a message instead of just null to avoid a blank screen while redirecting
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <h2 className="text-2xl font-bold mb-2">Access Denied</h2>
+        <p className="text-muted-foreground mb-4">Redirecting to login...</p>
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background pt-20 md:pt-24">

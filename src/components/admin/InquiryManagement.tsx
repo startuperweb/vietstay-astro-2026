@@ -5,7 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Mail, Phone, Calendar, Clock, User, Building, Loader2 } from 'lucide-react';
+import { Mail, Phone, Calendar, Clock, User, Building, Loader2, DollarSign } from 'lucide-react';
+import AdminPaymentRequestModal from './AdminPaymentRequestModal';
 
 interface Inquiry {
   id: string;
@@ -21,6 +22,7 @@ interface Inquiry {
     id: string;
     title: string;
   };
+  user_id?: string;
 }
 
 interface InquiryManagementProps {
@@ -30,6 +32,7 @@ interface InquiryManagementProps {
 
 const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpdate }) => {
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
+  const [feeRequestInquiry, setFeeRequestInquiry] = useState<{ id: string; user_id?: string; full_name: string } | null>(null);
   const { toast } = useToast();
 
   const getStatusColor = (status: string) => {
@@ -230,6 +233,15 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                         </a>
                       </Button>
                     )}
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      className="text-primary border-primary/50 hover:bg-primary/10"
+                      onClick={() => setFeeRequestInquiry({ id: inquiry.id, user_id: inquiry.user_id, full_name: inquiry.full_name })}
+                    >
+                      <DollarSign className="h-3 w-3 mr-1" />
+                      Request Fee
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -237,6 +249,14 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
           ))
         )}
       </div>
+
+      {feeRequestInquiry && (
+        <AdminPaymentRequestModal
+          isOpen={!!feeRequestInquiry}
+          onClose={() => setFeeRequestInquiry(null)}
+          inquiry={feeRequestInquiry}
+        />
+      )}
     </div>
   );
 };

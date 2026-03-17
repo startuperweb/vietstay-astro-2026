@@ -1,4 +1,23 @@
-# RECENT FIXES & IMPROVEMENTS
+## [2026-03-12] Supabase Auth Deadlock in Astro Islands (CRITICAL)
+
+### The "Verification Loop" / Admin Not Loading
+- **Issue**: Admin dashboard stuck showing a spinner forever. After the 10s failsafe, the user is incorrectly treated as a normal user. No profile is ever fetched. `getSession()` never resolves.
+- **Root Cause**: **Supabase JS v2 Internal Lock Deadlock.**
+    1.  **Astro Island Conflict**: Astro mounts the `Header` and `Admin` as separate isolated islands. Each island has its own `AuthProvider`.
+    2.  **Dual Initialization**: Both islands simultaneously called `supabase.auth.getSession()` and registered `onAuthStateChange()` listeners.
+    3.  **The Deadlock**: In the Supabase JS v2 client, `onAuthStateChange` callbacks are invoked **synchronously** during internal auth processing. Because the callback was `async` (using `await fetchProfile()`), it blocked the client's internal event loop while waiting for the network. This created a mutual deadlock: `getSession()` was waiting for the callback to finish, while the callback was holding the thread needed for `getSession()` to resolve.
+- **Why it regressed**: The original code used a **global** `let isInitialized = false` variable which prevented the second island from calling `getSession()`. When this was changed to `useRef(false)` (per-island local state), each island got its own `false` value and both tried to initialize independently, triggering the deadlock.
+- **Fix**: 
+    1.  **Module-level Singleton**: Moved all auth logic into `authStore.ts` at the module level. This ensures the initialization code runs exactly once for the entire browser tab, no matter how many Astro islands exist.
+    2.  **Removed `getSession()`**: Switched to using **only** `onAuthStateChange()`, which fires an `INITIAL_SESSION` event as its first action. This eliminates the need for `getSession()` and avoids the lock contention.
+    3.  **Synchronous Callbacks**: Removed `async/await` from the auth change listener. Profile fetching is now triggered in the background via `.then()` (fire-and-forget). This ensures the listener returns instantly, preventing any blocking of the Supabase internal thread.
+
+### Edge Function "Black Hole" (45s Timeouts) 
+- **Issue**: `admin-ai-helper` called Gemini API successfully but frontend timed out after 45s.
+- **Root Cause**: Legacy `import "https://deno.land/x/xhr@0.1.0/mod.ts"` polyfill left background sockets open in Deno. Deno refused to finalize the HTTP response until all sockets were closed, hanging the browser indefinitely.
+- **Fix**: Removed the polyfill; native `fetch` is fully supported in the current Deno version.
+
+---
 
 ## [2026-03-10] Final Stabilization: Admin Access, Timezones, and Search Polish
 

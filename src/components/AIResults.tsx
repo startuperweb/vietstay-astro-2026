@@ -36,9 +36,9 @@ const toUiFilters = (ai: any): Partial<SearchFilters> => {
     bedrooms: typeof p.p_min_bedrooms === 'number' ? String(p.p_min_bedrooms) : 'Any',
     bathrooms: typeof p.p_min_bathrooms === 'number' ? String(p.p_min_bathrooms) : 'Any',
     amenities: uiAmenities,
-    has_moped_parking: has('has_moped_parking'),
-    is_beachfront: has('is_beachfront'),
-    is_riverfront: has('is_riverfront'),
+    has_moped_parking: !!p.p_has_moped_parking,
+    is_beachfront: !!p.p_is_beachfront,
+    is_riverfront: !!p.p_is_riverfront,
     wifi_speed: p.p_wifi_speed || 'Any',
     workspace_type: p.p_workspace_type || 'Any',
     checkIn: p.p_check_in ? new Date(p.p_check_in) : null,
@@ -101,12 +101,16 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
   const [aiUnderstanding, setAiUnderstanding] = useState<string>('');
   const [originalQuery, setOriginalQuery] = useState<string>('');
   const [isAiMode, setIsAiMode] = useState(true);
+  const [isRefining, setIsRefining] = useState(false);
+  const [isSearchingNew, setIsSearchingNew] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(9);
   const [aiExtractedFilters, setAiExtractedFilters] = useState<Partial<SearchFilters>>({});
   const [isMapView, setIsMapView] = useState(false);
   const [mapState, setMapState] = useState<{ center: [number, number], zoom: number } | null>(null);
   const [totalResults, setTotalResults] = useState<number | null>(null);
   const [aiReasoning, setAiReasoning] = useState<{ perfect_match_count: number; summary: string } | null>(null);
   const lastSearchTriggeredRef = useRef<string | null>(null);
+  const resultsListRef = useRef<HTMLDivElement>(null);
 
   const updateSearchCache = useCallback((updates: any) => {
     const searchId = searchParams.get('searchId');
@@ -178,10 +182,13 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
     }));
   }, [user]);
 
-  const performAISearch = useCallback(async (query: string): Promise<{ properties: any[]; understanding: string; filters: any; reasoning?: any }> => {
+  const performAISearch = useCallback(async (query: string, loadingSetter?: (val: boolean) => void): Promise<{ properties: any[]; understanding: string; filters: any; reasoning?: any }> => {
     if (!query) return { properties: [], understanding: '', filters: {} };
-    setIsSearching(true);
+    if (loadingSetter) loadingSetter(true);
+    else setIsSearching(true);
+    
     setAiProperties([]);
+    setVisibleCount(9); // Reset pagination on search
     try {
       const { data, error } = await supabase.functions.invoke('natural-language-search', {
         method: 'POST',
@@ -232,7 +239,8 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
       });
       return { properties: [], understanding: '', filters: {} };
     } finally {
-      setIsSearching(false);
+      if (loadingSetter) loadingSetter(false);
+      else setIsSearching(false);
     }
   }, [augmentPropertiesWithFavorites]);
 
@@ -276,6 +284,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
 
   const handleManualSearch = (filters: SearchFilters) => {
     setAiExtractedFilters(filters);
+    setVisibleCount(9); // Reset pagination
     searchProperties(filters).then(searchResults => {
       setMapState(null); // Reset bounds
       handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding, undefined, { isMapView });
@@ -343,6 +352,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
     }
 
     if (query || type === 'manual' || hideSearch) {
+      /*
       // Redirect unauthenticated users if trying to search (fixing NEW-02)
       if (!user && !authLoading) {
         toast.info('Please log in to see search results.');
@@ -351,6 +361,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
       } else if (!user && authLoading) {
         return; // Wait silently
       }
+      */
 
       setOriginalQuery(query || '');
       setIsAiMode(type === 'ai');
@@ -404,12 +415,19 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
         });
       }
     }
+    
+    // Auto-scroll to results if on dedicated properties page
+    if (hideSearch && resultsListRef.current) {
+      setTimeout(() => {
+        resultsListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
   }, [stableSearchParams, authLoading, user]);
 
   const handleRefineSearch = async () => {
     if (!refineQuery.trim()) return;
     const combinedQuery = `${originalQuery} ${refineQuery}`;
-    const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
+    const { properties, understanding, reasoning } = await performAISearch(combinedQuery, setIsRefining);
     showResultToast(properties.length);
     setMapState(null); // Reset bounds
     handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
@@ -418,7 +436,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
 
   const handleNewSearch = async () => {
     if (!refineQuery.trim()) return;
-    const { properties, understanding, reasoning } = await performAISearch(refineQuery);
+    const { properties, understanding, reasoning } = await performAISearch(refineQuery, setIsSearchingNew);
     showResultToast(properties.length);
     setMapState(null); // Reset bounds
     handleSearchWithCache(refineQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
@@ -426,11 +444,12 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
   };
 
   const handleRefineWithSuggestion = async (suggestion: string) => {
-    const combinedQuery = `${originalQuery} ${suggestion}`;
-    const { properties, understanding, reasoning } = await performAISearch(combinedQuery);
+    // Treat suggestions as fresh searches, identical to how the Hero component uses them
+    const { properties, understanding, reasoning } = await performAISearch(suggestion, setIsSearchingNew);
     showResultToast(properties.length);
     setMapState(null); // Reset bounds
-    handleSearchWithCache(combinedQuery, 'ai', undefined, properties, understanding, reasoning, { isMapView });
+    handleSearchWithCache(suggestion, 'ai', undefined, properties, understanding, reasoning, { isMapView });
+    setRefineQuery(''); // Clear manual refine input if a suggestion is clicked
   };
 
   const displayProperties = isAiMode ? aiProperties : manualProperties;
@@ -492,12 +511,12 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
             <div className="flex items-center gap-2 mb-4"><Sparkles className="w-5 h-5 text-primary" /><h1 className="text-xl font-semibold text-foreground">AI Search Results</h1></div>
 
             <div className="flex flex-col sm:flex-row gap-3">
-              <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching} />
-              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/10">
-                {isSearching ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}
+              <Input placeholder={`Refine your search: "${originalQuery}"`} value={refineQuery} onChange={(e) => setRefineQuery(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleRefineSearch()} disabled={isSearching || isRefining || isSearchingNew} />
+              <Button variant="outline" onClick={handleRefineSearch} disabled={isSearching || isRefining || isSearchingNew || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/10">
+                {isRefining ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />Refining...</> : 'Refine'}
               </Button>
-              <Button onClick={handleNewSearch} disabled={isSearching || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/20">
-                {isSearching ? (
+              <Button onClick={handleNewSearch} disabled={isSearching || isRefining || isSearchingNew || !refineQuery.trim()} className="border-[#C5A065]/50 hover:bg-[#C5A065]/20">
+                {isSearchingNew ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
                     Searching...
@@ -535,7 +554,9 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
                   <div className="flex flex-wrap gap-4 items-center">
                     <div className="flex items-center gap-2">
                       <span className="text-2xl font-bold text-foreground">{aiReasoning.perfect_match_count}</span>
-                      <span className="text-sm uppercase tracking-wider text-muted-foreground">Perfect Matches</span>
+                      <span className="text-sm uppercase tracking-wider text-muted-foreground">
+                        {aiReasoning.perfect_match_count === 1 ? 'Perfect Match' : 'Perfect Matches'}
+                      </span>
                     </div>
                     {totalResults !== null && totalResults > aiReasoning.perfect_match_count && (
                       <div className="flex items-center gap-2 border-l border-border pl-4">
@@ -581,20 +602,41 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
       <section className="py-8">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto mb-8">
-            <div className="bg-card border border-border rounded-lg p-6">
+            <div className={`bg-card border border-border rounded-lg p-6 relative ${isSearching ? 'opacity-50 pointer-events-none' : ''}`}>
+              {isSearching && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/20 backdrop-blur-[1px] rounded-lg">
+                  <div className="bg-background/90 p-3 rounded-full shadow-lg border border-border">
+                    <Loader2 className="w-5 h-5 text-primary animate-spin" />
+                  </div>
+                </div>
+              )}
               <h3 className="text-lg font-semibold mb-4 text-foreground">Or use traditional filters</h3>
-              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading} initialFilters={{ ...aiExtractedFilters } as SearchFilters} />
+              <PropertySearch onSearch={handleManualSearch} isLoading={manualLoading || isSearching} initialFilters={{ ...aiExtractedFilters } as SearchFilters} />
             </div>
           </div>
+          
+          <div ref={resultsListRef} />
+        </div>
+      </section>
 
-          <div className="max-w-6xl mx-auto">
+      <section className="py-8">
+        <div className="container mx-auto px-4 relative">
+          {(isSearchingNew || isRefining) && (
+            <div className="absolute inset-0 z-20 flex pt-32 justify-center bg-background/40 backdrop-blur-sm rounded-xl mx-4 animate-in fade-in duration-200">
+              <div className="flex flex-col items-center bg-card/95 border border-border p-6 rounded-2xl shadow-xl h-fit">
+                <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
+                <h3 className="text-lg font-medium text-foreground">AI is finding the best matches...</h3>
+                <p className="text-sm text-muted-foreground mt-2">Analyzing property descriptions and amenities.</p>
+              </div>
+            </div>
+          )}
+          <div className={`max-w-6xl mx-auto transition-opacity duration-300 ${(isSearchingNew || isRefining) ? 'opacity-30 pointer-events-none' : 'opacity-100'}`}>
             <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
               {!displayLoading && totalResults !== null && (
                 <p className="text-lg text-muted-foreground order-2 sm:order-1">
                   Found <span className="font-bold text-foreground">{totalResults}</span> matching properties.
                 </p>
               )}
-
               {!displayLoading && displayProperties.length > 0 && (
                 <div className="flex items-center bg-muted/50 p-1 rounded-lg border border-border order-1 sm:order-2">
                   <Button
@@ -654,18 +696,32 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
                 />
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {displayProperties.map((property, index) => {
-                  const isPerfectMatch = isAiMode && aiReasoning && index < aiReasoning.perfect_match_count;
-                  return (
-                    <PropertyCard
-                      key={property.id}
-                      property={property}
-                      source="ai-results"
-                      isPerfectMatch={isPerfectMatch || false}
-                    />
-                  );
-                })}
+              <div className="space-y-12">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                  {displayProperties.slice(0, visibleCount).map((property, index) => {
+                    const isPerfectMatch = isAiMode && aiReasoning && index < aiReasoning.perfect_match_count;
+                    return (
+                      <PropertyCard
+                        key={property.id}
+                        property={property}
+                        source="ai-results"
+                        isPerfectMatch={isPerfectMatch || false}
+                      />
+                    );
+                  })}
+                </div>
+                
+                {displayProperties.length > visibleCount && (
+                  <div className="flex justify-center mt-12">
+                    <Button 
+                      onClick={() => setVisibleCount(prev => prev + 9)}
+                      variant="outline"
+                      className="border-[#C5A065] text-[#C5A065] hover:bg-[#C5A065] hover:text-white px-8 h-12 rounded-none uppercase tracking-widest text-sm font-medium transition-all duration-300"
+                    >
+                      Load More Properties
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>

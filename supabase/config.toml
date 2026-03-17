@@ -5,6 +5,9 @@ verify_jwt = false
 
 [functions.ai-chat]
 verify_jwt = false
+
+[functions.admin-ai-helper]
+verify_jwt = false
 [functions.bulk-delete-properties]
 verify_jwt = true
 import_map = "./functions/bulk-delete-properties/deno.json"

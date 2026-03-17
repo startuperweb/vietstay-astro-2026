@@ -5,12 +5,13 @@ interface Props {
     lang?: string;
 }
 
-const { title, description = "Premium Property Rentals in Danang & Hoi An", lang = "en" } = Astro.props;
-
 import { GlobalToaster } from '../components/SharedProvider';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import '../styles/global.css';
+
+const { title, description = "Premium Property Rentals in Danang & Hoi An", lang = "en" } = Astro.props;
+const isHomePage = Astro.url.pathname === '/' || Astro.url.pathname === '';
 ---
 
 <!doctype html>
@@ -72,7 +73,7 @@ import '../styles/global.css';
         </script>
 	</head>
 	<body class="min-h-screen bg-background font-sans antialiased text-foreground">
-        <Header client:load />
+        <Header isHomePage={isHomePage} client:load />
 		<slot />
         <Footer client:visible />
         <GlobalToaster client:load />

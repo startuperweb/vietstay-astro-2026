@@ -57,12 +57,13 @@ serve(async (req: Request) => {
   - p_min_bedrooms: number.
   - p_min_bathrooms: number.
   - p_amenities: array of strings.
-      * "Beachfront", "Beach view", "Direct beach access" -> include "is_beachfront"
-      * "Riverfront", "River view" -> include "is_riverfront"
-  - p_negative_amenities: array of strings.
+  - p_is_beachfront: boolean. Set to true if the user wants beachfront, beach view, or direct beach access.
+  - p_is_riverfront: boolean. Set to true if the user wants riverfront or river view.
+  - p_has_moped_parking: boolean. Set to true if the user explicitly asks for moped or bike parking.
   - p_wifi_speed: string ('normal', 'fast', 'fiber').
   - p_workspace_type: string ('none', 'simple_desk', 'ergonomic_setup').
   - p_check_in: string (format: YYYY-MM-DD).
+  - p_guests: number.
   - p_max_tenants: number.
   - p_min_rental_period: number (in months).
 
@@ -75,8 +76,8 @@ serve(async (req: Request) => {
 
   CRITICAL Instructions for Amenities:
   1.  **Strict Mapping:** Map user requirements to these EXACT strings:
-      ['is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen', 'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator', 'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly', 'is_beachfront', 'is_riverfront'].
-  2.  **Booleans Only:** ALL boolean features go here. DO NOT create top-level keys like "p_is_pet_friendly".
+      ['is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen', 'is_airy', 'is_bright', 'has_parking', 'has_elevator', 'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly'].
+  2.  **Booleans Only:** ALL boolean features go here EXCEPT for beachfront, riverfront, and moped parking which use their own top-level p_ keys.
 
   CRITICAL Instructions for Price (VND default):
   1.  "triệu"/"trieu" = million (10^6). "10 triệu" = 10000000.
@@ -90,7 +91,7 @@ serve(async (req: Request) => {
   - User: "2 bedroom in Monarchy" -> {"filters": {"p_min_bedrooms": 2, "p_query": "Monarchy"}}
   - User: "apartments in Da Nang and Hoi An" -> {"filters": {"p_city": "All Cities"}}
   - User: "Apartment near the beach" -> {"filters": {"p_area": "Beach Side"}} (Not is_beachfront)
-  - User: "Beachfront villa" -> {"filters": {"p_amenities": ["is_beachfront"]}}
+  - User: "Beachfront villa" -> {"filters": {"p_is_beachfront": true}}
 
   Final JSON format: {"filters": {...}, "understanding": "A single sentence in English summarizing the user's request."}`;
 
@@ -144,9 +145,8 @@ serve(async (req: Request) => {
     // 1. Validate Amenities against DB schema
     const allowedAmenities = new Set([
       'is_serviced', 'has_balcony', 'has_pool', 'has_gym', 'has_tv', 'has_kitchen',
-      'is_airy', 'is_bright', 'has_parking', 'has_moped_parking', 'has_elevator',
-      'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly',
-      'is_beachfront', 'is_riverfront'
+      'is_airy', 'is_bright', 'has_parking', 'has_elevator',
+      'is_furnished', 'has_washing_machine', 'has_air_conditioning', 'is_pet_friendly'
     ]);
 
     if (filters.p_amenities && Array.isArray(filters.p_amenities)) {
@@ -158,8 +158,10 @@ serve(async (req: Request) => {
       const forbiddenWords = [
         "luxury", "luxurious", "beautiful", "modern", "quiet", "peaceful", "calm",
         "private", "safe", "secure", "cheap", "best", "nice", "clean", "spacious",
-        "high-end", "premium", "area", "standard", "place", "location", "with", "and", "in", "a", "the",
-        "apartment", "studio", "room", "villa", "house", "flat"
+        "high-end", "premium", "area", "standard", "place", "places", "location", "with", "and", "in", "a", "the",
+        "apartment", "studio", "room", "villa", "house", "flat",
+        "pet", "pets", "friendly", "pet-friendly", "dog", "cat", "dogs", "cats",
+        "pool", "gym", "balcony", "view", "beach", "river", "center", "city"
       ];
       let cleanedQuery = filters.p_query;
 
@@ -167,6 +169,9 @@ serve(async (req: Request) => {
         const regex = new RegExp(`\\b${word}\\b`, 'gi');
         cleanedQuery = cleanedQuery.replace(regex, '');
       });
+      
+      // Additional cleanup for leftover hyphen from "pet-friendly" if split
+      cleanedQuery = cleanedQuery.replace(/-/g, ' ');
 
       cleanedQuery = cleanedQuery.replace(/\s+/g, ' ').trim();
 
@@ -176,6 +181,28 @@ serve(async (req: Request) => {
         filters.p_query = cleanedQuery;
       }
     }
+
+    // 3. Remove zero/empty/default values to let DB defaults handle them (Fix for zero-results bug)
+    Object.keys(filters).forEach(key => {
+      const val = filters[key];
+      // Strip 0 for numeric fields (except guests if specified as 0, but usually min 1)
+      // Strip empty strings
+      // Strip "none" for workspace/wifi
+      // Strip "All Cities" for city
+      if (
+        val === 0 || 
+        val === "" || 
+        val === "none" || 
+        val === "Any" ||
+        (key === "p_city" && val === "All Cities") ||
+        (key === "p_area" && val === "All Areas") ||
+        (key === "p_ward" && val === "All Wards") ||
+        (Array.isArray(val) && val.length === 0)
+      ) {
+        delete filters[key];
+      }
+    });
+
     // --------------------------
 
     const understanding = parsedResponse.understanding;
@@ -230,12 +257,13 @@ Ranking Instructions:
 3.  **Handle Unique Words:** If the user uses specific or unique descriptive words not covered by filters (e.g., "artistic", "minimalist", "huge terrace", "no construction"), you MUST read the descriptions carefully to find these. Score matches significantly higher.
 4.  **Handle Synonyms:** User asked for "${message}". Interpret this broadly. "Work from home" -> look for "desk", "fast wifi", "quiet".
 5.  **Rank, Don't Filter:** Return ALL valid property IDs, but ordered from Best Match to Worst Match.
-6.  **Reasoning Metadata:** You MUST also provide a summary explaining the categorization.
+6.  **Reasoning Metadata:** You MUST also provide a summary explaining the categorization. **CRITICAL: When referring to specific properties in your explanation, you MUST use their Title, NEVER their ID.**
+7.  **Match Count:** The properties provided to you have already passed strict database filters. However, you should evaluate how many of them perfectly match the *semantic/vibe* request. Your \`perfect_match_count\` represents how many of the top-ranked properties are truly perfect fits for the vibe.
 
 Final Output: Return a JSON object with:
 - "ordered_ids": [array of all property IDs in rank order]
 - "perfect_match_count": number (Count of properties that perfectly fit the "vibe" and semantic request. This MUST be <= the total number of property IDs returned.)
-- "summary": (A concise, friendly explanation of why you chose these. e.g., "I found 2 perfect matches for your request. I've also included 3 great alternatives in the same area that feature high-speed internet.")`;
+- "summary": (A concise, friendly explanation of why you chose these. Use property Titles. e.g., "I found 2 perfect matches. The Industrial Loft is a great central option, while The Monarchy offers a quiet area.")`;
 
       console.log(`Sending ${properties.length} properties for re-ranking...`);
 
@@ -276,19 +304,27 @@ Final Output: Return a JSON object with:
 
         if (orderedIds && Array.isArray(orderedIds)) {
           const propertyMap = new Map(properties.map((p: any) => [p.id, p]));
+          
+          // 1. Get properties the AI explicitly ranked
           const rerankedProperties = orderedIds.map((id: string) =>
             propertyMap.get(id)
           ).filter(Boolean);
 
-          console.log(`Re-ranking successful. Perfect matches: ${perfectCount}`);
+          // 2. Find any properties the AI dropped or forgot, and append them to the end
+          const rankedIds = new Set(rerankedProperties.map((p: any) => p.id));
+          const omittedProperties = properties.filter((p: any) => !rankedIds.has(p.id));
+          
+          const finalProperties = [...rerankedProperties, ...omittedProperties];
+
+          console.log(`Re-ranking successful. Perfect matches: ${perfectCount}, Original total: ${properties.length}, Final total: ${finalProperties.length}`);
 
           return new Response(
             JSON.stringify({
-              properties: rerankedProperties.length > 0 ? rerankedProperties : properties,
+              properties: finalProperties,
               understanding: understandingText,
               filters: filters,
               reasoning: {
-                perfect_match_count: typeof perfectCount === 'number' ? perfectCount : rerankedProperties.length,
+                perfect_match_count: typeof perfectCount === 'number' ? perfectCount : finalProperties.length,
                 summary: summary || "I've re-ordered these results to better match your specific request."
               }
             }),
@@ -307,7 +343,9 @@ Final Output: Return a JSON object with:
         filters: filters,
         reasoning: {
           perfect_match_count: properties?.length || 0,
-          summary: "I found some great options for you."
+          summary: properties && properties.length > 0 
+            ? `I found ${properties.length} options that match your core criteria.` 
+            : "I couldn't find any exact matches, but please try adjusting your filters."
         }
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },

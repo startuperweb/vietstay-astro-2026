@@ -1,0 +1,10 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import PaymentsPortal from '../components/PaymentsPortal';
+---
+
+<MainLayout title="My Payments | VietStay">
+  <div className="pt-24 pb-12">
+    <PaymentsPortal client:only="react" />
+  </div>
+</MainLayout>

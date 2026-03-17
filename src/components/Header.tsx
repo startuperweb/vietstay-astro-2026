@@ -4,12 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
-import { User, LogOut, Settings, Phone, MessageCircle } from 'lucide-react';
+import { User, LogOut, Settings, Phone, MessageCircle, CreditCard } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useTheme } from 'next-themes';
 import { AppProvider } from '@/components/SharedProvider';
 
-const HeaderContent = () => {
+interface HeaderProps {
+  isHomePage?: boolean;
+}
+
+const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
   const { theme } = useTheme();
   const { user, profile, isAdmin, signOut } = useAuth();
 
@@ -33,8 +37,6 @@ const HeaderContent = () => {
     await signOut();
     navigate('/');
   };
-
-  const isHomePage = typeof window !== 'undefined' && window.location.pathname === '/';
 
   return (
     <header
@@ -91,13 +93,14 @@ const HeaderContent = () => {
             <div className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${(isScrolled || !isHomePage) ? 'border-primary/20 bg-primary/5' : 'border-white/30 bg-white/5'}`}>
               <Phone className="w-4 h-4" />
             </div>
-            <span className="font-medium text-foreground">+84 777 803 109</span>
+            <span className="font-medium">+84 777 803 109</span>
           </a>
         </div>
 
         <div className="flex items-center space-x-4">
-
-          {user ? (
+          {!mounted ? (
+            <div className="w-8 h-8 sm:w-10 sm:h-10"></div>
+          ) : user ? (
             <div className="flex items-center space-x-3">
               <ThemeToggle isTransparentHeader={!isScrolled && isHomePage} />
               <DropdownMenu>
@@ -139,6 +142,11 @@ const HeaderContent = () => {
                     </DropdownMenuItem>
                   )}
 
+                  <DropdownMenuItem onClick={() => navigate('/payments')} className="focus:bg-[#C5A065]/10 focus:text-foreground">
+                    <CreditCard className="mr-2 h-4 w-4" />
+                    My Payments
+                  </DropdownMenuItem>
+
                   <DropdownMenuItem onClick={handleSignOut} className="focus:bg-[#C5A065]/10 focus:text-foreground">
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign out
@@ -159,7 +167,7 @@ const HeaderContent = () => {
                     : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
                 )}
               >
-                <a href={mounted ? `/auth?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}` : '/auth'}>
+                <a href={`/auth?redirectTo=${encodeURIComponent(typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/')}`}>
                   <User className="w-4 h-4 sm:w-5 sm:h-5" />
                 </a>
               </Button>
@@ -171,10 +179,10 @@ const HeaderContent = () => {
   );
 };
 
-export default function Header() {
+export default function Header({ isHomePage }: HeaderProps) {
   return (
     <AppProvider>
-      <HeaderContent />
+      <HeaderContent isHomePage={isHomePage} />
     </AppProvider>
   );
 }
