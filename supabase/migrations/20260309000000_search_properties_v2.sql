@@ -33,7 +33,7 @@ BEGIN
   FROM properties p
   WHERE
     (p.status::text IN ('available', 'available_from'))
-    AND (p_check_in IS NULL OR p.available_from IS NULL OR p.available_from >= p_check_in)
+    AND (p_check_in IS NULL OR p.available_from IS NULL OR p.available_from <= p_check_in)
     AND (p_city IS NULL OR p_city = 'All Cities' OR p.city::text = p_city)
     AND (p_area IS NULL OR p_area = 'All Areas' OR p.area::text = p_area)
     AND (p_ward IS NULL OR p.ward ILIKE '%' || p_ward || '%')

@@ -1,0 +1,21 @@
+{
+  "pet-friendly places": {
+    "filters": {
+      "p_amenities": [
+        "is_pet_friendly"
+      ],
+      "p_check_in": "2026-03-21"
+    },
+    "understanding": "The user is looking for properties that allow pets.",
+    "original_db_count": 2,
+    "final_returned_count": 2,
+    "perfect_matches": 1
+  },
+  "places that does not allow pet-friendly places": {
+    "filters": {},
+    "understanding": "The user is looking for properties that explicitly do not allow pets.",
+    "original_db_count": 33,
+    "final_returned_count": 33,
+    "perfect_matches": 0
+  }
+}

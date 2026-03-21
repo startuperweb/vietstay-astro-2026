@@ -138,6 +138,18 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
     updateSearchCache({ mapCenter: center, mapZoom: zoom });
   }, [updateSearchCache]);
 
+  const handleMarkerClick = useCallback((id: string) => {
+    console.log("Marker clicked:", id);
+  }, []);
+
+  const mapProperties = useMemo(() => {
+    const displayProperties = isAiMode ? aiProperties : manualProperties;
+    return displayProperties.map((prop, index) => ({
+      ...prop,
+      isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count
+    }));
+  }, [aiProperties, manualProperties, isAiMode, aiReasoning]);
+
   // Handle custom event from map popups
   useEffect(() => {
     const handleViewProperty = (e: any) => {
@@ -254,8 +266,8 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
         type,
         filters,
         results: searchResults,
-        understanding,
-        reasoning: reasoning || aiReasoning,
+        understanding: type === 'manual' ? null : understanding,
+        reasoning: type === 'manual' ? null : (reasoning || aiReasoning),
         timestamp: Date.now(),
         ...(viewState || {})
       };
@@ -285,10 +297,13 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
   const handleManualSearch = (filters: SearchFilters) => {
     setAiExtractedFilters(filters);
     setVisibleCount(9); // Reset pagination
+    setIsAiMode(false);
+    setAiReasoning(null);
+    setAiUnderstanding('');
     searchProperties(filters).then(searchResults => {
       setMapState(null); // Reset bounds
-      handleSearchWithCache(filters.query, isAiMode ? 'ai' : 'manual', filters, searchResults, aiUnderstanding, undefined, { isMapView });
-      if (isAiMode) setAiProperties(searchResults);
+      handleSearchWithCache(filters.query, 'manual', filters, searchResults, undefined, null, { isMapView });
+      setManualProperties(searchResults);
       showResultToast(searchResults.length);
     });
   };
@@ -443,14 +458,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
     setRefineQuery('');
   };
 
-  const handleRefineWithSuggestion = async (suggestion: string) => {
-    // Treat suggestions as fresh searches, identical to how the Hero component uses them
-    const { properties, understanding, reasoning } = await performAISearch(suggestion, setIsSearchingNew);
-    showResultToast(properties.length);
-    setMapState(null); // Reset bounds
-    handleSearchWithCache(suggestion, 'ai', undefined, properties, understanding, reasoning, { isMapView });
-    setRefineQuery(''); // Clear manual refine input if a suggestion is clicked
-  };
+
 
   const displayProperties = isAiMode ? aiProperties : manualProperties;
   const displayLoading = isSearching || manualLoading;
@@ -526,13 +534,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
                 )}
               </Button>
             </div>
-            {[
-              'Beachfront apartments', 'City center locations', 'Pet-friendly places', 'Rooftop terraces'
-            ].map((suggestion) => (
-              <Button key={suggestion} variant="ghost" size="sm" className="text-xs text-primary hover:text-primary/80 hover:bg-primary/10" onClick={() => handleRefineWithSuggestion(suggestion)} disabled={isSearching}>
-                + {suggestion}
-              </Button>
-            ))}
+
           </div>
         </div>
       </section>
@@ -685,11 +687,8 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
             ) : isMapView ? (
               <div className="w-full h-[600px] animate-fade-in">
                 <ResultsMap
-                  properties={displayProperties.map((prop, index) => ({
-                    ...prop,
-                    isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count
-                  }))}
-                  onMarkerClick={(id) => console.log("Marker clicked:", id)}
+                  properties={mapProperties}
+                  onMarkerClick={handleMarkerClick}
                   initialCenter={mapState?.center}
                   initialZoom={mapState?.zoom}
                   onMapChange={handleMapChange}

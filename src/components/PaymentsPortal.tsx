@@ -8,6 +8,7 @@ import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2 } 
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
+import { AppProvider } from '@/components/SharedProvider';
 
 interface PaymentRequest {
   id: string;
@@ -24,7 +25,7 @@ interface PaymentRequest {
   };
 }
 
-const PaymentsPortal: React.FC = () => {
+const PaymentsPortalContent: React.FC = () => {
   const { user, loading } = useAuth();
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [fetching, setFetching] = useState(true);
@@ -40,6 +41,7 @@ const PaymentsPortal: React.FC = () => {
   }, [user, loading]);
 
   const fetchPayments = async () => {
+    if (!user?.id) return;
     try {
       setFetching(true);
       const { data, error } = await supabase
@@ -48,7 +50,7 @@ const PaymentsPortal: React.FC = () => {
           id, amount_usd, amount_vnd, description, status, created_at, payment_method,
           inquiry:inquiries(property:properties(title))
         `)
-        .eq('user_id', user?.id)
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -140,14 +142,16 @@ const PaymentsPortal: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight">Payments & Invoices</h1>
-      <p className="text-muted-foreground">Manage your concierge setup fees and property holding deposits securely.</p>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
+      <div className="space-y-4">
+        <h1 className="text-4xl font-bold tracking-tight">Payments & Invoices</h1>
+        <p className="text-lg text-muted-foreground">Manage your concierge setup fees and property holding deposits securely.</p>
+      </div>
 
-      <div className="grid gap-6 mt-8">
+      <div className="grid gap-8 mt-12 mb-12">
         {payments.map(payment => (
-          <Card key={payment.id} className={payment.status === 'paid' || payment.status === 'verified' ? 'bg-muted/30 border-primary/20' : 'border-primary/50 shadow-md'}>
-            <CardHeader className="flex flex-row items-start justify-between bg-muted/10 pb-4">
+          <Card key={payment.id} className={payment.status === 'paid' || payment.status === 'verified' ? 'bg-muted/30 border-primary/20' : 'border-primary/50 shadow-lg'}>
+            <CardHeader className="flex flex-row items-start justify-between bg-muted/5 p-8 border-b">
               <div>
                 <CardTitle className="text-xl text-primary">{payment.description}</CardTitle>
                 <CardDescription className="mt-1">
@@ -167,20 +171,20 @@ const PaymentsPortal: React.FC = () => {
                 )}
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <CardContent className="p-8">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-12">
                 
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">International Checkout:</p>
-                  <p className="text-3xl font-bold tracking-tight">${payment.amount_usd}</p>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">International Checkout:</p>
+                  <p className="text-4xl font-bold tracking-tight">${payment.amount_usd}</p>
                 </div>
                 
-                <div className="hidden md:block h-12 w-px bg-border"></div>
+                <div className="hidden md:block h-16 w-px bg-border/60"></div>
                 
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Local Vietnamese Transfer:</p>
-                  <p className="text-3xl font-bold tracking-tight text-primary">
-                    {payment.amount_vnd.toLocaleString('vi-VN')} <span className="text-xl font-normal">VND</span>
+                <div className="space-y-2 text-right md:text-left">
+                  <p className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Local Vietnamese Transfer:</p>
+                  <p className="text-4xl font-bold tracking-tight text-primary">
+                    {payment.amount_vnd.toLocaleString('vi-VN')} <span className="text-2xl font-normal ml-1">VND</span>
                   </p>
                 </div>
 
@@ -233,15 +237,17 @@ const PaymentsPortal: React.FC = () => {
 
                       {paymentMethod === 'vietqr' && (
                          <div className="mt-4 p-6 border rounded-lg bg-card flex flex-col items-center text-center space-y-6">
-                           <div className="bg-white p-4 rounded-xl shadow-sm border">
-                             {/* Temporary placeholder - We will integrate vietqr.io here later */}
-                             <img 
-                               src={`https://img.vietqr.io/image/970405-66666666666-compact2.jpg?amount=${payment.amount_vnd}&addInfo=VietStay%20Fee%20${payment.id.substring(0,6)}`} 
-                               alt="VietQR Code" 
-                               className="w-48 h-48 object-cover"
-                               onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                             />
-                             <div className="mt-2 text-xs font-mono text-muted-foreground">Scan with Momo or Bank App</div>
+                           <div className="bg-white p-8 rounded-2xl shadow-inner border border-primary/10">
+                             <div className="relative group">
+                               <img 
+                                 src={`https://img.vietqr.io/image/970405-66666666666-compact2.jpg?amount=${payment.amount_vnd}&addInfo=VietStay%20Fee%20${payment.id.substring(0,6)}`} 
+                                 alt="VietQR Code" 
+                                 className="w-72 h-72 object-contain mx-auto transition-transform group-hover:scale-105"
+                                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                               />
+                             </div>
+                             <div className="mt-4 text-sm font-semibold text-primary uppercase tracking-widest">Scan with Momo or Bank App</div>
+                             <div className="mt-1 text-xs text-muted-foreground">VietQR Integration Ready</div>
                            </div>
                            
                            <div className="w-full max-w-sm space-y-2">
@@ -280,4 +286,10 @@ const PaymentsPortal: React.FC = () => {
   );
 };
 
-export default PaymentsPortal;
+export default function PaymentsPortal() {
+  return (
+    <AppProvider>
+      <PaymentsPortalContent />
+    </AppProvider>
+  );
+}

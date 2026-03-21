@@ -40,7 +40,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .eq('user_id', currentUser.id)
           .maybeSingle();
         if (!error) {
-          $profile.set(data);
+          $profile.set(data as Profile | null);
         }
       } catch (err) {
         console.error('refreshProfile error:', err);

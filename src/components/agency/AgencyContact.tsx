@@ -1,5 +1,5 @@
 import React from 'react';
-import { Phone, MessageCircle, Mail, Clock } from 'lucide-react';
+import { Phone, MessageCircle, Mail, Clock, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -11,6 +11,12 @@ const AgencyContact = () => {
   const handleWhatsAppClick = (message?: string) => {
     const encodedMessage = encodeURIComponent(message || "Hi VietStay! I'm interested in your properties and would like more information.");
     window.open(`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodedMessage}`, '_blank');
+  };
+
+  const handleZaloClick = () => {
+    // Local number format for Zalo
+    const zaloNumber = "0777803109";
+    window.open(`https://zalo.me/${zaloNumber}`, '_blank');
   };
 
   const handlePhoneClick = () => {
@@ -49,6 +55,15 @@ const AgencyContact = () => {
           >
             <MessageCircle className="w-4 h-4" />
             WhatsApp: {whatsappNumber}
+          </Button>
+
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-3 bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100"
+            onClick={handleZaloClick}
+          >
+            <MessageSquare className="w-4 h-4" />
+            Zalo: 0777 803 109
           </Button>
 
           <Button

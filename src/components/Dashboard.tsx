@@ -11,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   Home, MessageSquare, Calendar, Upload, Heart,
   FileText, User, Mail, Phone, MapPin, Loader2,
-  CheckCircle, Clock, AlertCircle
+  CheckCircle, Clock, AlertCircle, CreditCard
 } from 'lucide-react';
 import PropertyCard, { type Property } from '@/components/PropertyCard';
 import type { Tables } from '@/integrations/supabase/types';
@@ -33,9 +33,9 @@ type FavoriteProperty = Property;
 
 const DashboardContent = () => {
   const { user, profile, loading } = useAuth();
-  const navigate = (path: string) => {
+  const navigate = React.useCallback((path: string) => {
     window.location.href = path;
-  };
+  }, []);
   const { toast } = useToast();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(true);
@@ -113,11 +113,13 @@ const DashboardContent = () => {
 
       if (error) throw error;
 
-      // Flatten the structure and add is_favorited flag
-      const favoritedProps: FavoriteProperty[] = (data || []).map(item => ({
-        ...(item.property as Tables<'properties'> & { property_images: Tables<'property_images'>[] }),
-        is_favorited: true,
-      }));
+      // Flatten the structure and add is_favorited flag, filtering out null properties
+      const favoritedProps: FavoriteProperty[] = (data || [])
+        .filter(item => item.property != null)
+        .map(item => ({
+          ...(item.property as Tables<'properties'> & { property_images: Tables<'property_images'>[] }),
+          is_favorited: true,
+        }));
       setFavoriteProperties(favoritedProps);
 
     } catch (error: any) {
@@ -252,6 +254,24 @@ const DashboardContent = () => {
                 </div>
                 <Button onClick={updateProfile} className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
                   Update Profile
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Payments Link */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="w-5 h-5" />
+                  Payments
+                </CardTitle>
+                <CardDescription>
+                  View and manage your payment requests
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={() => navigate('/payments')} className="w-full">
+                  My Payments
                 </Button>
               </CardContent>
             </Card>

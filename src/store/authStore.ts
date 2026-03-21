@@ -9,6 +9,7 @@ export interface Profile {
     avatar_url: string | null;
     phone_number: string | null;
     role: 'tenant' | 'admin' | null;
+    preferred_language: string | null;
     created_at: string;
     updated_at: string;
 }

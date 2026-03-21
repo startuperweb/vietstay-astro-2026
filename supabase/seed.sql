@@ -70,7 +70,7 @@ INSERT INTO public.properties (
         false, false, false, false,
         false, true, false, false,
         true, false, true,
-        false, true, false,
+        false, true, true,
         false, false, 'normal', 'none', '2026-02-05'
     );
 INSERT INTO public.property_images (id, property_id, image_url, sort_order) VALUES ('38dde087-3351-411a-8104-1ffc45e6aeb2', 'a90a6d1c-f21b-4299-9d25-c0fa6df8c74d', 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80', 0);
@@ -241,7 +241,7 @@ INSERT INTO public.properties (
         false, false, false, false,
         false, true, false, true,
         false, false, true,
-        false, true, false,
+        false, true, true,
         false, false, 'normal', 'none', '2026-02-10'
     );
 INSERT INTO public.property_images (id, property_id, image_url, sort_order) VALUES ('1c78a467-2d2b-4f8e-be60-fd3d43948b9a', 'bbc099a4-c1fd-44e1-9dbe-27f097d11a4a', 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80', 0);

@@ -80,7 +80,7 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
 
   const rentVnd = property.monthly_rent_vnd ?? 0;
   const formattedVndShort = `${(rentVnd / 1000000).toFixed(1)}M VND`;
-  const formattedVndLong = `${rentVnd.toLocaleString('en-US')} VND`;
+  const formattedVndLong = `${rentVnd.toLocaleString('vi-VN')} VND`;
 
   return (
     <Card className={cn("group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col", isPerfectMatch ? "border-2 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-green-50/5" : "")}

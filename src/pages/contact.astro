@@ -1,40 +1,17 @@
 ---
 import MainLayout from '../layouts/MainLayout.astro';
-import AgencyContact from '../components/agency/AgencyContact';
+import ContactPageContent from '../components/ContactPageContent';
 ---
 
 <MainLayout title="Contact Us | VietStay">
-  <div class="pt-32 pb-20 container mx-auto px-4 max-w-4xl">
+  <div class="pt-32 pb-20 container mx-auto px-4 max-w-5xl">
     <div class="text-center mb-16">
       <h1 class="text-4xl md:text-6xl font-serif mb-6 text-foreground">Get in Touch</h1>
-      <p class="text-xl text-muted-foreground max-w-2xl mx-auto">
-        Have questions about a property or need assistance with your stay? Our team is here to help you find your perfect Vietnam home.
+      <p class="text-xl text-muted-foreground max-w-2xl mx-auto italic">
+        "Have questions about a property or need assistance with your stay? Our team is here to help you find your perfect Vietnam home."
       </p>
     </div>
     
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
-      <div class="space-y-8">
-        <div>
-          <h3 class="text-2xl font-serif text-primary mb-4">Visit Our Agency</h3>
-          <p class="text-muted-foreground">
-            Our local experts are ready to assist you in person.
-          </p>
-        </div>
-        <AgencyContact />
-      </div>
-      <div class="bg-card border border-[#C5A065]/20 p-8 rounded-lg shadow-sm">
-        <h3 class="text-2xl font-serif mb-6">Send us a Message</h3>
-        <p class="text-muted-foreground mb-8 text-sm">
-          For immediate assistance, we recommend contacting us via WhatsApp for a faster response.
-        </p>
-        <a 
-          href="https://wa.me/84777803109" 
-          target="_blank" 
-          class="inline-block w-full text-center bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-md transition-colors uppercase tracking-widest text-sm"
-        >
-          Message on WhatsApp
-        </a>
-      </div>
-    </div>
+    <ContactPageContent client:load />
   </div>
 </MainLayout>

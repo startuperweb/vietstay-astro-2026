@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
-  Mail, Phone, Calendar, Clock, User, Building, MessageCircle, 
+  Mail, Phone, Calendar, Clock, User, Building, MessageCircle, MessageSquare,
   Eye, DollarSign, ExternalLink 
 } from 'lucide-react';
 
@@ -104,7 +104,7 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
   };
 
   const handleWhatsAppResponse = (inquiry: Inquiry) => {
-    const type = getInquiryType(inquiry.message);
+    const type = getInquiryType(inquiry.message || null);
     const message = `Hi ${inquiry.full_name}! \n\nThanks for your ${type.toLowerCase()} for "${inquiry.property.title}".\n\n${responseMessage || 'Our team will get back to you shortly with more details.'}\n\nBest regards,\nVietStay Team`;
 
     const phoneNumber = inquiry.phone_number || "";
@@ -121,8 +121,21 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
     }
   };
 
+  const handleZaloResponse = (inquiry: Inquiry) => {
+    const phoneNumber = inquiry.phone_number || "";
+    if (phoneNumber) {
+      window.open(`https://zalo.me/${phoneNumber.replace(/[^0-9]/g, '')}`, '_blank');
+    } else {
+      toast({
+        title: "No Phone Number",
+        description: "This inquiry doesn't have a phone number for Zalo.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleEmailResponse = (inquiry: Inquiry) => {
-    const type = getInquiryType(inquiry.message);
+    const type = getInquiryType(inquiry.message || null);
     const subject = `Re: ${type} - ${inquiry.property.title}`;
     const body = `Hi ${inquiry.full_name},\n\nThanks for your ${type.toLowerCase()} for "${inquiry.property.title}".\n\n${responseMessage || 'Our team will get back to you shortly with more details.'}\n\nBest regards,\nVietStay Team`;
 
@@ -161,7 +174,7 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
       ) : (
         <div className="grid gap-4">
           {inquiries.map((inquiry) => {
-            const inquiryType = getInquiryType(inquiry.message);
+            const inquiryType = getInquiryType(inquiry.message || null);
             
             return (
               <Card key={inquiry.id} className={`${inquiry.status === 'new' ? 'border-l-4 border-l-blue-500' : ''}`}>
@@ -274,6 +287,16 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
                           </Button>
                         )}
                         
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full justify-start gap-2 bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100"
+                            onClick={() => handleZaloResponse(inquiry)}
+                          >
+                            <MessageSquare className="w-4 h-4" />
+                            Zalo Reply
+                          </Button>
+                        
                         <Button
                           size="sm"
                           variant="outline"
@@ -321,16 +344,29 @@ const AgencyInquiryManagement: React.FC<AgencyInquiryManagementProps> = ({ inqui
 
             <div className="flex gap-2">
               {selectedInquiry?.phone_number && (
-                <Button
-                  className="flex-1 gap-2 bg-green-600 hover:bg-green-700"
-                  onClick={() => {
-                    handleWhatsAppResponse(selectedInquiry);
-                    setSelectedInquiry(null);
-                  }}
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  Send WhatsApp
-                </Button>
+                <>
+                  <Button
+                    className="flex-1 gap-2 bg-green-600 hover:bg-green-700"
+                    onClick={() => {
+                      handleWhatsAppResponse(selectedInquiry);
+                      setSelectedInquiry(null);
+                    }}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Send WhatsApp
+                  </Button>
+
+                  <Button
+                    className="flex-1 gap-2 bg-blue-600 hover:bg-blue-700"
+                    onClick={() => {
+                      handleZaloResponse(selectedInquiry!);
+                      setSelectedInquiry(null);
+                    }}
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    Send Zalo
+                  </Button>
+                </>
               )}
               
               <Button

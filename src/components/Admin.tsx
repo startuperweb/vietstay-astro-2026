@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from 'lucide-react';
 import PropertyForm from '@/components/admin/PropertyForm';
 import InquiryManagement from '@/components/admin/InquiryManagement';
+import UserManagement from '@/components/admin/UserManagement';
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Tables } from '@/integrations/supabase/types';
 
@@ -33,9 +34,9 @@ interface Inquiry {
 
 const AdminContent = () => {
   const { isAdmin, loading, user, profile } = useAuth();
-  const navigate = (path: string) => {
+  const navigate = React.useCallback((path: string) => {
     window.location.href = path;
-  };
+  }, []);
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('properties');
   const [showPropertyForm, setShowPropertyForm] = useState(false);
@@ -55,15 +56,16 @@ const AdminContent = () => {
     // Only redirect if auth is finished loading, AND we definitively know the profile role is not admin
     // If user is null, they aren't logged in. If profile is loaded but role isn't admin, kick them out.
     if (!loading && !dataLoading) {
-      const isDefinitelyNotAdmin = (user === null) || (profile !== null && profile.role !== 'admin');
-      if (isDefinitelyNotAdmin) {
-        console.log('Admin check failed definitively, redirecting to /auth');
+      if (user === null) {
+        navigate('/');
+      } else if (profile !== null && profile.role !== 'admin') {
+        console.log('Admin check failed definitively, redirecting to /');
         toast({
           title: "Access Denied",
           description: "You do not have permission to view this page.",
           variant: "destructive"
         });
-        navigate('/auth');
+        navigate('/');
       }
     }
   }, [loading, dataLoading, user, profile, navigate, toast]);
@@ -178,6 +180,17 @@ const AdminContent = () => {
     </div>;
   }
 
+  // If user is null, they just logged out or are unauthenticated.
+  // The useEffect will navigate them away, but we should show a clean state instead of 'Access Denied'
+  if (user === null) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin mb-4 text-primary" />
+        <p className="text-muted-foreground">Logging out...</p>
+      </div>
+    );
+  }
+
   // Double check rendered access - show a message instead of just null to avoid a blank screen while redirecting
   if (!isAdmin) {
     return (
@@ -205,9 +218,10 @@ const AdminContent = () => {
         </div>
 
         <Tabs defaultValue="properties" onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="properties">Properties</TabsTrigger>
             <TabsTrigger value="inquiries">Inquiries</TabsTrigger>
+            <TabsTrigger value="users">Users</TabsTrigger>
           </TabsList>
 
           <TabsContent value="properties" className="space-y-6">
@@ -258,6 +272,10 @@ const AdminContent = () => {
 
           <TabsContent value="inquiries">
             <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} />
+          </TabsContent>
+
+          <TabsContent value="users">
+            <UserManagement />
           </TabsContent>
         </Tabs>
 

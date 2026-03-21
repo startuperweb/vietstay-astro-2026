@@ -148,8 +148,15 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                       {inquiry.full_name}
                     </CardTitle>
                     <CardDescription className="flex items-center gap-2 mt-1">
-                      <Building className="h-4 w-4" />
-                      {inquiry.property.title}
+                      <Building className="h-4 w-4 shrink-0" />
+                      <a 
+                        href={`/property/${inquiry.property.id}`} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="hover:text-primary hover:underline transition-colors cursor-pointer line-clamp-1"
+                      >
+                        {inquiry.property.title}
+                      </a>
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">

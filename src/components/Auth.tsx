@@ -6,17 +6,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, Eye, EyeOff } from 'lucide-react';
+import { Loader2, Eye, EyeOff, CheckCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import React, { useState, useEffect } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const AuthContent = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [signUpSuccess, setSignUpSuccess] = useState(false);
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-    fullName: ''
+    fullName: '',
+    preferredLanguage: 'English'
   });
   const navigate = (path: string) => {
     window.location.href = path;
@@ -69,7 +72,8 @@ const AuthContent = () => {
         options: {
           emailRedirectTo: `${window.location.origin}/auth`,
           data: {
-            full_name: formData.fullName
+            full_name: formData.fullName,
+            preferred_language: formData.preferredLanguage
           }
         }
       });
@@ -92,10 +96,7 @@ const AuthContent = () => {
       }
 
       if (data.user && !data.session) {
-        toast({
-          title: "Check your email",
-          description: "We've sent you a confirmation link to complete your registration.",
-        });
+        setSignUpSuccess(true);
       } else if (data.session) {
         toast({
           title: "Welcome to VietStay!",
@@ -162,14 +163,38 @@ const AuthContent = () => {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold text-center">Welcome to VietStay</CardTitle>
-          <CardDescription className="text-center">
-            Sign in to your account or create a new one
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="signin" className="w-full">
+        {signUpSuccess ? (
+          <CardContent className="pt-10 pb-8 px-8 flex flex-col items-center justify-center text-center space-y-4">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-2">
+              <CheckCircle className="w-8 h-8 text-green-600" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Sign Up Successful!</h2>
+            <p className="text-muted-foreground text-base leading-relaxed">
+              We've sent a verification email to <span className="font-semibold">{formData.email}</span>. 
+              <br /><br />
+              Please check your inbox (and spam folder) to confirm your account before signing in.
+            </p>
+            <Button 
+              className="mt-6 w-full" 
+              variant="outline" 
+              onClick={() => {
+                setSignUpSuccess(false);
+                setFormData({ ...formData, password: '' });
+              }}
+            >
+              Back to Sign In
+            </Button>
+          </CardContent>
+        ) : (
+          <>
+            <CardHeader className="space-y-1">
+              <CardTitle className="text-2xl font-bold text-center">Welcome to VietStay</CardTitle>
+              <CardDescription className="text-center">
+                Sign in to your account or create a new one
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue="signin" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Sign In</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
@@ -244,6 +269,23 @@ const AuthContent = () => {
                   />
                 </div>
                 <div className="space-y-2">
+                  <Label htmlFor="signup-language">Preferred Language</Label>
+                  <Select value={formData.preferredLanguage} onValueChange={(value) => setFormData({ ...formData, preferredLanguage: value })}>
+                    <SelectTrigger id="signup-language">
+                      <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="English">English</SelectItem>
+                      <SelectItem value="Vietnamese">Vietnamese</SelectItem>
+                      <SelectItem value="Korean">Korean</SelectItem>
+                      <SelectItem value="Chinese">Chinese</SelectItem>
+                      <SelectItem value="Russian">Russian</SelectItem>
+                      <SelectItem value="French">French</SelectItem>
+                      <SelectItem value="German">German</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
                   <Input
                     id="signup-email"
@@ -296,7 +338,9 @@ const AuthContent = () => {
               </form>
             </TabsContent>
           </Tabs>
-        </CardContent>
+            </CardContent>
+          </>
+        )}
       </Card>
     </div>
   );

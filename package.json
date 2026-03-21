@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "lint": "eslint .",
-    "build:vite": "vite build"
+    "build:vite": "vite build",
+    "deploy:ai": "npx supabase functions deploy natural-language-search"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.6",

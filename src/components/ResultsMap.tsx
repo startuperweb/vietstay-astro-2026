@@ -19,11 +19,7 @@ interface Property {
 }
 
 const formatPriceVND = (price: number) => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0
-  }).format(price);
+  return price.toLocaleString('vi-VN') + ' VND';
 };
 
 interface ResultsMapProps {
@@ -154,11 +150,17 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
           className: 'custom-leaflet-popup',
           maxWidth: 300,
           minWidth: 260,
-          closeButton: false
+          closeButton: false,
+          autoPan: true,
+          autoPanPadding: [50, 50]
         });
 
-        marker.on('click', () => {
+        marker.on('click', (e) => {
+          // Prevent the map click listener from firing
+          L.DomEvent.stopPropagation(e);
           if (onMarkerClick) onMarkerClick(prop.id);
+          // Manually open popup to ensure it works on first click
+          marker.openPopup();
         });
 
         markerClusterGroup.current.addLayer(marker);
@@ -173,7 +175,7 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
       mapInstance.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
     }
 
-  }, [properties, onMarkerClick, initialCenter, initialZoom]);
+  }, [properties, onMarkerClick]);
 
   return (
     <div className={cn("w-full h-full rounded-xl overflow-hidden border border-border shadow-md relative z-0", className)}>

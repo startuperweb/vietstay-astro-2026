@@ -4,7 +4,7 @@ import Stripe from 'https://esm.sh/stripe@12.0.0?target=deno'
 
 console.log("Stripe Webhook handler starting...")
 
-serve(async (req) => {
+serve(async (req: Request) => {
   try {
     const signature = req.headers.get('Stripe-Signature')
     const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY')
@@ -25,7 +25,7 @@ serve(async (req) => {
     let event;
     try {
       event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
-    } catch (err) {
+    } catch (err: any) {
       console.error(`Webhook signature verification failed: ${err.message}`)
       return new Response(`Webhook Error: ${err.message}`, { status: 400 })
     }
@@ -56,7 +56,7 @@ serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       status: 200,
     })
-  } catch (err) {
+  } catch (err: any) {
     console.error(`Error processing webhook: ${err.message}`)
     return new Response(`Error: ${err.message}`, { status: 400 })
   }

@@ -231,7 +231,7 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
   if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   if (!property) return <div className="min-h-screen flex items-center justify-center"><h1 className="text-2xl font-bold">Property Not Found</h1></div>;
 
-  const images = property.property_images?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
+  const images = property.property_images?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) || [];
 
   let backButtonText = "Back to Properties";
   if (fromSource === 'ai-results') {
@@ -290,7 +290,7 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
                       <>
                         <Button variant="secondary" size="sm" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex - 1 + images.length) % images.length)}><ChevronLeft className="w-4 h-4" /></Button>
                         <Button variant="secondary" size="sm" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => setCurrentImageIndex((currentImageIndex + 1) % images.length)}><ChevronRight className="w-4 h-4" /></Button>
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_, index) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)} />))}</div>
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">{images.map((_: any, index: number) => (<button key={index} className={`w-2 h-2 rounded-full ${index === currentImageIndex ? 'bg-white' : 'bg-white/50'}`} onClick={() => setCurrentImageIndex(index)} />))}</div>
                       </>
                     )}
 

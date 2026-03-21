@@ -1,3 +1,17 @@
+## [2026-03-20] Performance & React Infinite Loops
+
+### 1. Dashboard "My Favorites" Stuck Loading & Overall Lag
+- **Issue**: The web app felt sluggish, Avatars/Icons took a long time to load, and the "My Favorites" widget on the Dashboard was permanently stuck in a loading state. Furthermore, in the browser's developer tools, constant network requests to Supabase were firing non-stop.
+- **Root Cause**: A classic React infinite loop was triggered in `Dashboard.tsx`. The `navigate` function (to change `window.location.href`) was defined inline and included inside the dependency array of a `useEffect` hook. Because the function was re-created on every render, the `useEffect` saw it as a "new" dependency, triggering a continuous cycle of: render -> fetchFavoriteProperties() -> setFavoritesLoading(true) -> render -> new navigate -> effect triggers again. This froze the main JavaScript thread, completely bottlenecking hydration and UI updates.
+- **Fix**: Wrapped the `navigate` function in a `React.useCallback((path) => {...}, [])` hook. This ensures the function reference remains stable across renders, completely breaking the infinite loop. This fix was also proactively applied to `Admin.tsx` where a similar pattern existed.
+
+### 2. Admin Dashboard "Access Denied" Flash on Sign Out
+- **Issue**: When an admin intentionally clicked "Sign Out" from within the Admin Dashboard, the screen would briefly flash a red "Access Denied" toast and corresponding error UI before redirecting.
+- **Root Cause**: The route protection `useEffect` in `Admin.tsx` was listening to the auth state. Upon sign out, `user` immediately nullified, triggering the "not an admin" block (`user === null` or `role !== admin`) and firing the error toast before the actual sign-out redirect could complete.
+- **Fix**: Updated the logic in `Admin.tsx` to explicitly check if `user === null`. If so, it now interprets this as a standard logged-out state and silently redirects the user to the home page (`navigate('/')`) without firing the "Access Denied" toast. The error toast now only fires if the user is authenticated but not an admin.
+
+---
+
 ## [2026-03-12] Supabase Auth Deadlock in Astro Islands (CRITICAL)
 
 ### The "Verification Loop" / Admin Not Loading
