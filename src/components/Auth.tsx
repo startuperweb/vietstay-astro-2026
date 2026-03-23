@@ -275,13 +275,15 @@ const AuthContent = () => {
                       <SelectValue placeholder="Select language" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="English">English</SelectItem>
                       <SelectItem value="Vietnamese">Vietnamese</SelectItem>
-                      <SelectItem value="Korean">Korean</SelectItem>
+                      <SelectItem value="English">English</SelectItem>
+                      <SelectItem value="Japanese">Japanese</SelectItem>
                       <SelectItem value="Chinese">Chinese</SelectItem>
                       <SelectItem value="Russian">Russian</SelectItem>
+                      <SelectItem value="Korean">Korean</SelectItem>
                       <SelectItem value="French">French</SelectItem>
                       <SelectItem value="German">German</SelectItem>
+                      <SelectItem value="Spanish">Spanish</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

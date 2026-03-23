@@ -21,6 +21,7 @@ interface Inquiry {
   property: {
     id: string;
     title: string;
+    url_slug?: string | null;
   };
   user_id?: string;
 }
@@ -150,7 +151,7 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                     <CardDescription className="flex items-center gap-2 mt-1">
                       <Building className="h-4 w-4 shrink-0" />
                       <a 
-                        href={`/property/${inquiry.property.id}`} 
+                        href={`/property/${inquiry.property.url_slug || inquiry.property.id}`} 
                         target="_blank" 
                         rel="noopener noreferrer"
                         className="hover:text-primary hover:underline transition-colors cursor-pointer line-clamp-1"

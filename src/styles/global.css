@@ -77,8 +77,8 @@ All colors MUST be HSL.
     --muted-foreground: 220 10% 65%;
 
     --accent: 45 35% 60%;
-    --accent-foreground: 45 20% 90%;
-    /* FIXED: Light text on gold accent in dark mode */
+    --accent-foreground: 220 13% 10%;
+    /* FIXED: Dark text on gold accent in dark mode for readability */
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;

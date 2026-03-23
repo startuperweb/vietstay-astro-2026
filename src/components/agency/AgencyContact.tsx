@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 const AgencyContact = () => {
   const whatsappNumber = "+84777803109"; // Replace with actual WhatsApp number
   const phoneNumber = "+84777803109"; // Replace with actual phone number
-  const email = "hello@vietstay.com"; // Replace with actual email
+  const email = "contact@vietstay.app"; // Replace with actual email
 
   const handleWhatsAppClick = (message?: string) => {
     const encodedMessage = encodeURIComponent(message || "Hi VietStay! I'm interested in your properties and would like more information.");
@@ -50,7 +50,7 @@ const AgencyContact = () => {
         <div className="space-y-3">
           <Button
             variant="outline"
-            className="w-full justify-start gap-3 bg-green-50 border-green-200 text-green-800 hover:bg-green-100"
+            className="w-full justify-start gap-3 bg-green-50 border-green-200 text-green-800 hover:bg-green-700 hover:text-white transition-all duration-300"
             onClick={() => handleWhatsAppClick()}
           >
             <MessageCircle className="w-4 h-4" />
@@ -59,7 +59,7 @@ const AgencyContact = () => {
 
           <Button
             variant="outline"
-            className="w-full justify-start gap-3 bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100"
+            className="w-full justify-start gap-3 bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-700 hover:text-white transition-all duration-300"
             onClick={handleZaloClick}
           >
             <MessageSquare className="w-4 h-4" />

@@ -63,17 +63,47 @@ serve(async (req: Request) => {
             "${content}"`;
         } else if (action === "translate-content") {
             const languages = ["vi", "en", "ru", "ko", "zh", "ja", "fr", "de", "es"];
-            prompt = `Translate the real estate title and description below into these 9 languages: ${languages.join(", ")}.
-            Maintain a professional, luxurious tone. Respond ONLY with a JSON object.
+            prompt = `You are a luxury real estate copywriter and translator.
+            First, take the source Title and Description below and REDRAFT them into highly professional, luxurious, engaging, and polished English real estate copy. 
+            Do NOT simply copy the source. Improve its flow, tone, and appeal for high-end clients.
+            Then, translate this newly polished English version into the other languages requested.
+            Languages required: ${languages.join(", ")}.
+            Respond ONLY with a JSON object.
 
             FORMAT:
             {
-              "title_i18n": { "vi": "...", "en": "...", "ru": "...", "ko": "...", "zh": "...", "ja": "...", "fr": "...", "de": "...", "es": "..." },
-              "description_i18n": { "vi": "...", "en": "...", ... }
+              "title_i18n": { "vi": "...", "en": "(polished english title)", "ru": "...", "ko": "...", "zh": "...", "ja": "...", "fr": "...", "de": "...", "es": "..." },
+              "description_i18n": { "vi": "...", "en": "(polished english description)", ... }
             }
 
             Source Title: "${title}"
             Source Description: "${content}"`;
+        } else if (action === "generate-seo") {
+            const { seo_context } = body;
+            prompt = `You are an expert real estate SEO specialist. Generate optimized metadata for the following property.
+            
+            Property Context:
+            Title: "${title}"
+            Description: "${content}"
+            
+            Global SEO Strategy (from database):
+            Keywords: ${seo_context?.keywords?.join(', ')}
+            Target Audience: ${seo_context?.target_audience}
+            Brand Voice: ${seo_context?.brand_voice}
+            Additional Facts: ${seo_context?.additional_facts}
+            
+            RULES:
+            1. Respond ONLY with valid JSON.
+            2. url_slug: Lowercase, hyphen-separated, SEO-friendly (e.g., "luxury-villa-my-khe"). Do NOT include the domain.
+            3. meta_title: 50-60 characters maximum. Compelling.
+            4. meta_description: 150-160 characters maximum. Include key selling points and a call to action.
+
+            FORMAT:
+            {
+              "url_slug": "...",
+              "meta_title": "...",
+              "meta_description": "..."
+            }`;
         } else {
             throw new Error("Invalid action: " + action);
         }

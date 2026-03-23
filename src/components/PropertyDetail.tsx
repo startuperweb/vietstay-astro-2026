@@ -19,6 +19,8 @@ import type { Tables } from '@/integrations/supabase/types';
 import { format as formatDate } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast as sonnerToast } from 'sonner';
+import { useStore } from '@nanostores/react';
+import { $favoriteIds, toggleFavorite as toggleFavoriteAction } from '@/store/favoritesStore';
 
 interface PropertyDetailProps {
   id?: string;
@@ -55,7 +57,9 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
   const [showViewingRequest, setShowViewingRequest] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showEditPropertyModal, setShowEditPropertyModal] = useState(false);
-  const [isFavorited, setIsFavorited] = useState(false);
+  
+  const favoriteIds = useStore($favoriteIds);
+  const isFavorited = property ? favoriteIds.has(property.id) : false;
 
   const fromSource = searchParams.get('from');
 
@@ -67,7 +71,7 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
 
   useEffect(() => {
     const deferredAction = localStorage.getItem('deferredAction');
-    if (deferredAction && user) {
+    if (deferredAction && user && property) {
       const { action, propertyId } = JSON.parse(deferredAction);
       if (propertyId === id) {
         if (action === 'viewing') setShowViewingRequest(true);
@@ -76,34 +80,25 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
       }
       localStorage.removeItem('deferredAction');
     }
-  }, [user, id]);
+  }, [user, id, property]);
 
   const fetchProperty = async () => {
     try {
-      const { data, error } = await supabase
-        .from('properties')
-        .select(`*, property_images (*)`)
-        .eq('id', id as string)
-        .single();
+      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id as string);
+      let query = supabase.from('properties').select(`*, property_images (*)`);
+      
+      if (isUUID) {
+        query = query.eq('id', id as string);
+      } else {
+        query = query.eq('url_slug', id as string);
+      }
+
+      const { data, error } = await query.single();
 
       if (error) {
         if (error.code === 'PGRST116') navigate('/404');
         else throw error;
         return;
-      }
-
-      if (user) {
-        const { data: favoriteData, error: favoriteError } = await supabase
-          .from('user_favorites')
-          .select('property_id')
-          .eq('user_id', user.id)
-          .eq('property_id', id as string)
-          .maybeSingle();
-
-        if (favoriteError && favoriteError.code !== 'PGRST116') throw favoriteError;
-        setIsFavorited(!!favoriteData);
-      } else {
-        setIsFavorited(false);
       }
 
       setProperty(data as Property);
@@ -133,33 +128,13 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
     }
   };
 
-  const handleFavoriteToggle = async () => {
+  const handleFavoriteToggle = () => {
     if (!user) {
       handleActionClick('favorite');
       return;
     }
-
-    try {
-      if (isFavorited) {
-        const { error } = await supabase
-          .from('user_favorites')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('property_id', id as string);
-        if (error) throw error;
-        sonnerToast.success('Property removed from favorites.');
-      } else {
-        const { error } = await supabase
-          .from('user_favorites')
-          .insert({ user_id: user.id, property_id: id as string });
-        if (error) throw error;
-        sonnerToast.success('Property added to favorites!');
-      }
-      setIsFavorited(!isFavorited);
-    } catch (error) {
-      console.error('Error toggling favorite status:', error);
-      sonnerToast.error('Failed to update favorite status.');
-    }
+    if (!property) return;
+    toggleFavoriteAction(property.id);
   };
 
   const getAmenityIcon = (amenity: string) => {
@@ -263,11 +238,31 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
 
   const workspaceText = property.workspace_type === 'simple_desk' ? 'Simple desk setup' : property.workspace_type === 'ergonomic_setup' ? 'Ergonomic workspace' : 'None';
 
+  const handleBackClick = () => {
+    if (typeof window !== 'undefined') {
+      const isInternalReferrer = document.referrer && document.referrer.includes(window.location.host);
+      
+      if (isInternalReferrer) {
+        navigate(-1);
+      } else {
+        if (fromSource === 'admin') {
+          navigate('/admin');
+        } else if (fromSource === 'dashboard-favorites') {
+          navigate('/dashboard');
+        } else {
+          navigate('/');
+        }
+      }
+    } else {
+      navigate(-1);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pt-20 md:pt-24">
       <div className="container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-6">
-          <Button variant="ghost" onClick={() => navigate(-1)} className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
+          <Button variant="ghost" onClick={handleBackClick} className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
             <ChevronLeft className="w-4 h-4 mr-2" />
             {backButtonText}
           </Button>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="-7.5 -7.5 90 90">
+  <circle cx="37.5" cy="37.5" r="44" fill="#222429" stroke="#C5A065" stroke-width="2" />
+  <g transform="matrix(0.9, 0, 0, 0.9, -7.5, -7.5)">
+    <path stroke-linecap="round" fill="none" stroke-linejoin="round" d="M 25.001151 22.001785 L 50.001153 78.000478 L 75.001155 22.001785 " stroke="#d4af37" stroke-width="4" />
+    <path stroke-linecap="round" fill="none" stroke-linejoin="round" d="M 36.998529 22.001785 L 50.001153 49.99931 L 63.000134 22.001785 " stroke="#d4af37" stroke-width="3" />
+  </g>
+</svg>

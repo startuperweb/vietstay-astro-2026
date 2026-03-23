@@ -11,6 +11,7 @@ import { Plus, Building, MessageSquare, Users, Eye, Edit, Trash2, Loader2 } from
 import PropertyForm from '@/components/admin/PropertyForm';
 import InquiryManagement from '@/components/admin/InquiryManagement';
 import UserManagement from '@/components/admin/UserManagement';
+import AdminSEOSettings from '@/components/admin/AdminSEOSettings';
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Tables } from '@/integrations/supabase/types';
 
@@ -107,7 +108,7 @@ const AdminContent = () => {
     try {
       const { data, error } = await supabase
         .from('inquiries')
-        .select('*, property:properties(id, title)')
+        .select('*, property:properties(id, title, url_slug)')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setInquiries(data as Inquiry[] || []);
@@ -218,10 +219,11 @@ const AdminContent = () => {
         </div>
 
         <Tabs defaultValue="properties" onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="properties">Properties</TabsTrigger>
             <TabsTrigger value="inquiries">Inquiries</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="seo-settings">SEO Settings</TabsTrigger>
           </TabsList>
 
           <TabsContent value="properties" className="space-y-6">
@@ -260,7 +262,7 @@ const AdminContent = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm" onClick={() => window.open(`/property/${property.id}?from=admin`, '_blank')}><Eye className="h-4 w-4" /></Button>
+                        <Button variant="outline" size="sm" onClick={() => window.open(`/property/${property.url_slug || property.id}?from=admin`, '_blank')}><Eye className="h-4 w-4" /></Button>
                         <Button variant="outline" size="sm" onClick={() => { setEditingProperty(property); setShowPropertyForm(true); }}><Edit className="h-4 w-4" /></Button>
                       </div>
                     </div>
@@ -276,6 +278,10 @@ const AdminContent = () => {
 
           <TabsContent value="users">
             <UserManagement />
+          </TabsContent>
+
+          <TabsContent value="seo-settings">
+            <AdminSEOSettings />
           </TabsContent>
         </Tabs>
 

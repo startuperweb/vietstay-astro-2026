@@ -6,14 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import {
-  Home, MessageSquare, Calendar, Upload, Heart,
-  FileText, User, Mail, Phone, MapPin, Loader2,
-  CheckCircle, Clock, AlertCircle, CreditCard
-} from 'lucide-react';
+import { Home, MessageSquare, Calendar, Upload, Heart, FileText, User, Mail, Phone, MapPin, Loader2, CheckCircle, Clock, AlertCircle, CreditCard, LayoutGrid, List } from 'lucide-react';
 import PropertyCard, { type Property } from '@/components/PropertyCard';
+import { useStore } from '@nanostores/react';
+import { $favoriteIds } from '@/store/favoritesStore';
+import { cn } from '@/lib/utils';
 import type { Tables } from '@/integrations/supabase/types';
 
 interface Inquiry {
@@ -44,8 +44,15 @@ const DashboardContent = () => {
   const [profileData, setProfileData] = useState({
     fullName: profile?.full_name || '',
     phoneNumber: profile?.phone_number || '',
-    avatarUrl: profile?.avatar_url || ''
+    avatarUrl: profile?.avatar_url || '',
+    preferredLanguage: profile?.preferred_language || 'English'
   });
+
+  const [showAllInquiries, setShowAllInquiries] = useState(false);
+  const [showAllFavorites, setShowAllFavorites] = useState(false);
+  const [favoritesView, setFavoritesView] = useState<'card' | 'list'>('card');
+  
+  const favoriteIdsStore = useStore($favoriteIds);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -54,20 +61,24 @@ const DashboardContent = () => {
       fetchInquiries();
       fetchFavoriteProperties();
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, favoriteIdsStore.size, navigate]);
 
   useEffect(() => {
     if (profile) {
       setProfileData({
         fullName: profile.full_name || '',
         phoneNumber: profile.phone_number || '',
-        avatarUrl: profile.avatar_url || ''
+        avatarUrl: profile.avatar_url || '',
+        preferredLanguage: profile.preferred_language || 'English'
       });
     }
   }, [profile]);
 
   const fetchInquiries = async () => {
-    if (!user) return;
+    if (!user) {
+      setInquiriesLoading(false);
+      return;
+    }
     try {
       const { data, error } = await supabase
         .from('inquiries')
@@ -101,7 +112,10 @@ const DashboardContent = () => {
   };
 
   const fetchFavoriteProperties = async () => {
-    if (!user) return;
+    if (!user) {
+      setFavoritesLoading(false);
+      return;
+    }
     setFavoritesLoading(true);
     try {
       const { data, error } = await supabase
@@ -140,7 +154,8 @@ const DashboardContent = () => {
         .update({
           full_name: profileData.fullName,
           phone_number: profileData.phoneNumber,
-          avatar_url: profileData.avatarUrl
+          avatar_url: profileData.avatarUrl,
+          preferred_language: profileData.preferredLanguage
         })
         .eq('id', user?.id);
 
@@ -248,9 +263,32 @@ const DashboardContent = () => {
                   <Label htmlFor="phoneNumber">Phone Number</Label>
                   <Input
                     id="phoneNumber"
+                    placeholder="+84 XX XXX XXXX"
                     value={profileData.phoneNumber}
                     onChange={(e) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
                   />
+                </div>
+                <div>
+                  <Label htmlFor="preferredLanguage">Preferred Language</Label>
+                  <Select
+                    value={profileData.preferredLanguage}
+                    onValueChange={(value) => setProfileData(prev => ({ ...prev, preferredLanguage: value }))}
+                  >
+                    <SelectTrigger id="preferredLanguage">
+                      <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Vietnamese">Vietnamese</SelectItem>
+                      <SelectItem value="English">English</SelectItem>
+                      <SelectItem value="Japanese">Japanese</SelectItem>
+                      <SelectItem value="Chinese">Chinese</SelectItem>
+                      <SelectItem value="Russian">Russian</SelectItem>
+                      <SelectItem value="Korean">Korean</SelectItem>
+                      <SelectItem value="French">French</SelectItem>
+                      <SelectItem value="German">German</SelectItem>
+                      <SelectItem value="Spanish">Spanish</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <Button onClick={updateProfile} className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
                   Update Profile
@@ -316,14 +354,36 @@ const DashboardContent = () => {
 
             {/* My Favorites Section */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Heart className="w-5 h-5" />
-                  My Favorites
-                </CardTitle>
-                <CardDescription>
-                  Properties you've saved for later
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Heart className="w-5 h-5" />
+                    My Favorites
+                  </CardTitle>
+                  <CardDescription>
+                    Properties you've saved for later
+                  </CardDescription>
+                </div>
+                {favoriteProperties.length > 0 && (
+                  <div className="flex bg-muted rounded-lg p-1">
+                    <Button 
+                      variant={favoritesView === 'card' ? 'secondary' : 'ghost'} 
+                      size="sm" 
+                      onClick={() => setFavoritesView('card')}
+                      className="h-8 px-2"
+                    >
+                      <LayoutGrid className="w-4 h-4" />
+                    </Button>
+                    <Button 
+                      variant={favoritesView === 'list' ? 'secondary' : 'ghost'} 
+                      size="sm" 
+                      onClick={() => setFavoritesView('list')}
+                      className="h-8 px-2"
+                    >
+                      <List className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
               </CardHeader>
               <CardContent>
                 {favoritesLoading ? (
@@ -342,10 +402,49 @@ const DashboardContent = () => {
                     </Button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {favoriteProperties.map((property) => (
-                      <PropertyCard key={property.id} property={property} source="dashboard-favorites" />
-                    ))}
+                  <div className="space-y-6">
+                    <div className={cn(
+                      favoritesView === 'card' 
+                        ? "grid grid-cols-1 md:grid-cols-2 gap-4" 
+                        : "space-y-4"
+                    )}>
+                      {(showAllFavorites ? favoriteProperties : favoriteProperties.slice(0, 2)).map((property) => (
+                        favoritesView === 'card' ? (
+                          <PropertyCard key={property.id} property={property} source="dashboard-favorites" />
+                        ) : (
+                          <div key={property.id} 
+                            onClick={() => navigate(`/property/${property.url_slug || property.id}?from=dashboard`)}
+                            className="flex items-center gap-4 p-3 bg-muted/30 hover:bg-muted/50 rounded-lg cursor-pointer transition-colors border border-[#C5A065]/10"
+                          >
+                            <img src={property.property_images?.[0]?.image_url || '/placeholder.svg'} className="w-20 h-20 object-cover rounded-md" />
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-semibold truncate">{property.title}</h4>
+                              <p className="text-sm text-primary font-bold">{(property.monthly_rent_vnd / 1000000).toFixed(1)}M VND/month</p>
+                              <p className="text-xs text-muted-foreground">{property.area}, {property.city}</p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-red-500 hover:bg-red-50"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                import('@/store/favoritesStore').then(m => m.toggleFavorite(property.id));
+                              }}
+                            >
+                              <Heart className="w-5 h-5 fill-current" />
+                            </Button>
+                          </div>
+                        )
+                      ))}
+                    </div>
+                    {favoriteProperties.length > 2 && (
+                      <Button 
+                        className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" 
+                        onClick={() => setShowAllFavorites(!showAllFavorites)}
+                      >
+                        {showAllFavorites ? "Show Less" : `View All (${favoriteProperties.length})`}
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -353,14 +452,16 @@ const DashboardContent = () => {
 
             {/* Inquiries Section */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MessageSquare className="w-5 h-5" />
-                  My Inquiries
-                </CardTitle>
-                <CardDescription>
-                  Track the status of your property inquiries
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5" />
+                    My Inquiries
+                  </CardTitle>
+                  <CardDescription>
+                    Track the status of your property inquiries
+                  </CardDescription>
+                </div>
               </CardHeader>
               <CardContent>
                 {inquiriesLoading ? (
@@ -379,49 +480,57 @@ const DashboardContent = () => {
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {inquiries.map((inquiry) => (
-                      <Card key={inquiry.id} className="border-l-4 border-l-primary">
-                        <CardContent className="p-4">
-                          <div className="flex justify-between items-start mb-3">
-                            <div className="flex-1">
-                              <h4 className="font-semibold text-lg mb-1">
-                                {inquiry.property.title}
-                              </h4>
-                              <div className="flex items-center text-sm text-muted-foreground mb-2">
-                                <MapPin className="w-4 h-4 mr-1" />
-                                {inquiry.property.area ? `${inquiry.property.area}, ` : ''}{inquiry.property.city}
+                  <div className="space-y-6">
+                    <div className="space-y-4">
+                      {(showAllInquiries ? inquiries : inquiries.slice(0, 2)).map((inquiry) => (
+                        <Card key={inquiry.id} className="border-l-4 border-l-primary">
+                          <CardContent className="p-4">
+                            <div className="flex justify-between items-start mb-3">
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-lg mb-1">
+                                  {inquiry.property.title}
+                                </h4>
+                                <div className="flex items-center text-sm text-muted-foreground mb-2">
+                                  <MapPin className="w-4 h-4 mr-1" />
+                                  {inquiry.property.area ? `${inquiry.property.area}, ` : ''}{inquiry.property.city}
+                                </div>
+                                <div className="flex items-center text-sm text-muted-foreground">
+                                  {inquiry.property.monthly_rent_vnd.toLocaleString('en-US')} VND/month
+                                </div>
                               </div>
-                              <div className="flex items-center text-sm text-muted-foreground">
-                                {inquiry.property.monthly_rent_vnd.toLocaleString('en-US')} VND/month
+                              <div className="flex items-center gap-2">
+                                {getStatusIcon(inquiry.status)}
+                                <Badge className={getStatusColor(inquiry.status)}>
+                                  {inquiry.status}
+                                </Badge>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              {getStatusIcon(inquiry.status)}
-                              <Badge className={getStatusColor(inquiry.status)}>
-                                {inquiry.status}
-                              </Badge>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                              <div>
+                                <span className="font-medium">Submitted:</span>
+                                <p className="text-muted-foreground">
+                                  {new Date(inquiry.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                            <div>
-                              <span className="font-medium">Submitted:</span>
-                              <p className="text-muted-foreground">
-                                {new Date(inquiry.created_at).toLocaleDateString()}
-                              </p>
-                            </div>
-                          </div>
-
-                          {inquiry.message && (
-                            <div className="mt-3 p-3 bg-muted rounded-lg">
-                              <span className="font-medium text-sm">Your message:</span>
-                              <p className="text-sm text-muted-foreground mt-1">{inquiry.message}</p>
-                            </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    ))}
+                            {inquiry.message && (
+                              <div className="mt-3 p-3 bg-muted rounded-lg">
+                                <span className="font-medium text-sm">Your message:</span>
+                                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{inquiry.message}</p>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                    {inquiries.length > 2 && (
+                      <Button 
+                        className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" 
+                        onClick={() => setShowAllInquiries(!showAllInquiries)}
+                      >
+                        {showAllInquiries ? "Show Less" : `View All (${inquiries.length})`}
+                      </Button>
+                    )}
                   </div>
                 )}
               </CardContent>

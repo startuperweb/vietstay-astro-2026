@@ -14,6 +14,7 @@ interface Booking {
     title: string;
     address: string;
     city: 'Da Nang' | 'Hoi An' | 'Hanoi' | 'Ho Chi Minh City';
+    url_slug?: string | null;
   };
 }
 
@@ -65,7 +66,7 @@ const BookingsContent: React.FC = () => {
       const propertyIds = [...new Set(data?.map(b => b.property_id))];
       const { data: properties } = await supabase
         .from('properties')
-        .select('id, title, address, city')
+        .select('id, title, address, city, url_slug')
         .in('id', propertyIds);
 
       const propertyMap = new Map(properties?.map(p => [p.id, p]) || []);
@@ -77,7 +78,8 @@ const BookingsContent: React.FC = () => {
           id: booking.property_id,
           title: 'Unknown Property',
           address: 'Unknown Address',
-          city: 'Da Nang' as const
+          city: 'Da Nang' as const,
+          url_slug: undefined
         }
       })) || [];
 
@@ -231,7 +233,7 @@ const BookingsContent: React.FC = () => {
                       <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                         <div className="space-y-2">
                           <a
-                            href={`/property/${booking.properties.id}`}
+                            href={`/property/${booking.properties.url_slug || booking.properties.id}`}
                             className="text-lg font-semibold hover:text-primary transition-colors"
                           >
                             {booking.properties.title}

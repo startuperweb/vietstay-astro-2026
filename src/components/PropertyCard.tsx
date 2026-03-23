@@ -8,7 +8,9 @@ import { format as formatDate } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils'; // Import the 'cn' utility
+import { cn } from '@/lib/utils';
+import { useStore } from '@nanostores/react';
+import { $favoriteIds, toggleFavorite as toggleFavoriteAction } from '@/store/favoritesStore';
 
 export type Property = Tables<'properties'> & {
   property_images: Tables<'property_images'>[];
@@ -29,19 +31,16 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
   const navigate = (path: string) => {
     window.location.href = path;
   };
-  const { user } = useAuth(); // Get user from auth context
-  const [isFavorited, setIsFavorited] = useState(property.is_favorited || false);
+  const { user } = useAuth();
+  const favoriteIds = useStore($favoriteIds);
+  const isFavorited = favoriteIds.has(property.id);
 
-  useEffect(() => {
-    setIsFavorited(property.is_favorited || false);
-  }, [property.is_favorited]);
-
-  const handleFavoriteToggle = async (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent card click from triggering navigation
-    // ... existing code ...
+  const handleFavoriteToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavoriteAction(property.id);
   };
 
-  // ... existing code ...
+
 
   const getAmenities = () => {
     const amenities = [];
@@ -84,7 +83,7 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
 
   return (
     <Card className={cn("group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col", isPerfectMatch ? "border-2 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-green-50/5" : "")}
-      onClick={() => navigate(`/property/${property.id}?from=${source}`)}>
+      onClick={() => navigate(`/property/${property.url_slug || property.id}?from=${source}`)}>
       <div className="relative overflow-hidden shrink-0">
         <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
         {isPerfectMatch && (

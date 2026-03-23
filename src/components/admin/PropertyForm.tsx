@@ -158,6 +158,8 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
   const [existingImages, setExistingImages] = useState<any[]>([]);
   const [showImageManager, setShowImageManager] = useState(false);
   const [coordinatePaste, setCoordinatePaste] = useState('');
+  const [imageUrlsText, setImageUrlsText] = useState('');
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [wardsReference, setWardsReference] = useState<any[]>([]);
 
   useEffect(() => {
@@ -407,8 +409,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       console.log("AI Translation Data Received:", data);
       if (data.error) throw new Error(data.error);
 
-      setFormData(prev => ({ ...prev, ...data }));
-      toast({ title: "Translations Generated", description: "Content has been translated into 9 languages." });
+      const updatedData = { ...data };
+      if (data.title_i18n && data.title_i18n.en) {
+        updatedData.title = data.title_i18n.en;
+      }
+      if (data.description_i18n && data.description_i18n.en) {
+        updatedData.description = data.description_i18n.en;
+      }
+
+      setFormData(prev => ({ ...prev, ...updatedData }));
+      toast({ title: "Translations Generated", description: "Content translated and English refined." });
     } catch (err: any) {
       console.error("AI Translation Detailed Error:", err);
       toast({
@@ -416,6 +426,47 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         description: err.message || "Unknown error occurred",
         variant: "destructive"
       });
+    } finally {
+      setIsAILoading(false);
+    }
+  };
+
+  const handleAIGenerateSEO = async () => {
+    if (!formData.title || !formData.description) {
+      toast({ title: "Content required", description: "Please provide both title and description first.", variant: "destructive" });
+      return;
+    }
+    setIsAILoading(true);
+    try {
+      const { data: seoData } = await supabase.from('seo_knowledge').select('*').limit(1).single();
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("AI operation timed out.")), 30000)
+      );
+
+      const invokePromise = supabase.functions.invoke('admin-ai-helper', {
+        body: { 
+          action: 'generate-seo', 
+          title: formData.title, 
+          content: formData.description,
+          seo_context: seoData || {}
+        }
+      });
+
+      const { data, error }: any = await Promise.race([invokePromise, timeoutPromise]);
+      if (error) throw error;
+      if (data.error) throw new Error(data.error);
+
+      setFormData(prev => ({ 
+        ...prev, 
+        url_slug: data.url_slug || prev.url_slug,
+        meta_title: data.meta_title || prev.meta_title,
+        meta_description: data.meta_description || prev.meta_description
+      }));
+      toast({ title: "SEO Generated", description: "Meta title, description, and slug optimized." });
+    } catch (err: any) {
+      console.error("AI SEO Error:", err);
+      toast({ title: "SEO Generation Failed", description: err.message || "Unknown error occurred", variant: "destructive" });
     } finally {
       setIsAILoading(false);
     }
@@ -512,6 +563,28 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
 
       if (imageFiles.length > 0 && propertyId) {
         await uploadImages(propertyId);
+      }
+
+      if (imageUrlsText.trim() && propertyId) {
+        const urls = imageUrlsText.split('\n').map(u => u.trim()).filter(Boolean);
+        let currentMaxOrder = imageFiles.length + existingImages.length;
+        for (const url of urls) {
+          await supabase.from('property_images').insert({ property_id: propertyId, image_url: url, alt_text: formData.title, sort_order: currentMaxOrder });
+          currentMaxOrder++;
+        }
+      }
+
+      if (videoFile && propertyId) {
+        const fileExt = videoFile.name.split('.').pop();
+        const fileName = `${propertyId}/video-${Date.now()}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage.from('property-videos').upload(fileName, videoFile);
+        if (uploadError) throw uploadError;
+        const { data: { publicUrl } } = supabase.storage.from('property-videos').getPublicUrl(fileName);
+        
+        let finalVideoUrl = formData.video_url || '';
+        finalVideoUrl = finalVideoUrl ? `${finalVideoUrl}\n${publicUrl}` : publicUrl;
+        
+        await supabase.from('properties').update({ video_url: finalVideoUrl }).eq('id', propertyId);
       }
 
       toast({ title: "Success", description: `Property ${property ? 'updated' : 'created'} successfully.` });
@@ -711,7 +784,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar mode="single" selected={formData.available_from ? new Date(formData.available_from) : undefined} onSelect={handleDateChange} initialFocus />
+                          <Calendar mode="single" selected={formData.available_from ? new Date(formData.available_from) : undefined} onSelect={handleDateChange} disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))} initialFocus />
                         </PopoverContent>
                       </Popover>
                     </div>
@@ -741,8 +814,13 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   </div>
 
                   <div className="md:col-span-2">
-                    <Label htmlFor="video_url">Walkthrough Video URL (YouTube/Vimeo)</Label>
-                    <Input id="video_url" name="video_url" value={formData.video_url || ''} onChange={handleInputChange} placeholder="https://www.youtube.com/watch?v=..." className="bg-background/50" />
+                    <Label htmlFor="video_url">Walkthrough Video URLs (One per line, YouTube/Vimeo/Direct Link)</Label>
+                    <Textarea id="video_url" name="video_url" value={formData.video_url || ''} onChange={handleInputChange} placeholder="https://www.youtube.com/watch?v=...&#10;https://vimeo.com/..." className="bg-background/50" rows={3} />
+                    <div className="mt-2">
+                      <Label htmlFor="video-upload" className="text-xs text-muted-foreground mb-1 block">Or Upload Video File</Label>
+                      <Input id="video-upload" type="file" accept="video/*" onChange={(e) => setVideoFile(e.target.files?.[0] || null)} className="bg-background/50 text-xs w-full lg:w-1/2" />
+                      {videoFile && <p className="text-xs mt-1 text-primary">Selected: {videoFile.name}</p>}
+                    </div>
                   </div>
 
                   <div className="md:col-span-2">
@@ -794,6 +872,11 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                       </div>
                       <input id="image-upload" type="file" className="hidden" multiple accept="image/*" onChange={handleImageFileChange} />
                     </label>
+                  </div>
+
+                  <div className="md:col-span-2 mt-4">
+                    <Label htmlFor="imageUrlsText">Or Add Image URLs (One per line)</Label>
+                    <Textarea id="imageUrlsText" value={imageUrlsText} onChange={(e) => setImageUrlsText(e.target.value)} placeholder="https://example.com/image1.jpg&#10;https://example.com/image2.jpg" className="bg-background/50 text-xs" rows={3} />
                   </div>
 
                   {imageFiles.length > 0 && (
@@ -877,18 +960,17 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
                       <Label htmlFor="url_slug">URL Slug (Friendly URL)</Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={generateSlug}
-                        className="h-7 text-[10px] text-primary gap-1"
-                      >
-                        <Wand2 className="w-3 h-3" /> Suggest Slug
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button type="button" variant="ghost" size="sm" onClick={generateSlug} className="h-7 text-[10px] text-muted-foreground gap-1">
+                          Auto Generate Slug
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={handleAIGenerateSEO} disabled={isAILoading} className="h-7 text-[10px] text-primary gap-1 border-primary/20 bg-primary/5">
+                          {isAILoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />} AI Generate SEO
+                        </Button>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
-                      <span>danangdream.vn/property/</span>
+                      <span>vietstay.app/property/</span>
                       <span className="font-bold text-primary">{formData.url_slug || 'your-luxury-villa'}</span>
                     </div>
                     <Input id="url_slug" name="url_slug" value={formData.url_slug || ''} onChange={handleInputChange} placeholder="luxury-modern-villa-my-khe" className="bg-background/50 font-mono text-sm" />

@@ -512,6 +512,36 @@ export type Database = {
         }
         Relationships: []
       }
+      seo_knowledge: {
+        Row: {
+          additional_facts: string | null
+          brand_voice: string | null
+          created_at: string | null
+          id: string
+          keywords: string[] | null
+          target_audience: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          additional_facts?: string | null
+          brand_voice?: string | null
+          created_at?: string | null
+          id?: string
+          keywords?: string[] | null
+          target_audience?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          additional_facts?: string | null
+          brand_voice?: string | null
+          created_at?: string | null
+          id?: string
+          keywords?: string[] | null
+          target_audience?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       user_favorites: {
         Row: {
           created_at: string
