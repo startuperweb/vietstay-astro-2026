@@ -90,16 +90,17 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
           <Badge className="absolute top-3 left-3 bg-green-600 text-white border-none shadow-sm z-20">Perfect Match</Badge>
         )}
         {property.is_featured && !isPerfectMatch && (<Badge className="absolute top-3 left-3 bg-accent text-white border border-[#C5A065]/50">Featured</Badge>)}
-        {user ? (
+        {user && (
           <Button
             variant="ghost"
             size="icon"
-            className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
+            className="absolute top-4 right-4 z-10 bg-black/40 hover:bg-black/60 backdrop-blur-md rounded-full text-white border border-white/10 shadow-lg transition-all duration-300 hover:scale-110"
             onClick={handleFavoriteToggle}
           >
-            <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
+            <Heart className={cn("w-5 h-5 transition-all duration-300", isFavorited ? "fill-red-500 text-red-500 scale-110" : "text-white/90")} />
           </Button>
-        ) : (
+        )}
+        {!user && (
           <div className="absolute top-3 right-3 bg-black/50 backdrop-blur-sm rounded-full px-2 py-1">
             <span className="text-white text-xs font-medium">{formattedVndShort}/month</span>
           </div>

@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2 } from 'lucide-react';
+import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2, ChevronLeft } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
@@ -143,6 +143,17 @@ const PaymentsPortalContent: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
+      <div className="flex justify-start">
+        <Button 
+          variant="ghost" 
+          onClick={() => window.location.href='/dashboard'} 
+          className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10 group font-label text-[10px] uppercase tracking-widest px-6"
+        >
+          <ChevronLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
+          Back to Dashboard
+        </Button>
+      </div>
+
       <div className="space-y-4">
         <h1 className="text-4xl font-bold tracking-tight">Payments & Invoices</h1>
         <p className="text-lg text-muted-foreground">Manage your concierge setup fees and property holding deposits securely.</p>

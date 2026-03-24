@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { cn } from '@/lib/utils';
 import { Mail, Phone, Calendar, Clock, User, Building, Loader2, DollarSign } from 'lucide-react';
 import AdminPaymentRequestModal from './AdminPaymentRequestModal';
 
@@ -38,13 +39,13 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'new': return 'bg-blue-100 text-blue-800';
-      case 'contacted': return 'bg-yellow-100 text-yellow-800';
-      case 'viewed': return 'bg-purple-100 text-purple-800';
-      case 'interested': return 'bg-green-100 text-green-800';
-      case 'declined': return 'bg-red-100 text-red-800';
-      case 'rented': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'new': return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
+      case 'contacted': return 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20';
+      case 'viewed': return 'bg-purple-500/10 text-purple-400 border-purple-500/20';
+      case 'interested': return 'bg-green-500/10 text-green-400 border-green-500/20';
+      case 'declined': return 'bg-red-500/10 text-red-400 border-red-500/20';
+      case 'rented': return 'bg-primary/10 text-primary border-primary/20';
+      default: return 'bg-muted text-muted-foreground border-border/20';
     }
   };
 
@@ -100,160 +101,150 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
     });
   };
 
-  // Handle loading state where inquiries are not yet available
   if (!inquiries) {
     return (
       <div className="space-y-6">
         <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-semibold">Inquiry Management</h2>
-          <p className="text-sm text-muted-foreground">Loading inquiries...</p>
+          <h2 className="font-headline text-2xl">Inquiry Management</h2>
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
         </div>
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center p-12">
-            <Loader2 className="h-12 w-12 animate-spin text-muted-foreground" />
-            <p className="mt-4 text-muted-foreground">Fetching latest inquiries</p>
-          </CardContent>
-        </Card>
+        <div className="bg-card editorial-shadow p-12 text-center">
+          <p className="text-muted-foreground font-label uppercase text-[10px] tracking-widest">Fetching latest inquiries...</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">Inquiry Management</h2>
-        <p className="text-sm text-muted-foreground">
-          {inquiries.length} total inquiries
+      <div className="flex justify-between items-end mb-8">
+        <h2 className="font-headline text-2xl">Inquiry Management</h2>
+        <p className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">
+          {inquiries.length} TOTAL INQUIRIES
         </p>
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid gap-6">
         {inquiries.length === 0 ? (
-          <Card>
-            <CardContent className="text-center py-8">
-              <Mail className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No inquiries yet</h3>
-              <p className="text-muted-foreground">
-                When potential tenants submit inquiries, they'll appear here.
-              </p>
-            </CardContent>
-          </Card>
+          <div className="text-center py-20 bg-card editorial-shadow">
+            <span className="material-symbols-outlined text-muted-foreground/20 text-6xl mb-4">mail</span>
+            <h3 className="font-headline text-xl mb-2">No inquiries yet</h3>
+            <p className="text-muted-foreground text-sm">
+              Potential client requests will appear here.
+            </p>
+          </div>
         ) : (
           inquiries.map((inquiry) => (
-            <Card key={inquiry.id}>
-              <CardHeader>
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <CardTitle className="flex items-center gap-2">
-                      <User className="h-5 w-5" />
-                      {inquiry.full_name}
-                    </CardTitle>
-                    <CardDescription className="flex items-center gap-2 mt-1">
-                      <Building className="h-4 w-4 shrink-0" />
-                      <a 
-                        href={`/property/${inquiry.property.url_slug || inquiry.property.id}`} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="hover:text-primary hover:underline transition-colors cursor-pointer line-clamp-1"
-                      >
-                        {inquiry.property.title}
-                      </a>
-                    </CardDescription>
+            <div key={inquiry.id} className="bg-card p-8 editorial-shadow transition-all hover:bg-secondary/20 group border-l-2 border-primary/10 hover:border-primary">
+              <div className="flex justify-between items-start mb-8">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="material-symbols-outlined text-primary/60">person</span>
+                    <h3 className="font-headline text-xl">{inquiry.full_name}</h3>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className={getStatusColor(inquiry.status)}>
-                      {inquiry.status}
-                    </Badge>
-                    <Select
-                      value={inquiry.status}
-                      onValueChange={(value) => updateInquiryStatus(inquiry, value)}
-                      disabled={updatingStatus === inquiry.id}
+                  <div className="flex items-center gap-2 text-[10px] font-label uppercase tracking-[0.1em] text-muted-foreground/40">
+                    <span className="material-symbols-outlined text-sm">domain</span>
+                    <a 
+                      href={`/property/${inquiry.property.url_slug || inquiry.property.id}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="hover:text-primary transition-colors cursor-pointer"
                     >
-                      <SelectTrigger className="w-32">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="new">New</SelectItem>
-                        <SelectItem value="contacted">Contacted</SelectItem>
-                        <SelectItem value="viewed">Viewed</SelectItem>
-                        <SelectItem value="interested">Interested</SelectItem>
-                        <SelectItem value="declined">Declined</SelectItem>
-                        <SelectItem value="rented">Rented</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                  <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <a href={`mailto:${inquiry.email}`} className="text-primary hover:underline">
-                      {inquiry.email}
+                      {inquiry.property.title}
                     </a>
                   </div>
-                  
-                  {inquiry.phone_number && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                      <a href={`tel:${inquiry.phone_number}`} className="text-primary hover:underline">
-                        {inquiry.phone_number}
-                      </a>
-                    </div>
-                  )}
-                  
-                  {inquiry.move_in_date && (
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <span>Move-in: {new Date(inquiry.move_in_date).toLocaleDateString()}</span>
-                    </div>
-                  )}
-                  
-                  {inquiry.length_of_stay && (
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-muted-foreground" />
-                      <span>Duration: {inquiry.length_of_stay}</span>
-                    </div>
-                  )}
                 </div>
+                <div className="flex items-center gap-4">
+                  <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-3 uppercase text-white font-bold", getStatusColor(inquiry.status))}>
+                    {inquiry.status}
+                  </Badge>
+                  <Select
+                    value={inquiry.status}
+                    onValueChange={(value) => updateInquiryStatus(inquiry, value)}
+                    disabled={updatingStatus === inquiry.id}
+                  >
+                    <SelectTrigger className="w-32 bg-transparent border-border/20 text-[10px] uppercase font-label tracking-widest h-8">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="new" className="text-[10px] font-label uppercase tracking-widest">New</SelectItem>
+                      <SelectItem value="contacted" className="text-[10px] font-label uppercase tracking-widest">Contacted</SelectItem>
+                      <SelectItem value="viewed" className="text-[10px] font-label uppercase tracking-widest">Viewed</SelectItem>
+                      <SelectItem value="interested" className="text-[10px] font-label uppercase tracking-widest">Interested</SelectItem>
+                      <SelectItem value="declined" className="text-[10px] font-label uppercase tracking-widest">Declined</SelectItem>
+                      <SelectItem value="rented" className="text-[10px] font-label uppercase tracking-widest">Rented</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
 
-                {inquiry.message && (
-                  <div className="bg-muted rounded-lg p-4 mb-4">
-                    <h4 className="font-semibold mb-2">Message:</h4>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{inquiry.message}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-8 border-y border-border/5 py-6">
+                <div className="space-y-1">
+                  <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40">Electronic Mail</span>
+                  <a href={`mailto:${inquiry.email}`} className="text-sm font-label block hover:text-primary transition-colors">
+                    {inquiry.email}
+                  </a>
+                </div>
+                
+                {inquiry.phone_number && (
+                  <div className="space-y-1">
+                    <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40">Direct Contact</span>
+                    <a href={`tel:${inquiry.phone_number}`} className="text-sm font-label block hover:text-primary transition-colors">
+                      {inquiry.phone_number}
+                    </a>
                   </div>
                 )}
-
-                <div className="flex justify-between items-center text-xs text-muted-foreground">
-                  <span>Submitted: {formatDate(inquiry.created_at)}</span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" asChild>
-                      <a href={`mailto:${inquiry.email}`}>
-                        <Mail className="h-3 w-3 mr-1" />
-                        Reply
-                      </a>
-                    </Button>
-                    {inquiry.phone_number && (
-                      <Button size="sm" variant="outline" asChild>
-                        <a href={`tel:${inquiry.phone_number}`}>
-                          <Phone className="h-3 w-3 mr-1" />
-                          Call
-                        </a>
-                      </Button>
-                    )}
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
-                      className="text-primary border-primary/50 hover:bg-primary/10"
-                      onClick={() => setFeeRequestInquiry({ id: inquiry.id, user_id: inquiry.user_id, full_name: inquiry.full_name })}
-                    >
-                      <DollarSign className="h-3 w-3 mr-1" />
-                      Request Fee
-                    </Button>
+                
+                {inquiry.move_in_date && (
+                  <div className="space-y-1">
+                    <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40">Residency Start</span>
+                    <span className="text-sm font-label block">
+                      {new Date(inquiry.move_in_date).toLocaleDateString()}
+                    </span>
                   </div>
+                )}
+                
+                {inquiry.length_of_stay && (
+                  <div className="space-y-1">
+                    <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40">Lease Term</span>
+                    <span className="text-sm font-label block italic">{inquiry.length_of_stay}</span>
+                  </div>
+                )}
+              </div>
+
+              {inquiry.message && (
+                <div className="mb-8 p-6 bg-secondary/30 rounded-sm">
+                  <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40 block mb-3">Client Statement</span>
+                  <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap italic">"{inquiry.message}"</p>
                 </div>
-              </CardContent>
-            </Card>
+              )}
+
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/30 italic">Received {formatDate(inquiry.created_at)}</span>
+                <div className="flex gap-4">
+                  <button 
+                    onClick={() => { window.location.href = `mailto:${inquiry.email}`; }}
+                    className="p-2 text-muted-foreground/40 hover:text-primary transition-colors"
+                  >
+                    <span className="material-symbols-outlined">mail</span>
+                  </button>
+                  {inquiry.phone_number && (
+                    <button 
+                      onClick={() => { window.location.href = `tel:${inquiry.phone_number}`; }}
+                      className="p-2 text-muted-foreground/40 hover:text-primary transition-colors"
+                    >
+                      <span className="material-symbols-outlined">call</span>
+                    </button>
+                  )}
+                  <button 
+                    onClick={() => setFeeRequestInquiry({ id: inquiry.id, user_id: inquiry.user_id, full_name: inquiry.full_name })}
+                    className="text-[10px] font-label uppercase tracking-widest border border-primary/40 px-6 py-2 hover:bg-primary hover:text-primary-foreground transition-all"
+                  >
+                    Request Fee
+                  </button>
+                </div>
+              </div>
+            </div>
           ))
         )}
       </div>

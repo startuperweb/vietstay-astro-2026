@@ -54,45 +54,75 @@ All colors MUST be HSL.
   }
 
   .dark {
-    /* Dark Luxury Theme */
-    --background: 220 13% 14%;
-    /* Dark Slate/Black */
-    --foreground: 45 20% 90%;
-    /* Soft off-white */
-
-    --card: 220 13% 18%;
-    --card-foreground: 45 20% 90%;
-
-    --popover: 220 13% 16%;
-    --popover-foreground: 45 20% 90%;
-
-    --primary: 45 35% 60%;
-    /* Gold */
-    --primary-foreground: 220 13% 10%;
-
-    --secondary: 220 10% 25%;
-    --secondary-foreground: 45 20% 90%;
-
-    --muted: 220 10% 20%;
-    --muted-foreground: 220 10% 65%;
-
-    --accent: 45 35% 60%;
-    --accent-foreground: 220 13% 10%;
-    /* FIXED: Dark text on gold accent in dark mode for readability */
-
+    /* Digital Concierge - Luxury Dark Theme */
+    --background: 210 10% 8%; /* #121416 */
+    --foreground: 240 5% 89%; /* #e2e2e5 */
+    --card: 210 7% 11%;      /* #1a1c1e */
+    --card-foreground: 240 5% 89%;
+    --popover: 210 10% 8%;
+    --popover-foreground: 240 5% 89%;
+    --primary: 45 87% 63%;   /* #f2ca50 */
+    --primary-foreground: 210 10% 8%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 240 5% 89%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 240 2% 65%;
+    --accent: 45 87% 63%;
+    --accent-foreground: 210 10% 8%;
     --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 45 20% 30%;
-    --input: 220 13% 20%;
-    --ring: 45 35% 60%;
+    --destructive-foreground: 240 5% 89%;
+    --border: 45 15% 30%;    /* #4d4635 */
+    --input: 45 15% 30%;
+    --ring: 45 87% 63%;
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
 
     /* Design system tokens */
-    --gradient-primary: linear-gradient(135deg, hsl(220 13% 14%), hsl(220 13% 25%));
+    --gradient-primary: linear-gradient(135deg, hsl(210 10% 8%), hsl(210 7% 20%));
     --gradient-ocean: linear-gradient(135deg, hsl(200 50% 30%), hsl(200 40% 20%));
-    --gradient-subtle: linear-gradient(to bottom, transparent, hsl(220 13% 12%));
-    --shadow-elegant: 0 20px 40px -10px rgba(0, 0, 0, 0.5);
-    --shadow-card: 0 4px 20px -8px rgba(0, 0, 0, 0.3);
+    --gradient-subtle: linear-gradient(to bottom, transparent, hsl(210 10% 6%));
+    --shadow-elegant: 0 20px 40px rgba(0, 0, 0, 0.4);
+    --shadow-card: 0 4px 24px -8px rgba(0, 0, 0, 0.5);
+
+    /* Text Group Controls (Task V9) */
+    --concierge-metadata: theme('colors.foreground / 80%');
+    --concierge-label: theme('colors.foreground');
+    --concierge-nav: theme('colors.foreground');
+    --concierge-heading: theme('colors.foreground');
+  }
+
+  :root {
+    /* ... existing light mode variables ... */
+    --concierge-metadata: theme('colors.foreground / 80%');
+    --concierge-label: theme('colors.foreground');
+    --concierge-nav: theme('colors.foreground');
+    --concierge-heading: theme('colors.foreground');
+  }
+}
+
+@layer utilities {
+  .text-concierge-metadata { color: var(--concierge-metadata); }
+  .text-concierge-label { color: var(--concierge-label); }
+  .text-concierge-nav { color: var(--concierge-nav); }
+  .text-concierge-heading { color: var(--concierge-heading); }
+  .editorial-shadow {
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+  }
+
+  .ghost-border {
+    border: 1px solid rgba(77, 70, 53, 0.15);
+  }
+
+  .gold-gradient {
+    background: linear-gradient(135deg, #f2ca50 0%, #d4af37 100%);
+  }
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    vertical-align: middle;
   }
 }
 
@@ -102,16 +132,11 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-body;
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    @apply text-foreground;
+  h1, h2, h3, h4, h5, h6 {
+    @apply text-foreground font-headline;
   }
 }
 

@@ -74,28 +74,28 @@ const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isO
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-primary" />
-            Request Fee from {inquiry.full_name}
+      <DialogContent className="sm:max-w-md bg-card border-border/10 p-0 overflow-hidden editorial-shadow rounded-none">
+        <DialogHeader className="p-8 border-b border-border/5">
+          <DialogTitle className="font-headline text-2xl flex items-center gap-3">
+            <span className="material-symbols-outlined text-primary">payments</span>
+            Concierge Fee Request
           </DialogTitle>
-          <DialogDescription>
-            Generate an invoice for concierge services or a holding deposit. The user will be able to pay this via Stripe or VietQR.
+          <DialogDescription className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 mt-2">
+            Generating direct member invoice for {inquiry.full_name}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="description">Fee Type</Label>
+        <form onSubmit={handleSubmit} className="p-8 space-y-8">
+          <div className="space-y-2">
+            <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Service Designation</Label>
             <Select value={description} onValueChange={handleDescriptionChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select fee type" />
+              <SelectTrigger className="bg-transparent border-border/20 rounded-none font-label text-sm h-11">
+                <SelectValue placeholder="Select service type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Concierge Relocation Package">Concierge Relocation Package</SelectItem>
-                <SelectItem value="Property Holding Deposit">Property Holding Deposit</SelectItem>
-                <SelectItem value="Custom">Custom...</SelectItem>
+                <SelectItem value="Concierge Relocation Package" className="text-sm font-label">Concierge Relocation Package</SelectItem>
+                <SelectItem value="Property Holding Deposit" className="text-sm font-label">Property Holding Deposit</SelectItem>
+                <SelectItem value="Custom" className="text-sm font-label">Custom Designation...</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -114,51 +114,67 @@ const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isO
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="amountUsd">Amount (USD) *</Label>
-              <Input
-                id="amountUsd"
-                type="number"
-                min="1"
-                step="0.01"
-                value={amountUsd}
-                onChange={(e) => setAmountUsd(parseFloat(e.target.value))}
-                required
-              />
-              <p className="text-xs text-muted-foreground mt-1">Used for Stripe Checkout</p>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Amount (USD)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
+                <Input
+                  id="amountUsd"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  value={amountUsd}
+                  onChange={(e) => setAmountUsd(parseFloat(e.target.value))}
+                  className="bg-transparent border-border/20 rounded-none pl-7 font-label text-sm h-11"
+                  required
+                />
+              </div>
+              <p className="text-[8px] font-label uppercase text-muted-foreground/40 mt-1">International Stripe Processing</p>
             </div>
-            <div>
-              <Label htmlFor="amountVnd">Amount (VND) *</Label>
-              <Input
-                id="amountVnd"
-                type="number"
-                min="1000"
-                step="1000"
-                value={amountVnd}
-                onChange={(e) => setAmountVnd(parseFloat(e.target.value))}
-                required
-              />
-              <p className="text-xs text-muted-foreground mt-1">Used for VietQR generation</p>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Amount (VND)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">₫</span>
+                <Input
+                  id="amountVnd"
+                  type="number"
+                  min="1000"
+                  step="1000"
+                  value={amountVnd}
+                  onChange={(e) => setAmountVnd(parseFloat(e.target.value))}
+                  className="bg-transparent border-border/20 rounded-none pl-7 font-label text-sm h-11"
+                  required
+                />
+              </div>
+              <p className="text-[8px] font-label uppercase text-muted-foreground/40 mt-1">Local VietQR Generation</p>
             </div>
           </div>
 
-          <div className="flex justify-end space-x-2 pt-4 border-t">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting || !inquiry.user_id} className="gap-2">
+          <div className="flex justify-end gap-4 pt-6 mt-4 border-t border-border/5">
+            <button 
+                type="button" 
+                onClick={onClose}
+                className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/40 hover:text-foreground transition-colors"
+             >
+              Dismiss
+            </button>
+            <button 
+                type="submit" 
+                disabled={isSubmitting || !inquiry.user_id}
+                className="text-[10px] font-label uppercase tracking-widest bg-primary text-primary-foreground px-8 py-3 hover:opacity-90 transition-all disabled:opacity-30 flex items-center gap-2"
+            >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-3 h-3 animate-spin" />
                   Generating...
                 </>
               ) : (
                 <>
-                  <DollarSign className="w-4 h-4" />
-                  Send Request
+                  <span className="material-symbols-outlined text-sm">send</span>
+                  Issue Request
                 </>
               )}
-            </Button>
+            </button>
           </div>
           
           {!inquiry.user_id && (

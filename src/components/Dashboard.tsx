@@ -7,13 +7,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/components/ui/use-toast';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Home, MessageSquare, Calendar, Upload, Heart, FileText, User, Mail, Phone, MapPin, Loader2, CheckCircle, Clock, AlertCircle, CreditCard, LayoutGrid, List } from 'lucide-react';
 import PropertyCard, { type Property } from '@/components/PropertyCard';
 import { useStore } from '@nanostores/react';
-import { $favoriteIds } from '@/store/favoritesStore';
+import { $favoriteIds, toggleFavorite as toggleFavoriteAction } from '@/store/favoritesStore';
 import { cn } from '@/lib/utils';
+import DashboardLayout from '@/components/layout/DashboardLayout';
 import type { Tables } from '@/integrations/supabase/types';
 
 interface Inquiry {
@@ -32,11 +33,10 @@ interface Inquiry {
 type FavoriteProperty = Property;
 
 const DashboardContent = () => {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = React.useCallback((path: string) => {
     window.location.href = path;
   }, []);
-  const { toast } = useToast();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(true);
   const [favoriteProperties, setFavoriteProperties] = useState<FavoriteProperty[]>([]);
@@ -49,10 +49,63 @@ const DashboardContent = () => {
   });
 
   const [showAllInquiries, setShowAllInquiries] = useState(false);
+  const [expandedInquiries, setExpandedInquiries] = useState<Record<string, boolean>>({});
   const [showAllFavorites, setShowAllFavorites] = useState(false);
+
+  const toggleInquiryExpand = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandedInquiries(prev => ({ ...prev, [id]: !prev[id] }));
+  };
   const [favoritesView, setFavoritesView] = useState<'card' | 'list'>('card');
+  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   
   const favoriteIdsStore = useStore($favoriteIds);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFavoriteToggle = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavoriteAction(id);
+  };
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !user) return;
+
+    try {
+      const fileExt = file.name.split('.').pop();
+      const filePath = `${user.id}/${Math.random()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(filePath);
+
+      setProfileData(prev => ({ ...prev, avatarUrl: publicUrl }));
+      
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ avatar_url: publicUrl })
+        .eq('user_id', user.id);
+
+      if (updateError) throw updateError;
+      
+      // Refresh the global auth state to sync the new avatar
+      await refreshProfile();
+
+      toast.success("Success", {
+        description: "Profile picture updated successfully",
+      });
+    } catch (error: any) {
+      toast.error("Upload Error", {
+        description: error.message || "Failed to upload image",
+      });
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) {
@@ -88,10 +141,12 @@ const DashboardContent = () => {
           created_at,
           message,
           property:properties(
+            id,
             title,
             monthly_rent_vnd,
             city,
-            area
+            area,
+            ward
           )
         `)
         .eq('user_id', user.id)
@@ -101,10 +156,8 @@ const DashboardContent = () => {
       setInquiries(data || []);
     } catch (error: any) {
       console.error('Error fetching inquiries:', error.message);
-      toast({
-        title: "Error",
+      toast.error("Error", {
         description: `Failed to load your inquiries: ${error.message}`,
-        variant: "destructive",
       });
     } finally {
       setInquiriesLoading(false);
@@ -138,10 +191,8 @@ const DashboardContent = () => {
 
     } catch (error: any) {
       console.error('Error fetching favorite properties:', error.message);
-      toast({
-        title: "Error",
+      toast.error("Error", {
         description: `Failed to load your favorite properties: ${error.message}`,
-        variant: "destructive",
       });
     } finally {
       setFavoritesLoading(false);
@@ -149,6 +200,7 @@ const DashboardContent = () => {
   };
 
   const updateProfile = async () => {
+    setIsUpdatingProfile(true);
     try {
       const { error } = await (supabase.from('profiles') as any)
         .update({
@@ -157,21 +209,22 @@ const DashboardContent = () => {
           avatar_url: profileData.avatarUrl,
           preferred_language: profileData.preferredLanguage
         })
-        .eq('id', user?.id);
+        .eq('user_id', user?.id);
 
       if (error) throw error;
+      
+      await refreshProfile();
 
-      toast({
-        title: "Success",
+      toast.success("Success", {
         description: "Profile updated successfully",
       });
     } catch (error: any) {
       console.error('Error updating profile:', error.message);
-      toast({
-        title: "Error",
+      toast.error("Error", {
         description: `Failed to update profile: ${error.message}`,
-        variant: "destructive",
       });
+    } finally {
+      setIsUpdatingProfile(false);
     }
   };
 
@@ -208,6 +261,68 @@ const DashboardContent = () => {
     }
   };
 
+  const getInquiryDetails = (inquiry: any) => {
+    const message = inquiry.message;
+    const status = inquiry.status || 'new';
+    
+    if (!message) return { type: 'General Inquiry', date: null, time: null, duration: null, displayStatus: 'Pending', isConfirmed: false };
+    
+    const isViewing = message.includes('VIEWING REQUEST');
+    const isBooking = message.includes('BOOKING REQUEST');
+    
+    let date = null;
+    let time = null;
+    let duration = null;
+    let displayStatus = 'Not Confirmed';
+    let isConfirmed = false;
+    
+    if (isViewing) {
+      const dateMatch = message.match(/Preferred Date:\s*([^,.\n]+)/i);
+      const timeMatch = message.match(/Preferred Time:\s*([^,.\n]+)/i);
+      date = dateMatch ? dateMatch[1].trim() : null;
+      time = timeMatch ? timeMatch[1].trim() : null;
+      
+      if (status === 'rented' || status === 'viewed') {
+        displayStatus = 'Confirmed';
+        isConfirmed = true;
+      } else if (status === 'declined') {
+        displayStatus = 'Declined';
+      } else {
+        displayStatus = 'Not Confirmed';
+      }
+
+      return { type: 'Viewing', date, time, duration: null, isViewing: true, displayStatus, isConfirmed };
+    }
+    
+    if (isBooking) {
+      const dateMatch = message.match(/Start Date:\s*([^,.\n]+)/i);
+      const durationMatch = message.match(/Duration:\s*([^,.\n]+)/i);
+      date = dateMatch ? dateMatch[1].trim() : null;
+      duration = durationMatch ? durationMatch[1].trim() : null;
+      
+      if (status === 'rented') {
+        displayStatus = 'Confirmed';
+        isConfirmed = true;
+      } else if (status === 'declined') {
+        displayStatus = 'Declined';
+      } else {
+        displayStatus = 'Needs Payment';
+      }
+
+      return { type: 'Booking', date, time: 'Check-in', duration, isBooking: true, displayStatus, isConfirmed };
+    }
+    
+    return { type: 'General Inquiry', date: null, time: null, duration: null, displayStatus: 'Received', isConfirmed: false };
+  };
+
+  const formatAddress = (prop: any) => {
+    const parts = [];
+    if (prop.ward) parts.push(prop.ward);
+    if (prop.area) parts.push(prop.area);
+    if (prop.city) parts.push(prop.city);
+    return parts.join(', ');
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-subtle flex items-center justify-center">
@@ -220,64 +335,92 @@ const DashboardContent = () => {
     return null;
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">My Dashboard</h1>
-          <p className="text-muted-foreground">Manage your profile and track your property inquiries</p>
-        </div>
+  if (loading) return null; // Handled by DashboardLayout
+  if (!user) return null;
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+  const ActivityCard = ({ type, title, description, icon: IconName, buttonText, onButtonClick, hasBorder = false }: any) => (
+    <div className={cn(
+      "group relative overflow-hidden bg-card p-8 editorial-shadow transition-all duration-500 hover:bg-secondary/40",
+      hasBorder && "border-l-4 border-primary"
+    )}>
+      <div className="flex justify-between items-start mb-12">
+        <div>
+          <span className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">{type}</span>
+          <h4 className="font-headline text-xl mt-2">{title}</h4>
+        </div>
+        <span className="material-symbols-outlined text-primary text-3xl opacity-40 group-hover:opacity-100 transition-opacity">
+          {IconName}
+        </span>
+      </div>
+      <p className="text-muted-foreground text-sm leading-relaxed mb-8 max-w-xs">{description}</p>
+      <button 
+        onClick={onButtonClick}
+        className="text-[10px] font-label uppercase tracking-widest border border-border/30 px-6 py-2.5 hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all duration-300"
+      >
+        {buttonText}
+      </button>
+    </div>
+  );
+
+  return (
+    <DashboardLayout activeTab="dashboard" title="Account Settings">
+      <div className="grid grid-cols-12 gap-10">
+        {/* Left Column: Profile, Payments, Stats */}
+        <div className="col-span-12 lg:col-span-4 space-y-12">
           {/* Profile Section */}
-          <div className="lg:col-span-1 space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Profile
-                </CardTitle>
-                <CardDescription>
-                  Update your personal information
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="fullName">Full Name</Label>
-                  <Input
-                    id="fullName"
-                    value={profileData.fullName}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, fullName: e.target.value }))}
-                  />
+          <section id="profile">
+            <h3 className="font-headline text-2xl text-concierge-heading mb-8">My Profile</h3>
+            <div className="bg-card p-8 editorial-shadow rounded-sm border border-border/15 relative overflow-hidden">
+              <div className="flex flex-col items-center text-center mb-10">
+              <div 
+                className="w-24 h-24 rounded-full overflow-hidden mb-6 border-2 border-primary/30 p-1 bg-background relative group cursor-pointer"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <img 
+                  src={profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.id}`} 
+                  className="w-full h-full object-cover rounded-full group-hover:opacity-40 transition-opacity"
+                  alt="Avatar"
+                />
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="material-symbols-outlined text-primary text-2xl font-bold">photo_camera</span>
                 </div>
-                <div>
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    value={user.email || ''}
-                    disabled
-                    className="bg-muted"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="phoneNumber">Phone Number</Label>
-                  <Input
-                    id="phoneNumber"
-                    placeholder="+84 XX XXX XXXX"
-                    value={profileData.phoneNumber}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="preferredLanguage">Preferred Language</Label>
-                  <Select
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                />
+              </div>
+              <h2 className="font-headline text-2xl text-concierge-heading font-bold">{profile?.full_name || user?.email?.split('@')[0]}</h2>
+              <p className="text-[10px] font-label text-concierge-nav uppercase tracking-[0.2rem] mt-2 font-bold">Vietnam Portfolio</p>
+            </div>
+            
+            <div className="space-y-8">
+              <div>
+                <label className="block text-[9px] font-label uppercase tracking-[0.2rem] text-concierge-label font-extrabold mb-1.5">E-mail</label>
+                <p className="text-concierge-heading text-sm font-label border-b border-border/20 pb-3 px-3 truncate font-medium bg-secondary/5">{user?.email}</p>
+              </div>
+              <div>
+                <label className="block text-[9px] font-label uppercase tracking-[0.2rem] text-concierge-label font-extrabold mb-1.5">Phone number</label>
+                <Input 
+                  value={profileData.phoneNumber}
+                  onChange={(e) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
+                  className="bg-transparent border-0 border-b border-border/30 rounded-none px-3 h-12 text-sm font-label focus-visible:ring-0 focus-visible:border-primary transition-colors text-concierge-heading font-bold"
+                  placeholder="+84 XX XXX XXX"
+                />
+              </div>
+              <div>
+                <label className="block text-[9px] font-label uppercase tracking-[0.2rem] text-concierge-label font-extrabold mb-1.5">Preferred Language</label>
+                <div className="border-b border-border/30">
+                  <Select 
                     value={profileData.preferredLanguage}
                     onValueChange={(value) => setProfileData(prev => ({ ...prev, preferredLanguage: value }))}
                   >
-                    <SelectTrigger id="preferredLanguage">
-                      <SelectValue placeholder="Select language" />
+                    <SelectTrigger className="bg-transparent border-0 px-3 h-12 text-sm font-label shadow-none focus:ring-0 focus:border-primary text-concierge-heading font-bold">
+                      <SelectValue placeholder="Language" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="bg-card border-primary/20 max-h-60 overflow-y-auto">
                       <SelectItem value="Vietnamese">Vietnamese</SelectItem>
                       <SelectItem value="English">English</SelectItem>
                       <SelectItem value="Japanese">Japanese</SelectItem>
@@ -290,255 +433,263 @@ const DashboardContent = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button onClick={updateProfile} className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
-                  Update Profile
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Payments Link */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="w-5 h-5" />
-                  Payments
-                </CardTitle>
-                <CardDescription>
-                  View and manage your payment requests
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => navigate('/payments')} className="w-full">
-                  My Payments
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Quick Stats */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Stats</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">Total Inquiries</span>
-                  </div>
-                  <span className="font-semibold">{inquiries.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
-                    <span className="text-sm">Responded</span>
-                  </div>
-                  <span className="font-semibold">
-                    {inquiries.filter(i => i.status && ['contacted', 'viewed', 'interested'].includes(i.status)).length}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Home className="w-4 h-4 text-purple-600" />
-                    <span className="text-sm">Rented</span>
-                  </div>
-                  <span className="font-semibold">
-                    {inquiries.filter(i => i.status === 'rented').length}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
+            
+            <button 
+              onClick={updateProfile}
+              disabled={isUpdatingProfile}
+              className="w-full mt-8 text-[10px] font-label uppercase tracking-[0.2rem] bg-primary text-primary-foreground py-4 hover:bg-primary/90 transition-all font-bold shadow-lg flex items-center justify-center gap-3 disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              {isUpdatingProfile ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Updating Profile...
+                </>
+              ) : (
+                "Update Profile"
+              )}
+            </button>
           </div>
 
-          {/* Main Content Area */}
-          <div className="lg:col-span-2 space-y-6">
+          </section>
 
-            {/* My Favorites Section */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Heart className="w-5 h-5" />
-                    My Favorites
-                  </CardTitle>
-                  <CardDescription>
-                    Properties you've saved for later
-                  </CardDescription>
-                </div>
-                {favoriteProperties.length > 0 && (
-                  <div className="flex bg-muted rounded-lg p-1">
-                    <Button 
-                      variant={favoritesView === 'card' ? 'secondary' : 'ghost'} 
-                      size="sm" 
-                      onClick={() => setFavoritesView('card')}
-                      className="h-8 px-2"
+          {/* Payments Section */}
+          <section id="payments-info">
+            <h3 className="font-headline text-2xl text-concierge-heading mb-8">Payments</h3>
+            <div className="bg-card p-8 editorial-shadow rounded-sm border border-border/15 relative overflow-hidden group hover:border-primary/30 transition-all">
+              <div className="absolute top-0 right-0 p-6 opacity-30 group-hover:opacity-50 transition-opacity">
+                <span className="material-symbols-outlined text-4xl text-primary">account_balance_wallet</span>
+              </div>
+              <p className="font-body text-concierge-nav text-sm mb-8 leading-relaxed font-medium">
+                Securely manage your booking transactions, track residence deposits, and view monthly rental statements via our encrypted portal.
+              </p>
+              <button 
+                onClick={() => navigate('/payments')}
+                className="w-full bg-primary text-primary-foreground py-4 font-label text-[10px] uppercase tracking-[0.2rem] hover:scale-[1.02] transition-transform font-extrabold"
+              >
+                My Payments
+              </button>
+            </div>
+          </section>
+
+          {/* Quick Stats Section */}
+          <section id="overview">
+            <h3 className="font-headline text-2xl text-concierge-heading mb-8">Account Overview</h3>
+            <div className="grid grid-cols-3 gap-6">
+            {[
+              { label: 'Total', value: favoriteProperties.length, icon: 'analytics' },
+              { label: 'Active', value: inquiries.length, icon: 'pending_actions' },
+              { label: 'Settled', value: '0', icon: 'verified' }
+            ].map((stat, i) => (
+              <div key={i} className="bg-card border border-border/20 p-6 rounded-sm text-center editorial-shadow group hover:border-primary/40 transition-all shadow-md">
+                <span className="material-symbols-outlined text-primary text-xl mb-3 block group-hover:scale-110 transition-transform font-bold">{stat.icon}</span>
+                <p className="text-3xl font-headline text-concierge-heading font-extrabold mb-1">{stat.value}</p>
+                <p className="text-[9px] font-label uppercase tracking-[0.2rem] text-concierge-metadata font-extrabold">{stat.label}</p>
+              </div>
+            ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Favorites, Inquiries */}
+        <div className="col-span-12 lg:col-span-8 space-y-16">
+          {/* My Favorites Section */}
+          <section id="favorites">
+            <div className="flex justify-between items-end mb-8">
+              <h3 className="font-headline text-2xl text-concierge-heading">My Favorites</h3>
+              <button 
+                onClick={() => setShowAllFavorites(!showAllFavorites)}
+                className="text-primary font-label text-[10px] uppercase tracking-widest flex items-center gap-2 hover:translate-x-1 transition-transform font-bold"
+              >
+                {showAllFavorites ? 'Show Less' : `View All (${favoriteProperties.length})`} <span className="material-symbols-outlined text-sm font-bold">{showAllFavorites ? 'expand_less' : 'arrow_forward'}</span>
+              </button>
+            </div>
+            
+            {favoritesLoading ? (
+              <div className="flex justify-center p-12"><Loader2 className="animate-spin text-primary" /></div>
+            ) : favoriteProperties.length === 0 ? (
+              <div className="text-center py-20 bg-secondary/10 editorial-shadow p-8 italic text-foreground/60 text-sm">
+                Curate your collection of preferred estates.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+                {(showAllFavorites ? favoriteProperties : favoriteProperties.slice(0, 2)).map((property) => (
+                  <div 
+                    key={property.id} 
+                    className="bg-card border border-border/15 rounded-sm p-4 editorial-shadow group cursor-pointer hover:border-primary/40 transition-all shadow-lg"
+                    onClick={() => window.open(`/property/${property.id}?from=dashboard`, '_blank')}
+                  >
+                    <div className="relative h-60 overflow-hidden rounded-sm mb-6 shadow-2xl">
+                      <img 
+                        src={property.property_images?.[0]?.image_url || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80'} 
+                        className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105 grayscale group-hover:grayscale-0"
+                        alt={property.title}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-4 right-4 z-10 bg-black/40 hover:bg-black/60 backdrop-blur-md rounded-full text-white border border-white/10 shadow-lg transition-all duration-300 hover:scale-110"
+                        onClick={(e) => handleFavoriteToggle(property.id, e)}
+                      >
+                        <Heart className={cn("w-5 h-5 transition-all duration-300", favoriteIdsStore.has(property.id) ? "fill-red-500 text-red-500 scale-110" : "text-white/90")} />
+                      </Button>
+                    </div>
+                    <div className="px-2">
+                      <h4 className="font-headline text-xl mb-1 group-hover:text-primary transition-colors truncate text-concierge-heading leading-tight">{property.title}</h4>
+                      <div className="flex items-center gap-1.5 opacity-80 mb-4">
+                        <span className="material-symbols-outlined text-[12px] text-primary">location_on</span>
+                        <p className="text-[10px] font-label uppercase tracking-widest text-concierge-nav font-bold truncate">{formatAddress(property)}</p>
+                      </div>
+                      <div className="flex justify-between items-center py-4 border-t border-border/10">
+                        <div>
+                          <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Monthly Rent</p>
+                          <p className="text-primary font-bold text-lg">₫{property.monthly_rent_vnd.toLocaleString()}</p>
+                        </div>
+                        <span className="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform font-bold">open_in_new</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* My Inquiries Section */}
+          <section id="inquiries">
+            <div className="flex justify-between items-end mb-8">
+              <h3 className="font-headline text-2xl text-concierge-heading">My Inquiries</h3>
+              <button 
+                onClick={() => setShowAllInquiries(!showAllInquiries)}
+                className="text-primary font-label text-[10px] uppercase tracking-widest flex items-center gap-2 hover:translate-x-1 transition-transform font-bold"
+              >
+                {showAllInquiries ? 'Show Less' : `View History (${inquiries.length})`} <span className="material-symbols-outlined text-sm font-bold">{showAllInquiries ? 'expand_less' : 'arrow_forward'}</span>
+              </button>
+            </div>
+            
+            {inquiriesLoading ? (
+              <div className="flex justify-center p-12"><Loader2 className="animate-spin text-primary" /></div>
+            ) : inquiries.length === 0 ? (
+              <div className="text-center py-20 bg-secondary/10 editorial-shadow p-8 italic text-foreground/60 text-sm">
+                Professional requests for residency will appear here.
+              </div>
+            ) : (
+              <div className="space-y-8">
+                {(showAllInquiries ? inquiries : inquiries.slice(0, 2)).map((inquiry) => {
+                  const details = getInquiryDetails(inquiry);
+                  const isExpanded = expandedInquiries[inquiry.id];
+                  return (
+                    <div 
+                      key={inquiry.id} 
+                      className="bg-card border border-border/15 rounded-sm flex flex-col hover:bg-secondary/5 transition-all editorial-shadow group cursor-pointer shadow-md overflow-hidden"
+                      onClick={() => window.open(`/property/${(inquiry.property as any).id || (inquiry as any).property_id}?from=dashboard`, '_blank')}
                     >
-                      <LayoutGrid className="w-4 h-4" />
-                    </Button>
-                    <Button 
-                      variant={favoritesView === 'list' ? 'secondary' : 'ghost'} 
-                      size="sm" 
-                      onClick={() => setFavoritesView('list')}
-                      className="h-8 px-2"
-                    >
-                      <List className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-              <CardContent>
-                {favoritesLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  </div>
-                ) : favoriteProperties.length === 0 ? (
-                  <div className="text-center py-8">
-                    <Heart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-semibold mb-2">No favorite properties yet</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Find your perfect home and add it to your favorites!
-                    </p>
-                    <Button onClick={() => navigate('/')} className="border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
-                      Browse Properties
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    <div className={cn(
-                      favoritesView === 'card' 
-                        ? "grid grid-cols-1 md:grid-cols-2 gap-4" 
-                        : "space-y-4"
-                    )}>
-                      {(showAllFavorites ? favoriteProperties : favoriteProperties.slice(0, 2)).map((property) => (
-                        favoritesView === 'card' ? (
-                          <PropertyCard key={property.id} property={property} source="dashboard-favorites" />
-                        ) : (
-                          <div key={property.id} 
-                            onClick={() => navigate(`/property/${property.url_slug || property.id}?from=dashboard`)}
-                            className="flex items-center gap-4 p-3 bg-muted/30 hover:bg-muted/50 rounded-lg cursor-pointer transition-colors border border-[#C5A065]/10"
-                          >
-                            <img src={property.property_images?.[0]?.image_url || '/placeholder.svg'} className="w-20 h-20 object-cover rounded-md" />
-                            <div className="flex-1 min-w-0">
-                              <h4 className="font-semibold truncate">{property.title}</h4>
-                              <p className="text-sm text-primary font-bold">{(property.monthly_rent_vnd / 1000000).toFixed(1)}M VND/month</p>
-                              <p className="text-xs text-muted-foreground">{property.area}, {property.city}</p>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-red-500 hover:bg-red-50"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                import('@/store/favoritesStore').then(m => m.toggleFavorite(property.id));
-                              }}
-                            >
-                              <Heart className="w-5 h-5 fill-current" />
-                            </Button>
+                      {/* Section Header Bar */}
+                      <div className={cn(
+                        "w-full py-2 px-8 text-[10px] font-label uppercase tracking-[0.3rem] font-black flex items-center justify-between border-b border-border/10",
+                        details.isViewing ? "bg-blue-600/10 text-blue-500" : "bg-primary/10 text-primary"
+                      )}>
+                        <div className="flex items-center gap-3">
+                          <span className="material-symbols-outlined text-sm">{details.isViewing ? 'visibility' : 'calendar_today'}</span>
+                          {details.type}
+                        </div>
+                        <div className="flex items-center gap-2 opacity-60">
+                          <span className="material-symbols-outlined text-[10px]">fingerprint</span>
+                          REF: {inquiry.id.split('-')[0].toUpperCase()}
+                        </div>
+                      </div>
+
+                      <div className="p-8 flex flex-col md:flex-row gap-8">
+                        <div className="w-full md:w-56 shrink-0 space-y-4">
+                          <div className="h-40 rounded-sm overflow-hidden shadow-lg relative">
+                            <img 
+                              src={`https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80`}
+                              className="w-full h-full object-cover grayscale transition-all duration-700 group-hover:grayscale-0"
+                              alt="Property" 
+                            />
                           </div>
-                        )
-                      ))}
-                    </div>
-                    {favoriteProperties.length > 2 && (
-                      <Button 
-                        className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" 
-                        onClick={() => setShowAllFavorites(!showAllFavorites)}
-                      >
-                        {showAllFavorites ? "Show Less" : `View All (${favoriteProperties.length})`}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                          {(details.date || details.time) && (
+                            <div className="bg-secondary/20 p-4 border-l-2 border-primary/40">
+                              <p className="text-[9px] font-label uppercase tracking-widest text-concierge-metadata font-bold mb-1">Schedule Info</p>
+                              <p className="text-sm font-label text-concierge-heading font-black leading-tight">
+                                {details.date}
+                                {details.time && <span className="block text-[11px] text-primary/80 mt-1 uppercase tracking-wider">{details.time}</span>}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 space-y-6">
+                          <div className="flex justify-between items-start">
+                            <div className="max-w-[70%]">
+                              <h4 className="font-headline text-xl mb-2 group-hover:text-primary transition-colors text-concierge-heading leading-tight">{inquiry.property.title}</h4>
+                              <div className="flex items-center gap-2 opacity-80 mb-3">
+                                <span className="material-symbols-outlined text-sm text-primary">location_on</span>
+                                <p className="text-[10px] font-label uppercase tracking-widest text-concierge-nav font-bold">{formatAddress(inquiry.property)}</p>
+                              </div>
+                            </div>
+                            <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-4 py-1.5 uppercase font-bold", getStatusColor(inquiry.status))}>
+                              {inquiry.status || 'Received'}
+                            </Badge>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 py-6 border-y border-border/10">
+                            <div className="col-span-1">
+                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Monthly Rent</p>
+                              <p className="text-sm font-label font-bold text-primary">
+                                ₫{inquiry.property.monthly_rent_vnd.toLocaleString()}
+                              </p>
+                            </div>
+                            <div className="col-span-1 border-l border-border/10 pl-4">
+                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Available From</p>
+                              <p className="text-sm font-label text-concierge-heading font-bold">
+                                {details.date || 'TBD'}
+                              </p>
+                            </div>
+                            <div className="col-span-1 border-l border-border/10 pl-4">
+                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Status</p>
+                              <p className={cn(
+                                "text-sm font-label font-black uppercase tracking-tighter",
+                                details.isConfirmed ? "text-green-600" : "text-amber-600"
+                              )}>
+                                {details.displayStatus}
+                              </p>
+                            </div>
+                            <div className="col-span-1 border-l border-border/10 pl-4">
+                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Submitted</p>
+                              <p className="text-[11px] font-label text-concierge-nav opacity-70">
+                                {new Date(inquiry.created_at).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
 
-            {/* Inquiries Section */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <MessageSquare className="w-5 h-5" />
-                    My Inquiries
-                  </CardTitle>
-                  <CardDescription>
-                    Track the status of your property inquiries
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {inquiriesLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  </div>
-                ) : inquiries.length === 0 ? (
-                  <div className="text-center py-8">
-                    <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-semibold mb-2">No inquiries yet</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Start exploring properties to find your perfect home
-                    </p>
-                    <Button onClick={() => navigate('/')}>
-                      Browse Properties
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    <div className="space-y-4">
-                      {(showAllInquiries ? inquiries : inquiries.slice(0, 2)).map((inquiry) => (
-                        <Card key={inquiry.id} className="border-l-4 border-l-primary">
-                          <CardContent className="p-4">
-                            <div className="flex justify-between items-start mb-3">
-                              <div className="flex-1">
-                                <h4 className="font-semibold text-lg mb-1">
-                                  {inquiry.property.title}
-                                </h4>
-                                <div className="flex items-center text-sm text-muted-foreground mb-2">
-                                  <MapPin className="w-4 h-4 mr-1" />
-                                  {inquiry.property.area ? `${inquiry.property.area}, ` : ''}{inquiry.property.city}
+                          {inquiry.message && (
+                            <div className="space-y-3">
+                              <button 
+                                onClick={(e) => toggleInquiryExpand(inquiry.id, e)}
+                                className="flex items-center gap-2 text-primary font-label text-[8px] uppercase tracking-widest font-black hover:opacity-70 transition-opacity"
+                              >
+                                {isExpanded ? 'Hide Request Message' : 'View Request Message'} 
+                                <span className={cn("material-symbols-outlined text-[14px] transition-transform", isExpanded && "rotate-180")}>expand_more</span>
+                              </button>
+                              
+                              {isExpanded && (
+                                <div className="bg-background/50 p-6 border-l-2 border-primary/20 italic text-xs text-foreground/70 leading-relaxed animate-in fade-in slide-in-from-top-2 duration-300">
+                                  "{inquiry.message}"
                                 </div>
-                                <div className="flex items-center text-sm text-muted-foreground">
-                                  {inquiry.property.monthly_rent_vnd.toLocaleString('en-US')} VND/month
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {getStatusIcon(inquiry.status)}
-                                <Badge className={getStatusColor(inquiry.status)}>
-                                  {inquiry.status}
-                                </Badge>
-                              </div>
+                              )}
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                              <div>
-                                <span className="font-medium">Submitted:</span>
-                                <p className="text-muted-foreground">
-                                  {new Date(inquiry.created_at).toLocaleDateString()}
-                                </p>
-                              </div>
-                            </div>
-                            {inquiry.message && (
-                              <div className="mt-3 p-3 bg-muted rounded-lg">
-                                <span className="font-medium text-sm">Your message:</span>
-                                <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{inquiry.message}</p>
-                              </div>
-                            )}
-                          </CardContent>
-                        </Card>
-                      ))}
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    {inquiries.length > 2 && (
-                      <Button 
-                        className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" 
-                        onClick={() => setShowAllInquiries(!showAllInquiries)}
-                      >
-                        {showAllInquiries ? "Show Less" : `View All (${inquiries.length})`}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   );
 };
 

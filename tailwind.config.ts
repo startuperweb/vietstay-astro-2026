@@ -17,8 +17,11 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ["Inter", "sans-serif"],
-				serif: ["Playfair Display", "serif"],
+				sans: ["Manrope", "sans-serif"],
+				serif: ["Noto Serif", "serif"],
+				headline: ["Noto Serif", "serif"],
+				body: ["Manrope", "sans-serif"],
+				label: ["Manrope", "sans-serif"],
 			},
 			colors: {
 				border: 'hsl(var(--border))',

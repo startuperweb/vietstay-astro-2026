@@ -67,54 +67,64 @@ export default function AdminSEOSettings() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">SEO Knowledge Base</h2>
-        <Button onClick={handleSave} disabled={isLoading}>
-          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-          Save Settings
-        </Button>
+    <div className="space-y-8">
+      <div className="flex justify-between items-end mb-8">
+        <h2 className="font-headline text-2xl">SEO Knowledge Base</h2>
+        <button 
+          onClick={handleSave} 
+          disabled={isLoading}
+          className="text-[10px] font-label uppercase tracking-widest bg-primary text-primary-foreground px-8 py-3 hover:opacity-90 transition-all flex items-center gap-2 group"
+        >
+          {isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className="material-symbols-outlined text-sm transition-transform group-hover:scale-110">save</span>}
+          Save Strategy
+        </button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Global SEO Strategy Context</CardTitle>
-          <CardDescription>
-            This knowledge base helps the AI generate optimized SEO properties (Meta Title, Description, Slugs) based on your target audience and brand voice.
+      <Card className="border-none bg-card editorial-shadow overflow-hidden">
+        <CardHeader className="p-10 border-b border-border/5">
+          <CardTitle className="font-headline text-xl">Global Intelligence Context</CardTitle>
+          <CardDescription className="text-[10px] font-label uppercase tracking-[0.2em] text-muted-foreground/40 mt-2 leading-relaxed">
+            This knowledge base informs the AI core for generating editorial-grade metadata, refined search descriptions, and sophisticated URL architectures tailored to your specific market positioning.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Target Keywords (comma-separated)</Label>
+        <CardContent className="p-10 space-y-10">
+          <div className="space-y-3">
+            <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Target Keywords</Label>
             <Input 
               value={keywordsText} 
               onChange={(e) => setKeywordsText(e.target.value)} 
               placeholder="e.g. luxury rentals, vietnam property, da nang apartments" 
+              className="bg-transparent border-border/20 focus:border-primary/50 rounded-none h-12 font-label text-sm tracking-wide"
             />
           </div>
-          <div className="space-y-2">
-            <Label>Target Audience</Label>
-            <Input 
-              value={data.target_audience} 
-              onChange={(e) => setData(prev => ({ ...prev, target_audience: e.target.value }))} 
-              placeholder="e.g. Expats, Digital Nomads, Luxury Travelers" 
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+            <div className="space-y-3">
+              <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Market Demographic</Label>
+              <Input 
+                value={data.target_audience} 
+                onChange={(e) => setData(prev => ({ ...prev, target_audience: e.target.value }))} 
+                placeholder="e.g. Expats, Digital Nomads, Luxury Travelers" 
+                className="bg-transparent border-border/20 focus:border-primary/50 rounded-none h-12 font-label text-sm tracking-wide"
+              />
+            </div>
+            <div className="space-y-3">
+              <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Brand Narrative & Tone</Label>
+              <Input 
+                value={data.brand_voice} 
+                onChange={(e) => setData(prev => ({ ...prev, brand_voice: e.target.value }))} 
+                placeholder="e.g. Professional, Elegant, Exclusive" 
+                className="bg-transparent border-border/20 focus:border-primary/50 rounded-none h-12 font-label text-sm tracking-wide"
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label>Brand Voice & Tone</Label>
-            <Input 
-              value={data.brand_voice} 
-              onChange={(e) => setData(prev => ({ ...prev, brand_voice: e.target.value }))} 
-              placeholder="e.g. Professional, Elegant, Exclusive" 
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Additional Facts & Selling Points</Label>
+          <div className="space-y-3">
+            <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Proprietary Facts & Selling Points</Label>
             <Textarea 
               value={data.additional_facts} 
               onChange={(e) => setData(prev => ({ ...prev, additional_facts: e.target.value }))} 
               placeholder="e.g. VietStay provides personalized 24/7 concierge service for all bookings..."
-              rows={4} 
+              rows={6} 
+              className="bg-transparent border-border/20 focus:border-primary/50 rounded-none font-label text-sm leading-relaxed resize-none"
             />
           </div>
         </CardContent>

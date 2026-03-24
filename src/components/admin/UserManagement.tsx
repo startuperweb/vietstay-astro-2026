@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { MessageCircle, Mail, Loader2, Globe } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 
 interface UserProfile {
@@ -81,76 +82,83 @@ const UserManagement = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">User Management</h2>
+    <div className="space-y-10">
+      <div className="flex justify-between items-end">
+        <h2 className="font-headline text-2xl">User Management</h2>
+        <p className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">{users.length} REGISTERED MEMBERS</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Registered Users</CardTitle>
-          <CardDescription>View and contact registered users</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Language</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+      <div className="bg-card editorial-shadow overflow-hidden">
+        <div className="p-10 border-b border-border/5">
+          <h3 className="font-headline text-xl">Exclusive Member Directory</h3>
+          <p className="text-[10px] font-label uppercase tracking-[0.2em] text-muted-foreground/40 mt-1">Registry of active and inactive accounts</p>
+        </div>
+        <div className="p-0 overflow-x-auto">
+          <Table className="border-none">
+            <TableHeader className="bg-secondary/20">
+              <TableRow className="hover:bg-transparent border-border/5">
+                <TableHead className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 py-6 pl-10">Member</TableHead>
+                <TableHead className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 py-6">Preferred Language</TableHead>
+                <TableHead className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 py-6">Tier</TableHead>
+                <TableHead className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 py-6">Registry Date</TableHead>
+                <TableHead className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60 py-6 pr-10 text-right">Concierge Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.map((profile) => (
+                <TableRow key={profile.id} className="border-border/5 hover:bg-secondary/10 transition-colors group">
+                  <TableCell className="py-6 pl-10">
+                    <div className="font-headline text-lg group-hover:text-primary transition-colors">{profile.full_name || 'Anonymous'}</div>
+                    <div className="text-[10px] font-label tracking-widest text-muted-foreground/40 lowercase">{profile.email || 'no-email-provided'}</div>
+                  </TableCell>
+                  <TableCell className="py-6">
+                    <div className="flex items-center gap-2 text-[10px] font-label uppercase tracking-widest text-muted-foreground/80">
+                      <span className="material-symbols-outlined text-sm">translate</span>
+                      {profile.preferred_language || 'English'}
+                    </div>
+                  </TableCell>
+                  <TableCell className="py-6">
+                    <span className={cn(
+                      "text-[8px] font-label uppercase tracking-[0.2em] px-3 py-1 border",
+                      profile.role === 'admin' ? "border-primary text-primary" : "border-muted-foreground/20 text-muted-foreground/60"
+                    )}>
+                      {profile.role || 'Member'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-6 text-[10px] font-label text-muted-foreground/60">
+                    {format(new Date(profile.created_at), 'MM.dd.yyyy')}
+                  </TableCell>
+                  <TableCell className="py-6 pr-10 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                        <button 
+                            onClick={() => handleWhatsApp(profile.phone_number)}
+                            className="p-2 text-muted-foreground/30 hover:text-[#25D366] transition-colors"
+                            title="WhatsApp"
+                        >
+                            <span className="material-symbols-outlined">chat</span>
+                        </button>
+                        <button 
+                            onClick={() => handleZalo(profile.phone_number)}
+                            className="p-2 text-muted-foreground/30 hover:text-[#0068FF] transition-colors font-bold text-[10px]"
+                            title="Zalo"
+                        >
+                            Z
+                        </button>
+                        <button 
+                            onClick={() => handleEmail(profile.email)}
+                            className="p-2 text-muted-foreground/30 hover:text-primary transition-colors"
+                            title="Email"
+                        >
+                            <span className="material-symbols-outlined">mail</span>
+                        </button>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.map((profile) => (
-                  <TableRow key={profile.id}>
-                    <TableCell>
-                      <div className="font-medium">{profile.full_name || 'Anonymous'}</div>
-                      <div className="text-sm text-muted-foreground">{profile.email || 'No email'}</div>
-                    </TableCell>
-                    <TableCell>
-                      {profile.phone_number || <span className="text-muted-foreground text-sm">Not provided</span>}
-                    </TableCell>
-                    <TableCell>
-                      {profile.preferred_language ? (
-                        <div className="flex items-center gap-1 text-sm">
-                          <Globe className="w-3 h-3 text-muted-foreground" />
-                          {profile.preferred_language}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">English</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={profile.role === 'admin' ? "destructive" : "secondary"}>
-                        {profile.role || 'tenant'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {format(new Date(profile.created_at), 'MMM dd, yyyy')}
-                    </TableCell>
-                    <TableCell className="text-right space-x-2 whitespace-nowrap">
-                      <Button variant="outline" size="sm" onClick={() => handleWhatsApp(profile.phone_number)} className="border-green-500/50 text-green-600 hover:bg-green-50">
-                        <MessageCircle className="w-4 h-4 mr-1" />
-                        WA
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => handleZalo(profile.phone_number)} className="border-blue-500/50 text-blue-600 hover:bg-blue-50">
-                        Zalo
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => handleEmail(profile.email)}>
-                        <Mail className="w-4 h-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
     </div>
   );
 };

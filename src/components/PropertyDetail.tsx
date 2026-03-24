@@ -262,10 +262,12 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
     <div className="min-h-screen bg-background pt-20 md:pt-24">
       <div className="container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-6">
-          <Button variant="ghost" onClick={handleBackClick} className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
-            <ChevronLeft className="w-4 h-4 mr-2" />
-            {backButtonText}
-          </Button>
+          {fromSource !== 'dashboard' ? (
+            <Button variant="ghost" onClick={handleBackClick} className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10">
+              <ChevronLeft className="w-4 h-4 mr-2" />
+              {backButtonText}
+            </Button>
+          ) : <div />}
           {isAdmin && property && (
             <Button onClick={() => setShowEditPropertyModal(true)}>
               <Edit className="w-4 h-4 mr-2" />
@@ -292,10 +294,10 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="absolute top-3 right-3 z-10 text-white/80 hover:text-red-500"
+                      className="absolute top-4 right-4 z-10 bg-black/40 hover:bg-black/60 backdrop-blur-md rounded-full text-white border border-white/10 shadow-lg transition-all duration-300 hover:scale-110"
                       onClick={() => handleActionClick('favorite')}
                     >
-                      <Heart className={cn("w-6 h-6 transition-colors", isFavorited && "fill-red-500 text-red-500")} />
+                      <Heart className={cn("w-5 h-5 transition-all duration-300", isFavorited ? "fill-red-500 text-red-500 scale-110" : "text-white/90")} />
                     </Button>
 
                   </div>

@@ -23,9 +23,12 @@ const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
 
   const [isScrolled, setIsScrolled] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
+  const [isDashboard, setIsDashboard] = React.useState(false);
 
   React.useEffect(() => {
     setMounted(true);
+    setIsDashboard(window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/admin'));
+    
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
@@ -46,31 +49,35 @@ const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
         }`}
     >
       <div className="container mx-auto px-4 flex items-center justify-between">
-        <a href="/" className="flex items-center space-x-1 sm:space-x-2 group">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center">
-            {/* Simple Logo Icon - V Shape or similar */}
-            <svg width="32" height="32" viewBox="0 0 100 100" className="sm:w-10 sm:h-10 transition-all" fill="none" xmlns="http://www.w3.org/2000/svg">
-              {/* Outer V */}
-              <path d="M25 22 L50 78 L75 22"
-                stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
-                strokeWidth="4"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round" />
+        {!isDashboard ? (
+          <a href="/" className="flex items-center space-x-1 sm:space-x-2 group">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center">
+              {/* Simple Logo Icon - V Shape or similar */}
+              <svg width="32" height="32" viewBox="0 0 100 100" className="sm:w-10 sm:h-10 transition-all" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Outer V */}
+                <path d="M25 22 L50 78 L75 22"
+                  stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
+                  strokeWidth="4"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round" />
 
-              {/* Inner V */}
-              <path d="M37 22 L50 50 L63 22"
-                stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
-                strokeWidth="3"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round" />
-            </svg>
-          </div>
-          <span className={`text-xl sm:text-2xl font-serif font-bold tracking-wide transition-colors ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}>
-            VietStay
-          </span>
-        </a>
+                {/* Inner V */}
+                <path d="M37 22 L50 50 L63 22"
+                  stroke={mounted && theme === 'dark' ? "#D4AF37" : (isScrolled || !isHomePage ? "hsl(38 45% 35%)" : "#D4AF37")}
+                  strokeWidth="3"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round" />
+              </svg>
+            </div>
+            <span className={`text-xl sm:text-2xl font-serif font-bold tracking-wide transition-colors ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}>
+              VietStay
+            </span>
+          </a>
+        ) : (
+          <div className="w-10" /> // Spacer for dashboard
+        )}
 
         {/* Centered Agency Contact - Restored & Styled */}
         <div className="hidden lg:flex items-center space-x-6 absolute left-1/2 -translate-x-1/2">
@@ -103,6 +110,18 @@ const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
           ) : user ? (
             <div className="flex items-center space-x-3">
               <ThemeToggle isTransparentHeader={!isScrolled && isHomePage} />
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn(
+                  "relative h-10 w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
+                  (!isScrolled && isHomePage)
+                    ? "border-[#D4AF37]/50 bg-black/20 text-[#D4AF37] hover:bg-black/40 hover:text-[#D4AF37]"
+                    : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                )}
+              >
+                <span className="material-symbols-outlined text-xl">notifications</span>
+              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
