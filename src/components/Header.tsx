@@ -8,6 +8,7 @@ import { User, LogOut, Settings, Phone, MessageCircle, CreditCard } from 'lucide
 import { ThemeToggle } from './ThemeToggle';
 import { useTheme } from 'next-themes';
 import { AppProvider } from '@/components/SharedProvider';
+import { NotificationBell } from './NotificationBell';
 
 interface HeaderProps {
   isHomePage?: boolean;
@@ -110,18 +111,14 @@ const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
           ) : user ? (
             <div className="flex items-center space-x-3">
               <ThemeToggle isTransparentHeader={!isScrolled && isHomePage} />
-              <Button
-                variant="ghost"
-                size="icon"
+              <NotificationBell
                 className={cn(
                   "relative h-10 w-10 rounded-full p-0 flex items-center justify-center border transition-all hover:scale-110",
                   (!isScrolled && isHomePage)
                     ? "border-[#D4AF37]/50 bg-black/20 text-[#D4AF37] hover:bg-black/40 hover:text-[#D4AF37]"
                     : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
                 )}
-              >
-                <span className="material-symbols-outlined text-xl">notifications</span>
-              </Button>
+              />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button

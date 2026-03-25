@@ -12,6 +12,7 @@ import PropertyForm from '@/components/admin/PropertyForm';
 import InquiryManagement from '@/components/admin/InquiryManagement';
 import UserManagement from '@/components/admin/UserManagement';
 import AdminSEOSettings from '@/components/admin/AdminSEOSettings';
+import AdminPaymentManagement from '@/components/admin/AdminPaymentManagement';
 import { Checkbox } from "@/components/ui/checkbox";
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,12 @@ const AdminContent = () => {
     window.location.href = path;
   }, []);
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState('properties');
+  
+  // Read initial tab from URL
+  const searchParams = new URLSearchParams(window.location.search);
+  const initialTab = searchParams.get('tab') || 'properties';
+  
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [showPropertyForm, setShowPropertyForm] = useState(false);
   const [editingProperty, setEditingProperty] = useState<AdminProperty | null>(null);
   const [properties, setProperties] = useState<AdminProperty[]>([]);
@@ -223,6 +229,12 @@ const AdminContent = () => {
             Users
           </TabsTrigger>
           <TabsTrigger 
+            value="payments" 
+            className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto"
+          >
+            Payments
+          </TabsTrigger>
+          <TabsTrigger 
             value="seo-settings" 
             className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto"
           >
@@ -312,6 +324,10 @@ const AdminContent = () => {
 
         <TabsContent value="users" className="mt-0 border-none outline-none">
           <UserManagement />
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-0 border-none outline-none">
+          <AdminPaymentManagement />
         </TabsContent>
 
         <TabsContent value="seo-settings" className="mt-0 border-none outline-none">

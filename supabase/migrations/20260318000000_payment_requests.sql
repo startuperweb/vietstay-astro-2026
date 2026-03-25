@@ -24,26 +24,32 @@ CREATE TRIGGER handle_updated_at BEFORE UPDATE ON public.payment_requests
 ALTER TABLE public.payment_requests ENABLE ROW LEVEL SECURITY;
 
 -- Policies
+DROP POLICY IF EXISTS "Users can view their own payment requests" ON public.payment_requests;
 CREATE POLICY "Users can view their own payment requests" 
     ON public.payment_requests FOR SELECT 
     USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own payment requests (upload receipt)" ON public.payment_requests;
 CREATE POLICY "Users can update their own payment requests (upload receipt)" 
     ON public.payment_requests FOR UPDATE
     USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Admins can view all payment requests" ON public.payment_requests;
 CREATE POLICY "Admins can view all payment requests" 
     ON public.payment_requests FOR SELECT 
     USING (EXISTS (SELECT 1 FROM profiles WHERE user_id = auth.uid() AND role = 'admin'));
 
+DROP POLICY IF EXISTS "Admins can insert payment requests" ON public.payment_requests;
 CREATE POLICY "Admins can insert payment requests" 
     ON public.payment_requests FOR INSERT 
     WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE user_id = auth.uid() AND role = 'admin'));
 
+DROP POLICY IF EXISTS "Admins can update all payment requests" ON public.payment_requests;
 CREATE POLICY "Admins can update all payment requests" 
     ON public.payment_requests FOR UPDATE
     USING (EXISTS (SELECT 1 FROM profiles WHERE user_id = auth.uid() AND role = 'admin'));
     
+DROP POLICY IF EXISTS "Admins can delete payment requests" ON public.payment_requests;
 CREATE POLICY "Admins can delete payment requests" 
     ON public.payment_requests FOR DELETE
     USING (EXISTS (SELECT 1 FROM profiles WHERE user_id = auth.uid() AND role = 'admin'));
@@ -54,10 +60,13 @@ VALUES ('receipts', 'receipts', true)
 ON CONFLICT (id) DO NOTHING;
 
 -- RLS for storage.objects in 'receipts' bucket
+DROP POLICY IF EXISTS "Authenticated users can upload receipts" ON storage.objects;
 CREATE POLICY "Authenticated users can upload receipts"
   ON storage.objects FOR INSERT
   WITH CHECK (bucket_id = 'receipts' AND auth.role() = 'authenticated');
 
+DROP POLICY IF EXISTS "Anyone can view receipts" ON storage.objects;
 CREATE POLICY "Anyone can view receipts"
   ON storage.objects FOR SELECT
   USING (bucket_id = 'receipts');
+

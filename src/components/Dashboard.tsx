@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Home, MessageSquare, Calendar, Upload, Heart, FileText, User, Mail, Phone, MapPin, Loader2, CheckCircle, Clock, AlertCircle, CreditCard, LayoutGrid, List } from 'lucide-react';
@@ -316,6 +317,7 @@ const DashboardContent = () => {
   };
 
   const formatAddress = (prop: any) => {
+    if (!prop) return 'Address Unknown';
     const parts = [];
     if (prop.ward) parts.push(prop.ward);
     if (prop.area) parts.push(prop.area);
@@ -558,13 +560,10 @@ const DashboardContent = () => {
           {/* My Inquiries Section */}
           <section id="inquiries">
             <div className="flex justify-between items-end mb-8">
-              <h3 className="font-headline text-2xl text-concierge-heading">My Inquiries</h3>
-              <button 
-                onClick={() => setShowAllInquiries(!showAllInquiries)}
-                className="text-primary font-label text-[10px] uppercase tracking-widest flex items-center gap-2 hover:translate-x-1 transition-transform font-bold"
-              >
-                {showAllInquiries ? 'Show Less' : `View History (${inquiries.length})`} <span className="material-symbols-outlined text-sm font-bold">{showAllInquiries ? 'expand_less' : 'arrow_forward'}</span>
-              </button>
+              <div>
+                <h3 className="font-headline text-2xl text-concierge-heading">My Trips & Requests</h3>
+                <p className="text-muted-foreground text-sm mt-1">Manage your bookings, viewings, and payments.</p>
+              </div>
             </div>
             
             {inquiriesLoading ? (
@@ -574,117 +573,226 @@ const DashboardContent = () => {
                 Professional requests for residency will appear here.
               </div>
             ) : (
-              <div className="space-y-8">
-                {(showAllInquiries ? inquiries : inquiries.slice(0, 2)).map((inquiry) => {
-                  const details = getInquiryDetails(inquiry);
-                  const isExpanded = expandedInquiries[inquiry.id];
+              <Tabs defaultValue="action_required" className="w-full">
+                <TabsList className="bg-transparent border-b border-border/10 w-full justify-start rounded-none p-0 h-auto mb-8 gap-10 overflow-x-auto pt-4 overflow-y-visible">
+                  <TabsTrigger 
+                    value="action_required" 
+                    className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
+                  >
+                    Action Required
+                    {inquiries.filter(i => i.status === 'contacted').length > 0 && (
+                      <span className="absolute -top-1 -right-2 bg-red-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full z-10 shadow-sm border border-background">
+                        {inquiries.filter(i => i.status === 'contacted').length}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="pending" 
+                    className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
+                  >
+                    Pending Review
+                    {inquiries.filter(i => i.status === 'new').length > 0 && (
+                      <span className="absolute -top-1 -right-2 bg-blue-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full z-10 shadow-sm border border-background">
+                        {inquiries.filter(i => i.status === 'new').length}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="confirmed" 
+                    className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
+                  >
+                    Confirmed & Active
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="history" 
+                    className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto"
+                  >
+                    History
+                  </TabsTrigger>
+                </TabsList>
+
+                {['action_required', 'pending', 'confirmed', 'history'].map((tabValue) => {
+                  const filteredInquiries = inquiries.filter(i => {
+                    if (tabValue === 'action_required') return i.status === 'contacted';
+                    if (tabValue === 'pending') return i.status === 'new';
+                    if (tabValue === 'confirmed') return i.status === 'rented' || i.status === 'interested';
+                    return i.status === 'declined' || i.status === 'viewed'; // history
+                  });
+
                   return (
-                    <div 
-                      key={inquiry.id} 
-                      className="bg-card border border-border/15 rounded-sm flex flex-col hover:bg-secondary/5 transition-all editorial-shadow group cursor-pointer shadow-md overflow-hidden"
-                      onClick={() => window.open(`/property/${(inquiry.property as any).id || (inquiry as any).property_id}?from=dashboard`, '_blank')}
-                    >
-                      {/* Section Header Bar */}
-                      <div className={cn(
-                        "w-full py-2 px-8 text-[10px] font-label uppercase tracking-[0.3rem] font-black flex items-center justify-between border-b border-border/10",
-                        details.isViewing ? "bg-blue-600/10 text-blue-500" : "bg-primary/10 text-primary"
-                      )}>
-                        <div className="flex items-center gap-3">
-                          <span className="material-symbols-outlined text-sm">{details.isViewing ? 'visibility' : 'calendar_today'}</span>
-                          {details.type}
-                        </div>
-                        <div className="flex items-center gap-2 opacity-60">
-                          <span className="material-symbols-outlined text-[10px]">fingerprint</span>
-                          REF: {inquiry.id.split('-')[0].toUpperCase()}
-                        </div>
-                      </div>
-
-                      <div className="p-8 flex flex-col md:flex-row gap-8">
-                        <div className="w-full md:w-56 shrink-0 space-y-4">
-                          <div className="h-40 rounded-sm overflow-hidden shadow-lg relative">
-                            <img 
-                              src={`https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80`}
-                              className="w-full h-full object-cover grayscale transition-all duration-700 group-hover:grayscale-0"
-                              alt="Property" 
-                            />
+                    <TabsContent key={tabValue} value={tabValue} className="mt-0 border-none outline-none">
+                      <div className="space-y-8">
+                        {filteredInquiries.length === 0 ? (
+                          <div className="text-center py-20 bg-card editorial-shadow border border-dashed border-border/20 rounded-md">
+                            <span className="material-symbols-outlined text-muted-foreground/20 text-6xl mb-4">inventory_2</span>
+                            <h3 className="font-headline text-xl mb-2">No items here</h3>
+                            <p className="text-muted-foreground text-sm">
+                              {tabValue === 'action_required' && "You're all caught up! No actions needed."}
+                              {tabValue === 'pending' && "You have no requests awaiting agency review."}
+                              {tabValue === 'confirmed' && "Your confirmed properties will appear here."}
+                              {tabValue === 'history' && "Your past viewings and trips will be saved here."}
+                            </p>
                           </div>
-                          {(details.date || details.time) && (
-                            <div className="bg-secondary/20 p-4 border-l-2 border-primary/40">
-                              <p className="text-[9px] font-label uppercase tracking-widest text-concierge-metadata font-bold mb-1">Schedule Info</p>
-                              <p className="text-sm font-label text-concierge-heading font-black leading-tight">
-                                {details.date}
-                                {details.time && <span className="block text-[11px] text-primary/80 mt-1 uppercase tracking-wider">{details.time}</span>}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 space-y-6">
-                          <div className="flex justify-between items-start">
-                            <div className="max-w-[70%]">
-                              <h4 className="font-headline text-xl mb-2 group-hover:text-primary transition-colors text-concierge-heading leading-tight">{inquiry.property.title}</h4>
-                              <div className="flex items-center gap-2 opacity-80 mb-3">
-                                <span className="material-symbols-outlined text-sm text-primary">location_on</span>
-                                <p className="text-[10px] font-label uppercase tracking-widest text-concierge-nav font-bold">{formatAddress(inquiry.property)}</p>
-                              </div>
-                            </div>
-                            <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-4 py-1.5 uppercase font-bold", getStatusColor(inquiry.status))}>
-                              {inquiry.status || 'Received'}
-                            </Badge>
-                          </div>
-                          
-                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 py-6 border-y border-border/10">
-                            <div className="col-span-1">
-                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Monthly Rent</p>
-                              <p className="text-sm font-label font-bold text-primary">
-                                ₫{inquiry.property.monthly_rent_vnd.toLocaleString()}
-                              </p>
-                            </div>
-                            <div className="col-span-1 border-l border-border/10 pl-4">
-                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Available From</p>
-                              <p className="text-sm font-label text-concierge-heading font-bold">
-                                {details.date || 'TBD'}
-                              </p>
-                            </div>
-                            <div className="col-span-1 border-l border-border/10 pl-4">
-                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Status</p>
-                              <p className={cn(
-                                "text-sm font-label font-black uppercase tracking-tighter",
-                                details.isConfirmed ? "text-green-600" : "text-amber-600"
-                              )}>
-                                {details.displayStatus}
-                              </p>
-                            </div>
-                            <div className="col-span-1 border-l border-border/10 pl-4">
-                              <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Submitted</p>
-                              <p className="text-[11px] font-label text-concierge-nav opacity-70">
-                                {new Date(inquiry.created_at).toLocaleDateString()}
-                              </p>
-                            </div>
-                          </div>
-
-                          {inquiry.message && (
-                            <div className="space-y-3">
-                              <button 
-                                onClick={(e) => toggleInquiryExpand(inquiry.id, e)}
-                                className="flex items-center gap-2 text-primary font-label text-[8px] uppercase tracking-widest font-black hover:opacity-70 transition-opacity"
+                        ) : (
+                          filteredInquiries.map((inquiry) => {
+                            const details = getInquiryDetails(inquiry);
+                            const isExpanded = expandedInquiries[inquiry.id];
+                            return (
+                              <div 
+                                key={inquiry.id} 
+                                className={cn(
+                                  "bg-card border border-border/15 rounded-sm flex flex-col hover:bg-secondary/5 transition-all editorial-shadow group cursor-pointer shadow-md overflow-hidden"
+                                )}
+                                onClick={() => inquiry.property && window.open(`/property/${(inquiry.property as any).id || (inquiry as any).property_id}?from=dashboard`, '_blank')}
                               >
-                                {isExpanded ? 'Hide Request Message' : 'View Request Message'} 
-                                <span className={cn("material-symbols-outlined text-[14px] transition-transform", isExpanded && "rotate-180")}>expand_more</span>
-                              </button>
-                              
-                              {isExpanded && (
-                                <div className="bg-background/50 p-6 border-l-2 border-primary/20 italic text-xs text-foreground/70 leading-relaxed animate-in fade-in slide-in-from-top-2 duration-300">
-                                  "{inquiry.message}"
+                                {/* Section Header Bar */}
+                                <div className={cn(
+                                  "w-full py-2 px-8 text-[10px] font-label uppercase tracking-[0.3rem] font-black flex items-center justify-between border-b border-border/10",
+                                  details.isViewing ? "bg-blue-600/10 text-blue-500" : "bg-primary/10 text-primary"
+                                )}>
+                                  <div className="flex items-center gap-3">
+                                    <span className="material-symbols-outlined text-sm">
+                                      {details.isViewing ? 'visibility' : 'calendar_today'}
+                                    </span>
+                                    {details.type}
+                                  </div>
+                                  <div className="flex items-center gap-2 opacity-60">
+                                    <span className="material-symbols-outlined text-[10px]">fingerprint</span>
+                                    REF: {inquiry.id.split('-')[0].toUpperCase()}
+                                  </div>
                                 </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
+
+                                <div className="p-8 flex flex-col md:flex-row gap-8">
+                                  <div className="w-full md:w-56 shrink-0 space-y-4">
+                                    <div className="h-40 rounded-sm overflow-hidden shadow-lg relative bg-secondary">
+                                      <img 
+                                        src={`https://source.unsplash.com/400x300/?interior,apartment&sig=${inquiry.id}`}
+                                        className="w-full h-full object-cover grayscale transition-all duration-700 group-hover:grayscale-0"
+                                        alt="Property" 
+                                        onError={(e) => {
+                                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80';
+                                        }}
+                                      />
+                                    </div>
+                                    {(details.date || details.time) && (
+                                      <div className="bg-secondary/20 p-4 border-l-2 border-primary/40">
+                                        <p className="text-[9px] font-label uppercase tracking-widest text-concierge-metadata font-bold mb-1">Schedule Info</p>
+                                        <p className="text-sm font-label text-concierge-heading font-black leading-tight">
+                                          {details.date}
+                                          {details.time && <span className="block text-[11px] text-primary/80 mt-1 uppercase tracking-wider">{details.time}</span>}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="flex-1 space-y-6">
+                                    <div className="flex justify-between items-start">
+                                      <div className="max-w-[70%]">
+                                        <h4 className="font-headline text-xl mb-2 group-hover:text-primary transition-colors text-concierge-heading leading-tight">{inquiry.property?.title || 'Property Unavailable'}</h4>
+                                        <div className="flex items-center gap-2 opacity-80 mb-3">
+                                          <span className="material-symbols-outlined text-sm text-primary">location_on</span>
+                                          <p className="text-[10px] font-label uppercase tracking-widest text-concierge-nav font-bold">{formatAddress(inquiry.property)}</p>
+                                        </div>
+                                      </div>
+                                      <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-4 py-1.5 uppercase font-bold", getStatusColor(inquiry.status))}>
+                                        {inquiry.status || 'Received'}
+                                      </Badge>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 py-6 border-y border-border/10">
+                                      <div className="col-span-1">
+                                        <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Monthly Rent</p>
+                                        <p className="text-sm font-label font-bold text-primary">
+                                          {inquiry.property ? `₫${inquiry.property.monthly_rent_vnd.toLocaleString()}` : 'N/A'}
+                                        </p>
+                                      </div>
+                                      <div className="col-span-1 border-l border-border/10 pl-4">
+                                        <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Available From</p>
+                                        <p className="text-sm font-label text-concierge-heading font-bold">
+                                          {details.date || 'TBD'}
+                                        </p>
+                                      </div>
+                                      <div className="col-span-1 border-l border-border/10 pl-4">
+                                        <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Admin Status</p>
+                                        <p className={cn(
+                                          "text-[10px] font-label font-black uppercase tracking-widest",
+                                          tabValue === 'pending' ? "text-blue-500" :
+                                          tabValue === 'action_required' ? "text-red-600" :
+                                          tabValue === 'confirmed' ? "text-green-600" :
+                                          "text-gray-500"
+                                        )}>
+                                          {tabValue === 'pending' ? 'Awaiting Review' : 
+                                           tabValue === 'action_required' ? 'Payment Required' : 
+                                           tabValue === 'confirmed' ? 'Verified' : 'Closed'}
+                                        </p>
+                                      </div>
+                                      <div className="col-span-1 border-l border-border/10 pl-4">
+                                        <p className="text-[8px] font-label uppercase tracking-widest text-concierge-metadata font-black mb-1">Submitted</p>
+                                        <p className="text-[11px] font-label text-concierge-nav opacity-70">
+                                          {new Date(inquiry.created_at).toLocaleDateString()}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    {/* Action Buttons if Action Required */}
+                                    {tabValue === 'action_required' && (
+                                      <div className="pt-4 flex gap-4">
+                                        <Button 
+                                          onClick={(e) => { e.stopPropagation(); navigate('/payments'); }}
+                                          className="flex-1 bg-red-600 hover:bg-red-700 text-white font-label font-black uppercase text-[10px] tracking-widest h-12 shadow-xl"
+                                        >
+                                          Upload Payment Receipt
+                                        </Button>
+                                        <Button 
+                                          variant="outline"
+                                          onClick={(e) => { e.stopPropagation(); window.open('https://wa.me/1234567890', '_blank'); }}
+                                          className="flex-none font-label font-black uppercase text-[10px] tracking-widest h-12"
+                                        >
+                                          Contact Support
+                                        </Button>
+                                      </div>
+                                    )}
+
+                                    {/* Contact Agency Button for Confirmed */}
+                                    {tabValue === 'confirmed' && (
+                                       <div className="pt-4 flex gap-4">
+                                          <Button 
+                                            variant="outline"
+                                            onClick={(e) => { e.stopPropagation(); window.open('https://wa.me/1234567890', '_blank'); }}
+                                            className="w-full bg-green-50/50 hover:bg-green-100 border-green-200 text-green-800 font-label font-black uppercase text-[10px] tracking-widest h-12"
+                                          >
+                                            <span className="material-symbols-outlined text-[14px] mr-2">chat</span> Need Help? Contact Support
+                                          </Button>
+                                       </div>
+                                    )}
+
+                                    {inquiry.message && (
+                                      <div className="space-y-3 pt-6">
+                                        <button 
+                                          onClick={(e) => toggleInquiryExpand(inquiry.id, e)}
+                                          className="flex items-center gap-2 text-primary font-label text-[8px] uppercase tracking-widest font-black hover:opacity-70 transition-opacity"
+                                        >
+                                          {isExpanded ? 'Hide Request Message' : 'View Request Message'} 
+                                          <span className={cn("material-symbols-outlined text-[14px] transition-transform", isExpanded && "rotate-180")}>expand_more</span>
+                                        </button>
+                                        
+                                        {isExpanded && (
+                                          <div className="bg-background/50 p-6 border-l-2 border-primary/20 italic text-xs text-foreground/70 leading-relaxed animate-in fade-in slide-in-from-top-2 duration-300">
+                                            "{inquiry.message.replace('[BOOKING REQUEST]', '').replace('[VIEWING REQUEST]', '').trim()}"
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
                       </div>
-                    </div>
+                    </TabsContent>
                   );
                 })}
-              </div>
+              </Tabs>
             )}
           </section>
         </div>

@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2, ChevronLeft } from 'lucide-react';
+import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2, ChevronLeft, Copy, Check, Download } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
@@ -31,8 +31,17 @@ const PaymentsPortalContent: React.FC = () => {
   const [fetching, setFetching] = useState(true);
   const [activePayment, setActivePayment] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'stripe' | 'vietqr' | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const { toast } = useToast();
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, field: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    toast({ title: "Copied", description: `${field} copied to clipboard.` });
+    setTimeout(() => setCopiedField(null), 2000);
+  };
 
   useEffect(() => {
     if (user && !loading) {
@@ -74,19 +83,25 @@ const PaymentsPortalContent: React.FC = () => {
     // TODO: Call edge function to create Stripe Checkout Session
   };
 
-  const handleVietQRUpload = async (paymentId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (file) {
+      setSelectedFile(file);
+    }
+  };
+
+  const handleConfirmPayment = async (paymentId: string) => {
+    if (!selectedFile) return;
 
     try {
       setUploadingReceipt(true);
-      const fileExt = file.name.split('.').pop();
+      const fileExt = selectedFile.name.split('.').pop();
       const fileName = `${paymentId}_${Date.now()}.${fileExt}`;
       const filePath = `${user?.id}/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('receipts')
-        .upload(filePath, file);
+        .upload(filePath, selectedFile);
 
       if (uploadError) throw uploadError;
 
@@ -99,22 +114,23 @@ const PaymentsPortalContent: React.FC = () => {
         .update({
           payment_method: 'vietqr',
           receipt_url: publicUrlData.publicUrl,
-          status: 'verified' // Normally this would be 'pending_verification' but for simplicity we verify
+          status: 'pending_verification'
         })
         .eq('id', paymentId);
 
       if (updateError) throw updateError;
 
-      toast({ title: "Receipt Uploaded", description: "Your payment receipt has been submitted successfully." });
+      toast({ title: "Receipt Submitted", description: "Your receipt has been sent for verification. We will notify you once confirmed." });
       
       // Reset state and refresh
+      setSelectedFile(null);
       setPaymentMethod(null);
       setActivePayment(null);
       fetchPayments();
 
-    } catch (error) {
-      console.error('Error uploading receipt:', error);
-      toast({ title: "Upload Failed", description: "Could not upload receipt file.", variant: "destructive" });
+    } catch (error: any) {
+      console.error('Error submitting payment:', error);
+      toast({ title: "Submission Failed", description: error.message || "Could not submit your receipt.", variant: "destructive" });
     } finally {
       setUploadingReceipt(false);
     }
@@ -175,6 +191,8 @@ const PaymentsPortalContent: React.FC = () => {
               <div>
                 {payment.status === 'pending' ? (
                   <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200 uppercase tracking-wider text-xs px-3 py-1">Awaiting Payment</Badge>
+                ) : payment.status === 'pending_verification' ? (
+                  <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200 uppercase tracking-wider text-xs px-3 py-1">Verifying Receipt</Badge>
                 ) : (
                   <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200 uppercase tracking-wider text-xs px-3 py-1 flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> Paid
@@ -211,11 +229,11 @@ const PaymentsPortalContent: React.FC = () => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Stripe Option */}
                         <div 
-                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${paymentMethod === 'stripe' ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'}`}
-                          onClick={() => setPaymentMethod('stripe')}
+                          className="p-4 rounded-xl border-2 border-muted opacity-60 cursor-not-allowed bg-muted/5 relative group"
                         >
+                          <Badge className="absolute -top-2 -right-2 bg-yellow-500 text-black font-bold text-[10px] uppercase tracking-tighter shadow-sm z-20">Coming Soon</Badge>
                           <div className="flex items-center gap-3 mb-2">
-                            <ExternalLink className={`w-5 h-5 ${paymentMethod === 'stripe' ? 'text-primary' : 'text-muted-foreground'}`} />
+                            <ExternalLink className="w-5 h-5 text-muted-foreground" />
                             <h5 className="font-bold">International Card (Stripe)</h5>
                           </div>
                           <p className="text-sm text-muted-foreground mb-4">Pay securely with any foreign Visa, Mastercard, or Amex.</p>
@@ -248,31 +266,104 @@ const PaymentsPortalContent: React.FC = () => {
 
                       {paymentMethod === 'vietqr' && (
                          <div className="mt-4 p-6 border rounded-lg bg-card flex flex-col items-center text-center space-y-6">
-                           <div className="bg-white p-8 rounded-2xl shadow-inner border border-primary/10">
-                             <div className="relative group">
-                               <img 
-                                 src={`https://img.vietqr.io/image/970405-66666666666-compact2.jpg?amount=${payment.amount_vnd}&addInfo=VietStay%20Fee%20${payment.id.substring(0,6)}`} 
-                                 alt="VietQR Code" 
-                                 className="w-72 h-72 object-contain mx-auto transition-transform group-hover:scale-105"
-                                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                               />
-                             </div>
-                             <div className="mt-4 text-sm font-semibold text-primary uppercase tracking-widest">Scan with Momo or Bank App</div>
-                             <div className="mt-1 text-xs text-muted-foreground">VietQR Integration Ready</div>
-                           </div>
-                           
-                           <div className="w-full max-w-sm space-y-2">
-                             <Label>Upload Payment Receipt</Label>
-                             <div className="flex gap-2 items-center">
-                               <Input 
-                                 type="file" 
-                                 accept="image/*,.pdf" 
-                                 onChange={(e) => handleVietQRUpload(payment.id, e)} 
-                                 disabled={uploadingReceipt}
-                               />
-                             </div>
-                             {uploadingReceipt && <p className="text-xs text-primary flex items-center justify-center gap-1 mt-2"><Loader2 className="w-3 h-3 animate-spin"/> Uploading...</p>}
-                           </div>
+                            <div className="bg-white p-8 rounded-2xl shadow-inner border border-primary/10 relative group">
+                              <div className="relative">
+                                <img 
+                                  src={`https://img.vietqr.io/image/970405-66666666666-compact2.jpg?amount=${payment.amount_vnd}&addInfo=VietStay%20Fee%20${payment.id.substring(0,6)}`} 
+                                  alt="VietQR Code" 
+                                  className="w-72 h-72 object-contain mx-auto transition-transform group-hover:scale-105"
+                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                />
+                                <a 
+                                  href={`https://img.vietqr.io/image/970405-66666666666-compact2.jpg?amount=${payment.amount_vnd}&addInfo=VietStay%20Fee%20${payment.id.substring(0,6)}`} 
+                                  download={`VietStay_QR_${payment.id.substring(0,6)}.jpg`}
+                                  target="_blank"
+                                  className="absolute bottom-0 right-0 bg-primary p-2 rounded-full text-white shadow-lg hover:scale-110 transition-all"
+                                  title="Download QR"
+                                >
+                                  <Download className="w-4 h-4" />
+                                </a>
+                              </div>
+                              <div className="mt-4 text-sm font-semibold text-primary uppercase tracking-widest">Scan with Momo or Bank App</div>
+                              <div className="mt-1 text-xs text-muted-foreground">VietQR Integration Ready</div>
+                            </div>
+
+                            {/* Copyable Details Section */}
+                            <div className="w-full max-w-sm grid gap-3 text-left">
+                              <div className="bg-muted/30 p-4 rounded-lg space-y-3">
+                                <div className="flex justify-between items-center group/item" onClick={() => copyToClipboard('Nam A Bank', 'Bank Name')}>
+                                  <div className="space-y-0.5">
+                                    <p className="text-[10px] uppercase tracking-tighter text-muted-foreground font-bold">Bank Name</p>
+                                    <p className="text-sm font-bold">Nam A Bank</p>
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover/item:opacity-100">
+                                    {copiedField === 'Bank Name' ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                                  </Button>
+                                </div>
+                                <div className="flex justify-between items-center group/item" onClick={() => copyToClipboard('66666666666', 'Account Number')}>
+                                  <div className="space-y-0.5">
+                                    <p className="text-[10px] uppercase tracking-tighter text-muted-foreground font-bold">Account Number</p>
+                                    <p className="text-sm font-bold tracking-widest">66666666666</p>
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover/item:opacity-100">
+                                    {copiedField === 'Account Number' ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                                  </Button>
+                                </div>
+                                <div className="flex justify-between items-center group/item" onClick={() => copyToClipboard('VIETSTAY', 'Account Holder')}>
+                                  <div className="space-y-0.5">
+                                    <p className="text-[10px] uppercase tracking-tighter text-muted-foreground font-bold">Account Holder</p>
+                                    <p className="text-sm font-bold">VIETSTAY</p>
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover/item:opacity-100">
+                                    {copiedField === 'Account Holder' ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                                  </Button>
+                                </div>
+                                <div className="flex justify-between items-center group/item" onClick={() => copyToClipboard(`VietStay Fee ${payment.id.substring(0,6)}`, 'Transfer Content')}>
+                                  <div className="space-y-0.5">
+                                    <p className="text-[10px] uppercase tracking-tighter text-muted-foreground font-bold">Transfer Content</p>
+                                    <p className="text-sm font-bold text-primary">VietStay Fee {payment.id.substring(0,6)}</p>
+                                  </div>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover/item:opacity-100">
+                                    {copiedField === 'Transfer Content' ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                                                      <div className="w-full max-w-sm space-y-4">
+                              <div className="space-y-2">
+                                <Label>Upload Payment Receipt</Label>
+                                <div className="flex gap-2 items-center">
+                                  <Input 
+                                    type="file" 
+                                    accept="image/*,.pdf" 
+                                    onChange={(e) => handleFileSelect(e)} 
+                                    disabled={uploadingReceipt}
+                                  />
+                                </div>
+                              </div>
+                              
+                              {selectedFile && (
+                                <div className="p-4 border border-dashed border-primary/20 rounded-lg bg-primary/5 animate-in fade-in zoom-in-95 duration-300">
+                                  <div className="flex items-center justify-between mb-3 text-left">
+                                    <div className="flex items-center gap-2 text-xs">
+                                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                                      <span className="font-semibold truncate max-w-[200px]">{selectedFile.name}</span>
+                                    </div>
+                                    <span className="text-[9px] text-muted-foreground">READY</span>
+                                  </div>
+                                  <Button 
+                                    onClick={() => handleConfirmPayment(payment.id)} 
+                                    disabled={uploadingReceipt}
+                                    className="w-full bg-green-600 hover:bg-green-700 text-white font-bold"
+                                  >
+                                    {uploadingReceipt ? <Loader2 className="w-4 h-4 animate-spin mr-2"/> : <UploadCloud className="w-4 h-4 mr-2" />}
+                                    Confirm & Submit Receipt
+                                  </Button>
+                                </div>
+                              )}
+                              
+                              {uploadingReceipt && !selectedFile && <p className="text-xs text-primary flex items-center justify-center gap-1 mt-2"><Loader2 className="w-3 h-3 animate-spin"/> Uploading...</p>}
+                            </div>
                          </div>
                       )}
                       
