@@ -27,7 +27,7 @@ BEGIN
                 'New Payment Submitted',
                 'A new receipt has been uploaded for verification. Reference: ' || NEW.id,
                 'payment_submitted',
-                '/admin?tab=users' -- For now we use /admin, but logic in Admin.tsx will handle ?tab=payments
+                '/admin?tab=payments&requestId=' || NEW.id
             );
         END LOOP;
     END IF;

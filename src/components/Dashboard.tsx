@@ -239,7 +239,7 @@ const DashboardContent = () => {
       case 'viewed':
         return <CheckCircle className="w-4 h-4 text-green-600" />;
       case 'interested':
-        return <CheckCircle className="w-4 h-4 text-green-600" />;
+        return <CheckCircle className="w-4 h-4 text-emerald-600" />;
       case 'declined':
         return <AlertCircle className="w-4 h-4 text-red-600" />;
       case 'rented':
@@ -255,7 +255,7 @@ const DashboardContent = () => {
       case 'new': return 'bg-blue-100 text-blue-800';
       case 'contacted': return 'bg-yellow-100 text-yellow-800';
       case 'viewed': return 'bg-green-100 text-green-800';
-      case 'interested': return 'bg-green-100 text-green-800';
+      case 'interested': return 'bg-emerald-100 text-emerald-800 font-bold';
       case 'declined': return 'bg-red-100 text-red-800';
       case 'rented': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
@@ -694,7 +694,7 @@ const DashboardContent = () => {
                                         </div>
                                       </div>
                                       <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-4 py-1.5 uppercase font-bold", getStatusColor(inquiry.status))}>
-                                        {inquiry.status || 'Received'}
+                                        {inquiry.status === 'interested' ? 'Booked' : (inquiry.status || 'Received')}
                                       </Badge>
                                     </div>
                                     

@@ -80,8 +80,14 @@ const HeaderContent: React.FC<HeaderProps> = ({ isHomePage = false }) => {
           <div className="w-10" /> // Spacer for dashboard
         )}
 
-        {/* Centered Agency Contact - Restored & Styled */}
         <div className="hidden lg:flex items-center space-x-6 absolute left-1/2 -translate-x-1/2">
+          <a
+            href="/contact"
+            className={`flex items-center gap-2 transition-colors hover:text-[#D4AF37] ${(isScrolled || !isHomePage) ? 'text-foreground' : 'text-white'}`}
+          >
+            <span className="font-label uppercase tracking-widest text-[10px] font-bold">Inquiry</span>
+          </a>
+          <div className={`h-6 w-[1px] ${(isScrolled || !isHomePage) ? 'bg-border' : 'bg-white/20'}`}></div>
           <a
             href="https://wa.me/84777803109"
             target="_blank"

@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, addMonths, differenceInMonths } from 'date-fns';
 import {
   Search, MapPin, X, CalendarIcon, Users, Plus, Minus, Wifi, Car, Utensils,
   Tv, Dumbbell, Waves, Wind as AirConditioning, Building2 as Elevator, Sun,
@@ -145,7 +145,18 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
     onSearch(clearedFilters);
   };
 
-  const handleSearch = () => onSearch(filters);
+  const handleSearch = () => {
+    const searchFilters = { ...filters };
+    
+    // Automatically calculate the required minimum rental period based on user's dates
+    if (filters.checkIn && filters.checkOut) {
+      const diffMonths = differenceInMonths(filters.checkOut, filters.checkIn);
+      // Ensure at least 1 month if they picked dates
+      searchFilters.min_rental_period = Math.max(1, diffMonths).toString();
+    }
+    
+    onSearch(searchFilters);
+  };
 
   let availableWards: string[] = [];
   if (filters.city === 'Da Nang') {
@@ -209,7 +220,18 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
                   <Calendar
                     mode="single"
                     selected={filters.checkIn || undefined}
-                    onSelect={(date) => handleInputChange('checkIn', date || null)}
+                    onSelect={(date) => {
+                      if (date) {
+                        const minCheckOut = addMonths(date, 1);
+                        setFilters(prev => ({
+                          ...prev,
+                          checkIn: date,
+                          checkOut: prev.checkOut && prev.checkOut >= minCheckOut ? prev.checkOut : minCheckOut
+                        }));
+                      } else {
+                        handleInputChange('checkIn', null);
+                      }
+                    }}
                     disabled={(date) => date < startOfToday()}
                     initialFocus
                     className="bg-popover text-popover-foreground"
@@ -230,7 +252,8 @@ const PropertySearch: React.FC<PropertySearchProps> = ({ onSearch, isLoading, in
                     mode="single"
                     selected={filters.checkOut || undefined}
                     onSelect={(date) => handleInputChange('checkOut', date || null)}
-                    disabled={(date) => date < (filters.checkIn || startOfToday())}
+                    defaultMonth={filters.checkIn ? addMonths(filters.checkIn, 1) : addMonths(startOfToday(), 1)}
+                    disabled={(date) => date < addMonths(filters.checkIn || startOfToday(), 1)}
                     initialFocus
                     className="bg-popover text-popover-foreground"
                   />

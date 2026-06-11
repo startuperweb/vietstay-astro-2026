@@ -14,6 +14,8 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Tables } from '@/integrations/supabase/types';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
+import { useStore } from '@nanostores/react';
+import { $favoriteIds } from '@/store/favoritesStore';
 
 const toUiFilters = (ai: any): Partial<SearchFilters> => {
   const p = ai || {};
@@ -109,6 +111,7 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
   const [mapState, setMapState] = useState<{ center: [number, number], zoom: number } | null>(null);
   const [totalResults, setTotalResults] = useState<number | null>(null);
   const [aiReasoning, setAiReasoning] = useState<{ perfect_match_count: number; summary: string } | null>(null);
+  const favoriteIds = useStore($favoriteIds);
   const lastSearchTriggeredRef = useRef<string | null>(null);
   const resultsListRef = useRef<HTMLDivElement>(null);
 
@@ -146,9 +149,10 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
     const displayProperties = isAiMode ? aiProperties : manualProperties;
     return displayProperties.map((prop, index) => ({
       ...prop,
-      isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count
+      isPerfectMatch: isAiMode && aiReasoning && index < aiReasoning.perfect_match_count,
+      isFavorited: favoriteIds.has(prop.id)
     }));
-  }, [aiProperties, manualProperties, isAiMode, aiReasoning]);
+  }, [aiProperties, manualProperties, isAiMode, aiReasoning, favoriteIds]);
 
   // Handle custom event from map popups
   useEffect(() => {
@@ -634,7 +638,13 @@ const AIResultsContent = ({ hideSearch }: { hideSearch?: boolean }) => {
           )}
           <div className={`max-w-6xl mx-auto transition-opacity duration-300 ${(isSearchingNew || isRefining) ? 'opacity-30 pointer-events-none' : 'opacity-100'}`}>
             <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
-              {!displayLoading && totalResults !== null && (
+              {(displayLoading || isSearchingNew || isRefining) && (
+                <div className="flex items-center gap-3 order-2 sm:order-1">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  <p className="text-lg text-muted-foreground font-serif tracking-wide italic">AI is matching the best properties for you...</p>
+                </div>
+              )}
+              {!displayLoading && !isSearchingNew && !isRefining && totalResults !== null && (
                 <p className="text-lg text-muted-foreground order-2 sm:order-1">
                   Found <span className="font-bold text-foreground">{totalResults}</span> matching properties.
                 </p>

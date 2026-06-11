@@ -46,6 +46,8 @@ const AdminContent = () => {
   // Read initial tab from URL
   const searchParams = new URLSearchParams(window.location.search);
   const initialTab = searchParams.get('tab') || 'properties';
+  const inquiryIdParam = searchParams.get('inquiryId');
+  const requestIdParam = searchParams.get('requestId');
   
   const [activeTab, setActiveTab] = useState(initialTab);
   const [showPropertyForm, setShowPropertyForm] = useState(false);
@@ -132,7 +134,7 @@ const AdminContent = () => {
       const { count: totalInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' });
       const { count: newInquiries } = await supabase.from('inquiries').select('id', { count: 'exact' }).eq('status', 'new');
 
-      const availableProperties = propertiesData?.filter(p => p.status === 'available').length || 0;
+      const availableProperties = propertiesData?.filter(p => p.status === 'available' || p.status === 'available_from' || p.status === 'reserved').length || 0;
       setStats({ totalProperties: totalProperties ?? 0, availableProperties, totalInquiries: totalInquiries ?? 0, newInquiries: newInquiries ?? 0 });
     } catch (error) {
       console.error('Error fetching stats:', error);
@@ -167,6 +169,8 @@ const AdminContent = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'available': return 'bg-green-100 text-green-800';
+      case 'available_from': return 'bg-blue-100 text-blue-800';
+      case 'reserved': return 'bg-orange-100 text-orange-800';
       case 'pending': return 'bg-yellow-100 text-yellow-800';
       case 'rented': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
@@ -295,6 +299,7 @@ const AdminContent = () => {
                       </span>
                       <Badge className={cn("rounded-none border-none text-[8px] tracking-widest px-3", getStatusColor(property.status ?? ''))}>
                         {property.status}
+                        {property.status === 'rented' && (property as any).rented_until && ` (Until ${new Date((property as any).rented_until).toLocaleDateString()})`}
                       </Badge>
                     </div>
                   </div>
@@ -319,7 +324,7 @@ const AdminContent = () => {
         </TabsContent>
 
         <TabsContent value="inquiries" className="mt-0 border-none outline-none">
-          <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} />
+          <InquiryManagement inquiries={inquiries} onUpdate={handleInquiryUpdate} inquiryId={inquiryIdParam} />
         </TabsContent>
 
         <TabsContent value="users" className="mt-0 border-none outline-none">
@@ -327,7 +332,7 @@ const AdminContent = () => {
         </TabsContent>
 
         <TabsContent value="payments" className="mt-0 border-none outline-none">
-          <AdminPaymentManagement />
+          <AdminPaymentManagement requestId={requestIdParam} />
         </TabsContent>
 
         <TabsContent value="seo-settings" className="mt-0 border-none outline-none">

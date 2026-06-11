@@ -9,6 +9,7 @@ import 'leaflet.markercluster';
 interface Property {
   id: string;
   title: string;
+  url_slug?: string | null;
   monthly_rent_vnd?: number;
   monthly_rent_usd?: number;
   latitude: number;
@@ -16,6 +17,7 @@ interface Property {
   property_images?: { image_url: string }[];
   address?: string;
   isPerfectMatch?: boolean;
+  isFavorited?: boolean;
 }
 
 const formatPriceVND = (price: number) => {
@@ -131,7 +133,14 @@ const ResultsMap: React.FC<ResultsMapProps> = ({ properties, onMarkerClick, clas
           prop.monthly_rent_usd ? `$${prop.monthly_rent_usd}/mo` : 'Price on request';
 
         const popupContent = `
-          <div class="p-0 min-w-[240px] font-sans">
+          <div class="p-0 min-w-[240px] font-sans relative">
+            ${prop.isFavorited ? `
+              <div class="absolute top-2 right-2 z-10 bg-white/90 rounded-full p-1 shadow-sm">
+                <svg class="w-4 h-4 text-red-500 fill-current" viewBox="0 0 24 24">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </div>
+            ` : ''}
             ${prop.property_images?.[0]?.image_url ? `
               <img src="${prop.property_images[0].image_url}" class="w-full h-32 object-cover rounded-t-lg mb-2" />
             ` : ''}

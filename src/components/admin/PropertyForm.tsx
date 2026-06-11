@@ -70,6 +70,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         min_rental_period: (property as any).min_rental_period || 1,
         status: property.available_from ? 'available_from' : (property.status as any) || 'available',
         available_from: property.available_from ? new Date(property.available_from).toISOString() : null,
+        rented_until: (property as any).rented_until ? new Date((property as any).rented_until).toISOString() : null,
         is_serviced: property.is_serviced || false,
         has_balcony: property.has_balcony || false,
         has_pool: property.has_pool || false,
@@ -119,6 +120,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       min_rental_period: 1,
       status: 'available',
       available_from: null,
+      rented_until: null,
       is_serviced: false,
       has_balcony: false,
       has_pool: false,
@@ -182,6 +184,7 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
         min_rental_period: (property as any).min_rental_period || 1,
         status: property.available_from ? 'available_from' : (property.status as any) || 'available',
         available_from: property.available_from ? new Date(property.available_from).toISOString() : null,
+        rented_until: (property as any).rented_until ? new Date((property as any).rented_until).toISOString() : null,
         is_serviced: property.is_serviced || false,
         has_balcony: property.has_balcony || false,
         has_pool: property.has_pool || false,
@@ -327,14 +330,15 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
       // When the city changes, reset the ward selection
       newFormData.ward = '';
     }
-    if (name === 'status' && value !== 'available_from') {
-      newFormData.available_from = null;
+    if (name === 'status') {
+      if (value !== 'available_from') newFormData.available_from = null;
+      if (value !== 'rented') newFormData.rented_until = null;
     }
     setFormData(newFormData);
   };
 
-  const handleDateChange = (date: Date | undefined) => {
-    setFormData(prev => ({ ...prev, available_from: date ? date.toISOString() : null }));
+  const handleDateChange = (name: string, date: Date | undefined) => {
+    setFormData(prev => ({ ...prev, [name]: date ? date.toISOString() : null }));
   };
 
   const handleAIExtract = async () => {
@@ -769,8 +773,16 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="status">Status</Label>
-                    <Select name="status" value={formData.status || ''} onValueChange={(value) => handleSelectChange('status', value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="available">Available Now</SelectItem><SelectItem value="available_from">Available From</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="rented">Rented</SelectItem></SelectContent></Select>
+                    <Select name="status" value={formData.status || ''} onValueChange={(value) => handleSelectChange('status', value)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="available">Available Now</SelectItem>
+                        <SelectItem value="available_from">Available From</SelectItem>
+                        <SelectItem value="reserved">Under Offer (Reserved)</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="rented">Rented</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {formData.status === 'available_from' && (
@@ -784,9 +796,27 @@ const PropertyForm: React.FC<PropertyFormProps> = ({ property, onClose, onSucces
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar mode="single" selected={formData.available_from ? new Date(formData.available_from) : undefined} onSelect={handleDateChange} disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))} initialFocus />
+                          <Calendar mode="single" selected={formData.available_from ? new Date(formData.available_from) : undefined} onSelect={(date) => handleDateChange('available_from', date)} disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))} initialFocus />
                         </PopoverContent>
                       </Popover>
+                    </div>
+                  )}
+
+                  {formData.status === 'rented' && (
+                    <div className="md:col-span-2">
+                      <Label>Lease End Date (Estimated)</Label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className="w-full justify-start text-left font-normal border-[#C5A065]/20">
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {formData.rented_until ? format(new Date(formData.rented_until), "PPP") : <span>Pick end date</span>}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar mode="single" selected={formData.rented_until ? new Date(formData.rented_until) : undefined} onSelect={(date) => handleDateChange('rented_until', date)} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                      <p className="text-[10px] text-muted-foreground mt-1 italic">Used to remind you to contact the landlord before the lease ends.</p>
                     </div>
                   )}
 

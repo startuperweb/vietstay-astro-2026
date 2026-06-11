@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { Mail, Phone, Calendar, Clock, User, Building, Loader2, DollarSign, AlertCircle } from 'lucide-react';
 import AdminPaymentRequestModal from './AdminPaymentRequestModal';
+import InquiryTimeline from './InquiryTimeline';
 
 interface Inquiry {
   id: string;
@@ -31,12 +32,35 @@ interface Inquiry {
 interface InquiryManagementProps {
   inquiries?: Inquiry[]; // Make inquiries optional to handle loading state
   onUpdate: () => void;
+  inquiryId?: string | null;
 }
 
-const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpdate }) => {
+const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpdate, inquiryId }) => {
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
   const [feeRequestInquiry, setFeeRequestInquiry] = useState<{ id: string; user_id?: string; full_name: string } | null>(null);
+  const [activeTab, setActiveTab] = useState("needs-action");
   const { toast } = useToast();
+
+  React.useEffect(() => {
+    if (inquiryId && inquiries) {
+      const inquiry = inquiries.find(i => i.id === inquiryId);
+      if (inquiry) {
+        // Determine tab
+        if (inquiry.status === 'new') setActiveTab('needs-action');
+        else if (['contacted', 'viewed', 'interested'].includes(inquiry.status)) setActiveTab('in-progress');
+        else setActiveTab('closed');
+
+        // Scroll to it
+        setTimeout(() => {
+          const element = document.getElementById(`inquiry-${inquiryId}`);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.classList.add('ring-2', 'ring-primary', 'ring-offset-2');
+          }
+        }, 500);
+      }
+    }
+  }, [inquiryId, inquiries]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -61,6 +85,14 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
 
       if (inquiryError) throw inquiryError;
 
+      // Record the event in inquiry_events table
+      await supabase.from('inquiry_events').insert({
+        inquiry_id: inquiry.id,
+        event_type: 'status_changed',
+        old_value: inquiry.status,
+        new_value: newStatus
+      });
+
       if (newStatus === 'rented') {
         if (inquiry.property) {
           const { error: propertyError } = await supabase
@@ -77,6 +109,19 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
           toast({
             title: "Success",
             description: "Inquiry updated, but linked property is missing.",
+          });
+        }
+      } else if (newStatus === 'interested') {
+        if (inquiry.property) {
+          const { error: propertyError } = await supabase
+            .from('properties')
+            .update({ status: 'reserved' })
+            .eq('id', inquiry.property.id);
+          
+          if (propertyError) throw propertyError;
+          toast({
+            title: "Property Reserved",
+            description: "Property has been automatically marked as 'Under Offer'",
           });
         }
       } else {
@@ -135,47 +180,51 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
         </p>
       </div>
 
-      <Tabs defaultValue="bookings" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="bg-transparent border-b border-border/10 w-full justify-start rounded-none p-0 h-auto mb-8 gap-8">
           <TabsTrigger 
-            value="bookings" 
+            value="needs-action" 
             className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
           >
-            Booking Requests
-            {inquiries.filter(i => i.message && i.message.includes('[BOOKING REQUEST]') && i.status === 'new').length > 0 && (
+            Needs Action (New)
+            {inquiries.filter(i => i.status === 'new').length > 0 && (
               <span className="absolute -top-1 -right-4 bg-primary text-primary-foreground text-[8px] font-bold px-1.5 py-0.5 rounded-full">
-                {inquiries.filter(i => i.message && i.message.includes('[BOOKING REQUEST]') && i.status === 'new').length}
+                {inquiries.filter(i => i.status === 'new').length}
               </span>
             )}
           </TabsTrigger>
           <TabsTrigger 
-            value="viewings" 
+            value="in-progress" 
             className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
           >
-            Viewing Requests
-            {inquiries.filter(i => (!i.message || !i.message.includes('[BOOKING REQUEST]')) && i.status === 'new').length > 0 && (
+            In Progress
+            {inquiries.filter(i => ['contacted', 'viewed', 'interested'].includes(i.status)).length > 0 && (
               <span className="absolute -top-1 -right-4 bg-blue-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full">
-                {inquiries.filter(i => (!i.message || !i.message.includes('[BOOKING REQUEST]')) && i.status === 'new').length}
+                {inquiries.filter(i => ['contacted', 'viewed', 'interested'].includes(i.status)).length}
               </span>
             )}
           </TabsTrigger>
           <TabsTrigger 
-            value="history" 
+            value="closed" 
             className="px-0 pb-4 bg-transparent border-none rounded-none data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary transition-all font-label uppercase tracking-widest text-[10px] h-auto relative"
           >
-            History / Active Tenants
+            Closed Deals
           </TabsTrigger>
         </TabsList>
 
-        {['bookings', 'viewings', 'history'].map((tabValue) => {
+        {['needs-action', 'in-progress', 'closed'].map((tabValue) => {
           const filteredInquiries = inquiries.filter(i => {
-            const isBooking = i.message && i.message.includes('[BOOKING REQUEST]');
-            const isHistory = i.status === 'rented' || i.status === 'declined' || i.status === 'viewed';
-            
-            if (tabValue === 'bookings') return isBooking && !isHistory;
-            if (tabValue === 'viewings') return !isBooking && !isHistory;
-            return isHistory; // 'history' tab
+            if (tabValue === 'needs-action') return i.status === 'new';
+            if (tabValue === 'in-progress') return ['contacted', 'viewed', 'interested'].includes(i.status);
+            return ['rented', 'declined'].includes(i.status); // 'closed' tab
           });
+
+          // Helper to get friendly title for empty state
+          const getEmptyTitle = (tab: string) => {
+            if (tab === 'needs-action') return 'No new requests';
+            if (tab === 'in-progress') return 'No deals in progress';
+            return 'No closed deals';
+          };
 
           return (
             <TabsContent key={tabValue} value={tabValue} className="mt-0 border-none outline-none">
@@ -183,14 +232,21 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                 {filteredInquiries.length === 0 ? (
                   <div className="text-center py-20 bg-card editorial-shadow border border-dashed border-border/20 rounded-md">
                     <span className="material-symbols-outlined text-muted-foreground/20 text-6xl mb-4">mail</span>
-                    <h3 className="font-headline text-xl mb-2">No {tabValue} yet</h3>
+                    <h3 className="font-headline text-xl mb-2">{getEmptyTitle(tabValue)}</h3>
                     <p className="text-muted-foreground text-sm">
-                      Potential client requests will appear here.
+                      When inquiries move to this stage, they will appear here.
                     </p>
                   </div>
                 ) : (
                   filteredInquiries.map((inquiry) => (
-                    <div key={inquiry.id} className="bg-card p-8 editorial-shadow transition-all hover:bg-secondary/20 group border-l-2 border-primary/10 hover:border-primary">
+                    <div 
+                      key={inquiry.id} 
+                      id={`inquiry-${inquiry.id}`}
+                      className={cn(
+                        "bg-card p-8 editorial-shadow transition-all hover:bg-secondary/20 group border-l-2 border-primary/10 hover:border-primary",
+                        inquiry.id === inquiryId && "border-primary bg-primary/5"
+                      )}
+                    >
                       <div className="flex justify-between items-start mb-8">
                         <div className="flex-1">
                           <div className="flex items-center gap-3 mb-2">
@@ -228,12 +284,12 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="new" className="text-[10px] font-label uppercase tracking-widest">New</SelectItem>
-                              <SelectItem value="contacted" className="text-[10px] font-label uppercase tracking-widest">Contacted</SelectItem>
-                              <SelectItem value="viewed" className="text-[10px] font-label uppercase tracking-widest">Viewed</SelectItem>
-                              <SelectItem value="interested" className="text-[10px] font-label uppercase tracking-widest">Interested</SelectItem>
-                              <SelectItem value="declined" className="text-[10px] font-label uppercase tracking-widest">Declined</SelectItem>
-                              <SelectItem value="rented" className="text-[10px] font-label uppercase tracking-widest">Rented</SelectItem>
+                              <SelectItem value="new" className="text-[10px] font-label uppercase tracking-widest">Needs Action (New)</SelectItem>
+                              <SelectItem value="contacted" className="text-[10px] font-label uppercase tracking-widest">In Progress - Contacted</SelectItem>
+                              <SelectItem value="viewed" className="text-[10px] font-label uppercase tracking-widest">In Progress - Viewed</SelectItem>
+                              <SelectItem value="interested" className="text-[10px] font-label uppercase tracking-widest">In Progress - Interested</SelectItem>
+                              <SelectItem value="declined" className="text-[10px] font-label uppercase tracking-widest">Closed - Declined</SelectItem>
+                              <SelectItem value="rented" className="text-[10px] font-label uppercase tracking-widest">Closed - Deal Won (Rented)</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -275,10 +331,29 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
 
                       {inquiry.message && (
                         <div className="mb-8 p-6 bg-secondary/30 rounded-sm hover:bg-secondary/40 transition-colors">
-                          <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40 block mb-3">Client Statement</span>
-                          <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap italic">"{inquiry.message.replace('[BOOKING REQUEST]', '').replace('[VIEWING REQUEST]', '').trim() || 'No additional message.'}"</p>
+                          <div className="flex justify-between items-center mb-3">
+                            <span className="text-[8px] font-label uppercase tracking-widest text-muted-foreground/40 block">Client Statement / System Logs</span>
+                            {inquiry.message.includes('BOOKING REQUEST') && (
+                              <Badge className="bg-primary text-white text-[8px] tracking-widest uppercase">Booking</Badge>
+                            )}
+                            {inquiry.message.includes('VIEWING REQUEST') && (
+                              <Badge className="bg-blue-500 text-white text-[8px] tracking-widest uppercase">Viewing</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap italic">
+                            {inquiry.message
+                              .replace('CONCIERGE BOOKING REQUEST', '')
+                              .replace('[BOOKING REQUEST]', '')
+                              .replace('VIEWING REQUEST', '')
+                              .replace('[VIEWING REQUEST]', '')
+                              .trim() || 'No additional message.'}
+                          </p>
                         </div>
                       )}
+
+                      <div className="mb-8 pt-6 border-t border-border/5">
+                        <InquiryTimeline inquiryId={inquiry.id} />
+                      </div>
 
                       <div className="flex justify-between items-center">
                         <span className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/30 italic">Received {formatDate(inquiry.created_at)}</span>
@@ -318,6 +393,7 @@ const InquiryManagement: React.FC<InquiryManagementProps> = ({ inquiries, onUpda
         <AdminPaymentRequestModal
           isOpen={!!feeRequestInquiry}
           onClose={() => setFeeRequestInquiry(null)}
+          onSuccess={onUpdate}
           inquiry={feeRequestInquiry}
         />
       )}

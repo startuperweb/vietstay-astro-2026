@@ -11,6 +11,7 @@ import { Loader2, DollarSign } from 'lucide-react';
 interface AdminPaymentRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
   inquiry: {
     id: string;
     user_id?: string;
@@ -18,11 +19,12 @@ interface AdminPaymentRequestModalProps {
   };
 }
 
-const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isOpen, onClose, inquiry }) => {
+const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isOpen, onClose, onSuccess, inquiry }) => {
   const [description, setDescription] = useState('Concierge Relocation Package');
   const [customDescription, setCustomDescription] = useState('');
   const [amountUsd, setAmountUsd] = useState(150);
   const [amountVnd, setAmountVnd] = useState(3800000);
+  const [expiryHours, setExpiryHours] = useState('48');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -37,18 +39,53 @@ const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isO
     try {
       const finalDescription = description === 'Custom' ? customDescription : description;
       
+      const expiresAt = expiryHours === 'Never' 
+        ? null 
+        : new Date(Date.now() + parseInt(expiryHours) * 60 * 60 * 1000).toISOString();
+
       const { error } = await supabase.from('payment_requests').insert({
         inquiry_id: inquiry.id,
         user_id: inquiry.user_id,
         amount_usd: amountUsd,
         amount_vnd: amountVnd,
         description: finalDescription,
-        status: 'pending'
+        status: 'pending',
+        expires_at: expiresAt
       });
 
       if (error) throw error;
       
+      // Append system note to inquiry and update status
+      const { data: inquiryData } = await supabase
+        .from('inquiries')
+        .select('message')
+        .eq('id', inquiry.id)
+        .single();
+        
+      if (inquiryData) {
+        // Record the event in inquiry_events table
+        await supabase.from('inquiry_events').insert({
+          inquiry_id: inquiry.id,
+          event_type: 'payment_requested',
+          new_value: 'contacted',
+          notes: { 
+            description: finalDescription, 
+            amount_vnd: amountVnd, 
+            amount_usd: amountUsd 
+          }
+        });
+
+        // Update inquiry status only
+        await supabase
+          .from('inquiries')
+          .update({ 
+            status: 'contacted'
+          })
+          .eq('id', inquiry.id);
+      }
+
       toast({ title: "Success", description: "Payment request sent to user successfully!" });
+      if (onSuccess) onSuccess();
       onClose();
     } catch (error: any) {
       console.error('Error creating payment request:', error);
@@ -147,6 +184,22 @@ const AdminPaymentRequestModal: React.FC<AdminPaymentRequestModalProps> = ({ isO
                 />
               </div>
               <p className="text-[8px] font-label uppercase text-muted-foreground/40 mt-1">Local VietQR Generation</p>
+            </div>
+             <div className="space-y-2">
+              <Label className="text-[10px] font-label uppercase tracking-widest text-muted-foreground/60">Payment Deadline (Expiry)</Label>
+              <Select value={expiryHours} onValueChange={setExpiryHours}>
+                <SelectTrigger className="bg-transparent border-border/20 rounded-none font-label text-sm h-11">
+                  <SelectValue placeholder="Select deadline" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="24" className="text-sm font-label">24 Hours (Express)</SelectItem>
+                  <SelectItem value="48" className="text-sm font-label">48 Hours (Standard)</SelectItem>
+                  <SelectItem value="72" className="text-sm font-label">72 Hours (Relaxed)</SelectItem>
+                  <SelectItem value="168" className="text-sm font-label">1 Week</SelectItem>
+                  <SelectItem value="Never" className="text-sm font-label">No Deadline</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[8px] font-label uppercase text-muted-foreground/40 mt-1">Request will expire after this time.</p>
             </div>
           </div>
 

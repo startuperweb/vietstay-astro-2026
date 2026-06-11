@@ -46,7 +46,7 @@ BEGIN
             'Inquiry Status Updated',
             'Your inquiry status is now: ' || NEW.status,
             'inquiry_update',
-            '/dashboard#inquiries'
+            '/dashboard?tab=inquiries&inquiryId=' || NEW.id
         );
     END IF;
     RETURN NEW;
@@ -72,7 +72,7 @@ BEGIN
             'New Payment Request',
             'A new fee request for ' || to_char(NEW.amount_vnd, 'FM999,999,999') || ' VND has been issued.',
             'payment_request',
-            '/payments'
+            '/payments?requestId=' || NEW.id
         );
     END IF;
     RETURN NEW;
@@ -83,3 +83,34 @@ DROP TRIGGER IF EXISTS on_payment_request_insert ON public.payment_requests;
 CREATE TRIGGER on_payment_request_insert
     AFTER INSERT ON public.payment_requests
     FOR EACH ROW EXECUTE FUNCTION public.handle_payment_request_insert();
+
+-- 3. Notify Admin on New Inquiry
+CREATE OR REPLACE FUNCTION public.handle_new_inquiry_admin_notify()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    admin_id UUID;
+BEGIN
+    -- Notify all admins
+    FOR admin_id IN (
+        SELECT user_id FROM public.profiles WHERE role = 'admin'
+    ) LOOP
+        INSERT INTO public.notifications (user_id, title, message, type, link_url)
+        VALUES (
+            admin_id,
+            'New Inquiry Received',
+            'A new inquiry from ' || NEW.full_name || ' for property ID: ' || NEW.property_id,
+            'system',
+            '/admin?tab=inquiries&inquiryId=' || NEW.id
+        );
+    END LOOP;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_new_inquiry_insert ON public.inquiries;
+CREATE TRIGGER on_new_inquiry_insert
+    AFTER INSERT ON public.inquiries
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_inquiry_admin_notify();

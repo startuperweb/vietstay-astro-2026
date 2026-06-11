@@ -226,6 +226,8 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
       return <Badge variant="secondary" className="bg-orange-100 text-orange-800">Available from {formatDate(new Date(property.available_from), 'MMM dd, yyyy')}</Badge>;
     } else if (property.status === 'available') {
       return <Badge variant="secondary" className="bg-green-100 text-green-800">Available Now</Badge>;
+    } else if (property.status === 'reserved' || property.status === 'rented') {
+      return <Badge className="bg-red-600 text-white border border-red-400 px-4 py-1.5 font-bold uppercase tracking-[0.2em] shadow-lg">Reserved / Under Offer</Badge>;
     } else {
       return <Badge variant="destructive">Status: {property.status}</Badge>;
     }
@@ -372,12 +374,29 @@ const PropertyDetailContent = ({ id: propId }: PropertyDetailProps) => {
                   {!!property.deposit_vnd && <div className="text-sm text-muted-foreground mt-2">Deposit: {property.deposit_vnd.toLocaleString('vi-VN')} VND</div>}
                 </div>
                 <div className="space-y-3">
-                  <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" size="lg" onClick={() => handleActionClick('booking')}>
-                    <DollarSign className="w-4 h-4 mr-2" />Inquire & Secure
-                  </Button>
-                  <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/10" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}>
-                    <Eye className="w-4 h-4 mr-2" />Request Viewing
-                  </Button>
+                  {(property.status === 'reserved' || property.status === 'rented') ? (
+                    <div className="space-y-4">
+                      <div className="p-4 bg-red-50 border border-red-100 rounded-lg text-center">
+                        <p className="text-sm font-bold text-red-600 uppercase tracking-wider mb-1">Under Offer</p>
+                        <p className="text-xs text-red-500">A deposit has been placed or the property is already rented. New inquiries are currently closed.</p>
+                      </div>
+                      <Button className="w-full opacity-50 grayscale cursor-not-allowed" size="lg" disabled>
+                        <DollarSign className="w-4 h-4 mr-2" />Inquire & Secure
+                      </Button>
+                      <Button className="w-full opacity-50 grayscale cursor-not-allowed" size="lg" variant="outline" disabled>
+                        <Eye className="w-4 h-4 mr-2" />Request Viewing
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20" size="lg" onClick={() => handleActionClick('booking')}>
+                        <DollarSign className="w-4 h-4 mr-2" />Inquire & Secure
+                      </Button>
+                      <Button className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/10" size="lg" variant="outline" onClick={() => handleActionClick('viewing')}>
+                        <Eye className="w-4 h-4 mr-2" />Request Viewing
+                      </Button>
+                    </>
+                  )}
                   <div className="text-xs text-center text-muted-foreground">VietStay handles all bookings • No hidden fees</div>
                 </div>
               </CardContent>

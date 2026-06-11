@@ -78,7 +78,15 @@ export async function toggleFavorite(propertyId: string) {
 
 // Auto-fetch when user changes
 if (typeof window !== 'undefined') {
+  // Initial check in case user is already loaded before listener starts
+  const currentUser = $user.get();
+  if (currentUser) {
+    console.log('favoritesStore: Initial user detected, fetching favorites');
+    fetchFavorites();
+  }
+
   $user.listen((user) => {
+    console.log('favoritesStore: User state changed:', !!user);
     if (user) {
       fetchFavorites();
     } else {

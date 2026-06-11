@@ -82,7 +82,11 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
   const formattedVndLong = `${rentVnd.toLocaleString('vi-VN')} VND`;
 
   return (
-    <Card className={cn("group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col", isPerfectMatch ? "border-2 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-green-50/5" : "")}
+    <Card className={cn(
+      "group overflow-hidden hover:shadow-elegant transition-all duration-300 hover:-translate-y-1 cursor-pointer h-full flex flex-col", 
+      isPerfectMatch ? "border-2 border-green-500/50 shadow-[0_0_15px_rgba(34,197,94,0.15)] bg-green-50/5" : "",
+      (property.status === 'reserved' || property.status === 'rented') ? "border-2 border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]" : ""
+    )}
       onClick={() => navigate(`/property/${property.url_slug || property.id}?from=${source}`)}>
       <div className="relative overflow-hidden shrink-0">
         <img src={primaryImage} alt={property.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -111,6 +115,12 @@ const PropertyCard = ({ property, source, isPerfectMatch }: PropertyCardProps) =
             <span className="text-white text-xs font-medium">From {formatDate(new Date(property.available_from), 'MMM dd')}</span>
           </div>
         )}
+        {(property.status === 'reserved' || property.status === 'rented') && (
+          <div className="absolute top-3 right-3 bg-red-600 border border-red-400 shadow-xl rounded-sm px-3 py-1.5 flex items-center justify-center z-30">
+            <span className="text-white text-[10px] font-bold uppercase tracking-[0.2em] drop-shadow-sm">Reserved / Under Offer</span>
+          </div>
+        )}
+        {/* Debug: {console.log(`Property ${property.title} status:`, property.status)} */}
       </div>
 
       <CardContent className="p-6 flex flex-col flex-grow">

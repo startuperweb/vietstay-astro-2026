@@ -18,7 +18,7 @@ try {
       .from('properties')
       .select('*, property_images(*)')
       .eq('is_featured', true)
-      .in('status', ['available', 'available_from'])
+      .in('status', ['available', 'available_from', 'reserved', 'rented'])
       .order('created_at', { ascending: false });
 
     if (featuredError) throw featuredError;
@@ -28,7 +28,7 @@ try {
     const { data: newData, error: newError } = await supabase
       .from('properties')
       .select('*, property_images(*)')
-      .in('status', ['available', 'available_from'])
+      .in('status', ['available', 'available_from', 'reserved', 'rented'])
       .order('created_at', { ascending: false })
       .limit(4);
 

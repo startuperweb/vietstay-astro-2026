@@ -109,6 +109,47 @@ export type Database = {
           },
         ]
       }
+      inquiry_events: {
+        Row: {
+          id: string
+          inquiry_id: string
+          actor_id: string | null
+          event_type: string
+          old_value: string | null
+          new_value: string | null
+          notes: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          inquiry_id: string
+          actor_id?: string | null
+          event_type: string
+          old_value?: string | null
+          new_value?: string | null
+          notes?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          inquiry_id?: string
+          actor_id?: string | null
+          event_type?: string
+          old_value?: string | null
+          new_value?: string | null
+          notes?: Json | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inquiry_events_inquiry_id_fkey"
+            columns: ["inquiry_id"]
+            isOneToOne: false
+            referencedRelation: "inquiries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           content: string
@@ -751,7 +792,7 @@ export type Database = {
     Enums: {
       area_type: "Beach Side" | "City Side" | "Country Side"
       city_type: "Da Nang" | "Hanoi" | "Ho Chi Minh City" | "Hoi An"
-      property_status: "available" | "pending" | "rented" | "available_from"
+      property_status: "available" | "pending" | "rented" | "available_from" | "reserved"
       user_role: "tenant" | "admin"
       wifi_speed: "normal" | "fast" | "fiber"
       wifi_speed_type: "normal" | "fast" | "fiber"
@@ -885,7 +926,7 @@ export const Constants = {
     Enums: {
       area_type: ["Beach Side", "City Side", "Country Side"],
       city_type: ["Da Nang", "Hanoi", "Ho Chi Minh City", "Hoi An"],
-      property_status: ["available", "pending", "rented", "available_from"],
+      property_status: ["available", "pending", "rented", "available_from", "reserved"],
       user_role: ["tenant", "admin"],
       wifi_speed: ["normal", "fast", "fiber"],
       wifi_speed_type: ["normal", "fast", "fiber"],

@@ -44,7 +44,7 @@ function Calendar({
           "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
         day_today: "bg-transparent text-foreground border border-[#C5A065]",
         day_outside:
-          "day-outside text-muted-foreground opacity-50 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30",
+          "day-outside text-muted-foreground opacity-50 aria-selected:bg-primary aria-selected:text-primary-foreground aria-selected:opacity-100",
         day_disabled: "text-muted-foreground opacity-50 pointer-events-none",
         day_range_middle:
           "aria-selected:bg-accent aria-selected:text-accent-foreground",

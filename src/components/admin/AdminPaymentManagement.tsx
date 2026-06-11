@@ -29,18 +29,46 @@ interface PaymentRequest {
   created_at: string;
   user_id: string;
   inquiry: {
+    id: string;
     full_name: string;
+    property_id?: string;
     property: {
+      id?: string;
       title: string;
     };
   };
 }
 
-const AdminPaymentManagement = () => {
+interface AdminPaymentManagementProps {
+  requestId?: string | null;
+  inquiryId?: string | null;
+}
+
+const AdminPaymentManagement: React.FC<AdminPaymentManagementProps> = ({ requestId, inquiryId }) => {
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("action_required");
   const { toast } = useToast();
+
+  useEffect(() => {
+    if ((requestId || inquiryId) && payments.length > 0) {
+      const payment = payments.find(p => p.id === requestId || p.inquiry?.id === inquiryId);
+      if (payment) {
+        if (payment.status === 'pending_verification') setActiveTab('action_required');
+        else if (payment.status === 'pending') setActiveTab('awaiting');
+        else setActiveTab('history');
+
+        setTimeout(() => {
+          const element = document.getElementById(`payment-${payment.id}`);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.classList.add('ring-2', 'ring-primary', 'ring-offset-2');
+          }
+        }, 500);
+      }
+    }
+  }, [requestId, inquiryId, payments]);
 
   useEffect(() => {
     fetchPayments();
@@ -54,8 +82,10 @@ const AdminPaymentManagement = () => {
         .select(`
           *,
           inquiry:inquiries(
+            id,
             full_name,
-            property:properties(title)
+            property_id,
+            property:properties(id, title)
           )
         `)
         .order('status', { ascending: false }) // pending_verification first
@@ -71,7 +101,7 @@ const AdminPaymentManagement = () => {
     }
   };
 
-  const updatePaymentStatus = async (id: string, newStatus: 'paid' | 'pending') => {
+  const updatePaymentStatus = async (id: string, newStatus: 'paid' | 'pending' | 'verified') => {
     setVerifying(id);
     try {
       const { error } = await supabase
@@ -80,6 +110,29 @@ const AdminPaymentManagement = () => {
         .eq('id', id);
 
       if (error) throw error;
+
+      // --- AUTOMATION: If this was a 'Property Holding Deposit' and it was approved ---
+      if (newStatus === 'paid' || newStatus === 'verified') {
+        const payment = payments.find(p => p.id === id);
+        if (payment && payment.description === 'Property Holding Deposit' && (payment as any).inquiry?.property_id) {
+          const propertyId = (payment as any).inquiry.property_id;
+          
+          const { error: propError } = await supabase
+            .from('properties')
+            .update({ status: 'reserved' })
+            .eq('id', propertyId);
+            
+          if (propError) {
+            console.error('Failed to auto-reserve property:', propError);
+          } else {
+            toast({
+              title: "Property Reserved",
+              description: "The property has been automatically marked as Under Offer."
+            });
+          }
+        }
+      }
+      // ------------------------------------------------------------------------------
 
       toast({ 
         title: newStatus === 'paid' ? "Payment Verified" : "Payment Rejected", 
@@ -129,7 +182,7 @@ const AdminPaymentManagement = () => {
         </p>
       </div>
 
-      <Tabs defaultValue="action_required" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="bg-transparent border-b border-border/10 w-full justify-start rounded-none p-0 h-auto mb-8 gap-8">
           <TabsTrigger 
             value="action_required" 
@@ -180,11 +233,13 @@ const AdminPaymentManagement = () => {
                   filteredPayments.map((payment) => (
                     <div 
                       key={payment.id} 
+                      id={`payment-${payment.id}`}
                       className={cn(
                         "bg-card p-8 editorial-shadow transition-all border-l-2",
                         payment.status === 'pending_verification' 
                           ? "border-blue-500 bg-blue-500/[0.02]" 
-                          : "border-primary/10"
+                          : "border-primary/10",
+                        (payment.id === requestId || (payment.inquiry as any)?.id === inquiryId) && "border-primary bg-primary/5 ring-2 ring-primary ring-offset-2"
                       )}
                     >
                       <div className="flex flex-col lg:flex-row justify-between gap-8">

@@ -11,6 +11,18 @@ import { MessageCircle, Mail, Loader2, Globe, Search, User, CreditCard, Building
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Trash2, AlertTriangle } from 'lucide-react';
 
 interface UserProfile {
   id: string;
@@ -35,6 +47,7 @@ const UserManagement = () => {
   const [userInquiries, setUserInquiries] = useState<any[]>([]);
   const [userPayments, setUserPayments] = useState<any[]>([]);
   const [overlayLoading, setOverlayLoading] = useState(false);
+  const [isPurging, setIsPurging] = useState(false);
 
   const { toast } = useToast();
 
@@ -79,23 +92,23 @@ const UserManagement = () => {
     setOverlayLoading(true);
 
     try {
-      // Fetch Inquiries
+      // Fetch Inquiries - match by user_id OR email for robustness
       const { data: inquiriesData, error: inqError } = await supabase
         .from('inquiries')
         .select(`
           id, status, created_at, message,
           property:properties(id, title, city)
         `)
-        .eq('user_id', profile.user_id)
+        .or(`user_id.eq.${profile.user_id}${profile.email ? `,email.eq.${profile.email}` : ''}`)
         .order('created_at', { ascending: false });
       
       if (inqError) throw inqError;
 
-      // Fetch Payments
+      // Fetch Payments - match by user_id
       const { data: paymentsData, error: payError } = await supabase
         .from('payment_requests')
         .select(`
-          id, amount, status, type, created_at
+          id, amount_vnd, amount_usd, status, description, created_at
         `)
         .eq('user_id', profile.user_id)
         .order('created_at', { ascending: false });
@@ -110,6 +123,36 @@ const UserManagement = () => {
       toast({ title: "Failed to load details", variant: "destructive" });
     } finally {
       setOverlayLoading(false);
+    }
+  };
+
+  const handlePurgeUser = async () => {
+    if (!selectedUser) return;
+    
+    setIsPurging(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('purge-user-data', {
+        body: { targetUserId: selectedUser.user_id }
+      });
+
+      if (error) throw error;
+
+      toast({ 
+        title: "User Purged", 
+        description: "The user and all associated data (including rented property status) have been wiped.",
+      });
+      
+      setIsOverlayOpen(false);
+      fetchUsers();
+    } catch (error: any) {
+      console.error('Error purging user:', error);
+      toast({ 
+        title: "Purge Failed", 
+        description: error.message || "Failed to delete user data.",
+        variant: "destructive" 
+      });
+    } finally {
+      setIsPurging(false);
     }
   };
 
@@ -294,10 +337,14 @@ const UserManagement = () => {
       {/* Unified User Detail Overlay (Sheet) */}
       <Sheet open={isOverlayOpen} onOpenChange={setIsOverlayOpen}>
         <SheetContent className="w-full sm:max-w-2xl overflow-y-auto bg-background/95 backdrop-blur-xl border-l border-border/20 p-0 sm:p-0">
+          <SheetHeader className="sr-only">
+            <SheetTitle>User Detail View</SheetTitle>
+            <SheetDescription>Detailed view of user profile, inquiries, and payment history.</SheetDescription>
+          </SheetHeader>
           {selectedUser && (
-            <div className="h-full flex flex-col">
+            <div className="relative">
               {/* Header Profile Section */}
-              <div className="p-8 pb-0 bg-card border-b border-border/10 grid grid-cols-1 md:grid-cols-2 gap-6 pb-8 pt-12 relative overflow-hidden">
+              <div className="p-8 bg-card border-b border-border/10 grid grid-cols-1 md:grid-cols-2 gap-6 pt-12 relative overflow-hidden">
                 <div className="absolute top-0 right-0 p-8 opacity-5">
                   <User className="w-32 h-32" />
                 </div>
@@ -329,6 +376,61 @@ const UserManagement = () => {
                     <p className="font-mono text-xs">{format(new Date(selectedUser.created_at), 'PPP')}</p>
                   </div>
                 </div>
+
+              </div>
+
+              {/* Dangerous Zone */}
+              <div className="border-t border-b border-red-500/10 flex items-center justify-between bg-red-500/5 px-8 py-5">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-red-500/10 rounded-full">
+                    <AlertTriangle className="w-5 h-5 text-red-500" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-red-600">Danger Zone</p>
+                    <p className="text-[9px] text-red-500/80 font-label mt-0.5">Purging will permanently wipe all history and reset rented properties.</p>
+                  </div>
+                </div>
+                
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="destructive" 
+                      size="sm" 
+                      className="font-label tracking-widest text-[10px] uppercase h-9 px-6 shadow-sm"
+                      disabled={isPurging}
+                    >
+                      {isPurging ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                      Purge Account
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="bg-card border-border/10 rounded-none editorial-shadow sm:max-w-xl">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="font-headline text-2xl text-red-600 flex items-center gap-3">
+                        <AlertTriangle className="w-6 h-6" />
+                        Absolute Purge Confirmation
+                      </AlertDialogTitle>
+                      <AlertDialogDescription className="text-sm font-label leading-relaxed py-4 text-left">
+                        This action <span className="font-bold text-foreground">CANNOT be undone</span>. 
+                        You are about to permanently delete <span className="font-bold text-foreground">{selectedUser?.full_name || selectedUser?.email}</span> and:
+                        <ul className="list-disc pl-5 mt-4 space-y-2 text-red-500/80">
+                          <li>All related Inquiry records and history</li>
+                          <li>All Payment requests and receipts</li>
+                          <li>All internal Audit Logs and events</li>
+                          <li><span className="font-bold underline">Reset ANY Properties</span> currently marked as Rented to this user back to "Available".</li>
+                        </ul>
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="pt-6 border-t border-border/5">
+                      <AlertDialogCancel className="font-label uppercase tracking-widest text-[10px] rounded-none">Cancel</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={handlePurgeUser}
+                        className="font-label uppercase tracking-widest text-[10px] rounded-none bg-red-600 hover:bg-red-700 text-white"
+                      >
+                        Confirm & Purge Everything
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
 
               {/* Sub-Tabs: Inquiries & Payments */}
@@ -355,7 +457,7 @@ const UserManagement = () => {
                     </TabsList>
 
                     <TabsContent value="inquiries" className="mt-0 outline-none space-y-4">
-                      {userInquiries.length === 0 ? (
+                      {!userInquiries || userInquiries.length === 0 ? (
                         <p className="text-center py-10 text-xs italic text-muted-foreground">No inquiries on record.</p>
                       ) : (
                         userInquiries.map(inq => (
@@ -364,15 +466,15 @@ const UserManagement = () => {
                               <div>
                                 <h4 className="font-headline text-lg group-hover:text-primary transition-colors">{inq.property?.title || 'Unknown Property'}</h4>
                                 <p className="text-[10px] font-label uppercase tracking-widest text-muted-foreground mt-1">
-                                  {inq.message?.includes('[BOOKING REQUEST]') ? 'Booking Request' : 'Viewing Request'} • {format(new Date(inq.created_at), 'MM/dd')}
+                                  {inq.message?.includes('BOOKING REQUEST') ? 'Booking Request' : 'Viewing Request'} • {format(new Date(inq.created_at), 'MM/dd')}
                                 </p>
                               </div>
                               <Badge variant={inq.status === 'rented' ? 'default' : inq.status === 'declined' ? 'destructive' : 'secondary'} className="uppercase text-[8px] tracking-widest">
-                                {inq.status || 'Received'}
+                                {inq.status === 'new' ? 'Needs Action' : inq.status === 'rented' ? 'Deal Won' : inq.status}
                               </Badge>
                             </div>
                             <div className="text-sm bg-secondary/30 p-3 italic line-clamp-2">
-                              {inq.message?.replace(/\[(.*?)\]/g, '') || 'No message provided.'}
+                              {inq.message?.replace('CONCIERGE BOOKING REQUEST', '').replace('[BOOKING REQUEST]', '').replace('VIEWING REQUEST', '').replace('[VIEWING REQUEST]', '').trim() || 'No message provided.'}
                             </div>
                           </div>
                         ))
@@ -380,7 +482,7 @@ const UserManagement = () => {
                     </TabsContent>
 
                     <TabsContent value="payments" className="mt-0 outline-none space-y-4">
-                      {userPayments.length === 0 ? (
+                      {!userPayments || userPayments.length === 0 ? (
                         <p className="text-center py-10 text-xs italic text-muted-foreground">No payment requests on record.</p>
                       ) : (
                         userPayments.map(pay => (
@@ -394,9 +496,9 @@ const UserManagement = () => {
                                   <CreditCard className="w-4 h-4" />
                                 </div>
                                 <div>
-                                  <h4 className="font-headline text-lg">₫{pay.amount.toLocaleString()}</h4>
+                                  <h4 className="font-headline text-lg">₫{(pay.amount_vnd || 0).toLocaleString()}</h4>
                                   <p className="text-[10px] font-label uppercase tracking-widest text-muted-foreground mt-1">
-                                    {pay.type.replace('_', ' ')} • {format(new Date(pay.created_at), 'MM/dd')}
+                                    {pay.description || 'Service Fee'} • {format(new Date(pay.created_at), 'MM/dd')}
                                   </p>
                                 </div>
                               </div>

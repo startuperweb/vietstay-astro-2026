@@ -19,11 +19,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, activeTab, 
   };
 
   const navItems = [
-    { id: 'portfolio', label: 'Portfolio', icon: 'domain', href: '/' },
-    { id: 'insights', label: 'Market Insights', icon: 'trending_up', href: '#' },
-    { id: 'concierge', label: 'Concierge', icon: 'room_service', href: '#' },
-    { id: 'collections', label: 'Collections', icon: 'auto_awesome_motion', href: '#' },
-    { id: 'dashboard', label: 'Settings', icon: 'settings', href: '/dashboard' },
+    { id: 'dashboard', label: 'Dashboard', icon: 'grid_view', href: '/dashboard' },
+    { id: 'payments', label: 'Payments', icon: 'credit_card', href: '/payments' },
   ];
 
   if (loading) {
@@ -110,7 +107,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, activeTab, 
                   </span>
                 </button>
                 
-                <button className="w-full flex items-center gap-4 px-4 py-6 hover:bg-secondary/20 transition-all group border-t border-border/15">
+                <a 
+                  href="/contact"
+                  className="w-full flex items-center gap-4 px-4 py-6 hover:bg-secondary/20 transition-all group border-t border-border/15"
+                >
                   <span className="material-symbols-outlined text-primary group-hover:scale-110 transition-transform font-bold shrink-0">support_agent</span>
                   <span className={cn(
                     "text-[10px] font-label uppercase tracking-widest text-concierge-nav font-black whitespace-nowrap overflow-hidden transition-all duration-500",
@@ -118,7 +118,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, activeTab, 
                   )}>
                     Support
                   </span>
-                </button>
+                </a>
                 
                 <button 
                   onClick={handleSignOut}

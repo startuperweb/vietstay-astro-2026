@@ -4,11 +4,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2, ChevronLeft, Copy, Check, Download } from 'lucide-react';
+import { Loader2, DollarSign, ExternalLink, QrCode, UploadCloud, CheckCircle2, ChevronLeft, Copy, Check, Download, XCircle } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { AppProvider } from '@/components/SharedProvider';
+import { cn } from '@/lib/utils';
+import DashboardLayout from '@/components/layout/DashboardLayout';
 
 interface PaymentRequest {
   id: string;
@@ -18,11 +20,13 @@ interface PaymentRequest {
   status: string;
   created_at: string;
   payment_method?: string | null;
-  inquiry: {
+  inquiry_id?: string | null;
+  inquiry?: {
     property: {
       title: string;
     };
-  };
+  } | null;
+  expires_at?: string | null;
 }
 
 const PaymentsPortalContent: React.FC = () => {
@@ -35,6 +39,8 @@ const PaymentsPortalContent: React.FC = () => {
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const { toast } = useToast();
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const requestIdParam = searchParams?.get('requestId');
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -49,6 +55,22 @@ const PaymentsPortalContent: React.FC = () => {
     }
   }, [user, loading]);
 
+  useEffect(() => {
+    if (requestIdParam && payments.length > 0) {
+      const payment = payments.find(p => p.id === requestIdParam);
+      if (payment) {
+        setActivePayment(payment.id);
+        setTimeout(() => {
+          const element = document.getElementById(`payment-card-${payment.id}`);
+          if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            element.classList.add('ring-2', 'ring-primary', 'ring-offset-4');
+          }
+        }, 500);
+      }
+    }
+  }, [requestIdParam, payments]);
+
   const fetchPayments = async () => {
     if (!user?.id) return;
     try {
@@ -56,7 +78,7 @@ const PaymentsPortalContent: React.FC = () => {
       const { data, error } = await supabase
         .from('payment_requests')
         .select(`
-          id, amount_usd, amount_vnd, description, status, created_at, payment_method,
+          id, inquiry_id, amount_usd, amount_vnd, description, status, created_at, payment_method, expires_at,
           inquiry:inquiries(property:properties(title))
         `)
         .eq('user_id', user.id)
@@ -120,6 +142,27 @@ const PaymentsPortalContent: React.FC = () => {
 
       if (updateError) throw updateError;
 
+      // Log the event if it's linked to an inquiry
+      const payment = payments.find(p => p.id === paymentId);
+      if (payment?.inquiry_id) {
+        await supabase.from('inquiry_events').insert({
+          inquiry_id: payment.inquiry_id,
+          event_type: 'receipt_uploaded',
+          notes: { receipt_url: publicUrlData.publicUrl }
+        });
+
+        // Trigger email notification to admin
+        await supabase.functions.invoke('send-inquiry-notification', {
+          body: {
+            action: 'receipt_uploaded',
+            inquiry_id: payment.inquiry_id,
+            full_name: (payment as any).inquiry?.full_name || user?.email?.split('@')[0] || 'Customer',
+            amount_vnd: payment.amount_vnd,
+            receipt_url: publicUrlData.publicUrl
+          }
+        });
+      }
+
       toast({ title: "Receipt Submitted", description: "Your receipt has been sent for verification. We will notify you once confirmed." });
       
       // Reset state and refresh
@@ -158,17 +201,8 @@ const PaymentsPortalContent: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-      <div className="flex justify-start">
-        <Button 
-          variant="ghost" 
-          onClick={() => window.location.href='/dashboard'} 
-          className="border border-[#C5A065]/30 hover:bg-[#C5A065]/10 group font-label text-[10px] uppercase tracking-widest px-6"
-        >
-          <ChevronLeft className="w-4 h-4 mr-2 group-hover:-translate-x-1 transition-transform" />
-          Back to Dashboard
-        </Button>
-      </div>
+    <DashboardLayout activeTab="payments" title="Payments & Invoices">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8 pt-8">
 
       <div className="space-y-4">
         <h1 className="text-4xl font-bold tracking-tight">Payments & Invoices</h1>
@@ -177,7 +211,14 @@ const PaymentsPortalContent: React.FC = () => {
 
       <div className="grid gap-8 mt-12 mb-12">
         {payments.map(payment => (
-          <Card key={payment.id} className={payment.status === 'paid' || payment.status === 'verified' ? 'bg-muted/30 border-primary/20' : 'border-primary/50 shadow-lg'}>
+          <Card 
+            key={payment.id} 
+            id={`payment-card-${payment.id}`}
+            className={cn(
+              payment.status === 'paid' || payment.status === 'verified' ? 'bg-muted/30 border-primary/20' : 'border-primary/50 shadow-lg',
+              payment.id === requestIdParam && "ring-2 ring-primary ring-offset-4"
+            )}
+          >
             <CardHeader className="flex flex-row items-start justify-between bg-muted/5 p-8 border-b">
               <div>
                 <CardTitle className="text-xl text-primary">{payment.description}</CardTitle>
@@ -187,6 +228,14 @@ const PaymentsPortalContent: React.FC = () => {
                 <div className="text-sm text-muted-foreground mt-1">
                   Issued: {new Date(payment.created_at).toLocaleDateString()}
                 </div>
+                {payment.expires_at && (
+                  <div className={cn(
+                    "text-[10px] font-bold uppercase tracking-widest mt-2 px-2 py-1 inline-block rounded",
+                    new Date(payment.expires_at) < new Date() ? "bg-red-100 text-red-700" : "bg-blue-50 text-blue-600"
+                  )}>
+                    {new Date(payment.expires_at) < new Date() ? "Expired" : `Deadline: ${new Date(payment.expires_at).toLocaleString()}`}
+                  </div>
+                )}
               </div>
               <div>
                 {payment.status === 'pending' ? (
@@ -373,10 +422,21 @@ const PaymentsPortalContent: React.FC = () => {
                     <Button 
                       className="w-full md:w-auto text-lg py-6"
                       onClick={() => setActivePayment(payment.id)}
+                      disabled={payment.expires_at ? new Date(payment.expires_at) < new Date() : false}
                     >
-                      <DollarSign className="w-5 h-5 mr-2" /> Pay Now
+                      <DollarSign className="w-5 h-5 mr-2" /> 
+                      {payment.expires_at && new Date(payment.expires_at) < new Date() ? "Link Expired" : "Pay Now"}
                     </Button>
                   )}
+                </div>
+              )}
+
+              {payment.status === 'pending' && payment.expires_at && new Date(payment.expires_at) < new Date() && (
+                <div className="mt-6 p-4 bg-red-50 border border-red-100 rounded-lg">
+                  <p className="text-sm text-red-800 flex items-center gap-2">
+                    <XCircle className="w-4 h-4" />
+                    This payment link has expired. Please contact your concierge to issue a new request.
+                  </p>
                 </div>
               )}
 
@@ -384,7 +444,8 @@ const PaymentsPortalContent: React.FC = () => {
           </Card>
         ))}
       </div>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 };
 

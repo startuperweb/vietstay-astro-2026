@@ -1,24 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useToast } from '@/components/ui/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '../hooks/useAuth';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { useToast } from '../components/ui/use-toast';
+import { supabase } from '../integrations/supabase/client';
 import {
   Home, MessageSquare, Calendar, Upload, Heart,
   FileText, User, Mail, Phone, MapPin, Loader2,
   CheckCircle, Clock, AlertCircle
 } from 'lucide-react';
-import PropertyCard from '@/components/PropertyCard'; // Import PropertyCard
-import { Tables } from '@/integrations/supabase/types';
+import PropertyCard from '../components/PropertyCard'; // Import PropertyCard
+import { Tables } from '../integrations/supabase/types';
+import { cn } from '../lib/utils';
 
 interface Inquiry {
   id: string;
-  status: string;
+  status: string | null;
   created_at: string;
   message: string | null;
   property: {
@@ -40,6 +41,8 @@ const Dashboard = () => {
   const { toast } = useToast();
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(true);
+  const searchParams = new URLSearchParams(window.location.search);
+  const inquiryIdParam = searchParams.get('inquiryId');
   const [favoriteProperties, setFavoriteProperties] = useState<FavoriteProperty[]>([]);
   const [favoritesLoading, setFavoritesLoading] = useState(true);
   const [profileData, setProfileData] = useState({
@@ -83,11 +86,11 @@ const Dashboard = () => {
             area
           )
         `)
-        .eq('user_id', user?.id)
+        .eq('user_id', user?.id || '')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setInquiries(data || []);
+      setInquiries((data as any[]) || []);
     } catch (error: any) {
       console.error('Error fetching inquiries:', error.message);
       toast({
@@ -100,6 +103,18 @@ const Dashboard = () => {
     }
   };
 
+  useEffect(() => {
+    if (inquiryIdParam && inquiries.length > 0) {
+      setTimeout(() => {
+        const element = document.getElementById(`inquiry-${inquiryIdParam}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          element.classList.add('ring-2', 'ring-primary', 'ring-offset-2');
+        }
+      }, 500);
+    }
+  }, [inquiryIdParam, inquiries]);
+
   const fetchFavoriteProperties = async () => {
     setFavoritesLoading(true);
     try {
@@ -108,12 +123,12 @@ const Dashboard = () => {
         .select(`
           property:properties(*, property_images(*))
         `)
-        .eq('user_id', user?.id);
+        .eq('user_id', user?.id || '');
 
       if (error) throw error;
 
       // Flatten the structure and add is_favorited flag
-      const favoritedProps: FavoriteProperty[] = (data || []).map(item => ({
+      const favoritedProps: FavoriteProperty[] = (data || []).map((item: any) => ({
         ...(item.property as Tables<'properties'> & { property_images: Tables<'property_images'>[] }),
         is_favorited: true,
       }));
@@ -157,7 +172,7 @@ const Dashboard = () => {
     }
   };
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: string | null) => {
     switch (status) {
       case 'new':
         return <Clock className="w-4 h-4 text-blue-600" />;
@@ -176,7 +191,7 @@ const Dashboard = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status: string | null) => {
     switch (status) {
       case 'new': return 'bg-blue-100 text-blue-800';
       case 'contacted': return 'bg-yellow-100 text-yellow-800';
@@ -227,7 +242,7 @@ const Dashboard = () => {
                   <Input
                     id="fullName"
                     value={profileData.fullName}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, fullName: e.target.value }))}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProfileData(prev => ({ ...prev, fullName: e.target.value }))}
                   />
                 </div>
                 <div>
@@ -244,7 +259,7 @@ const Dashboard = () => {
                   <Input
                     id="phoneNumber"
                     value={profileData.phoneNumber}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProfileData(prev => ({ ...prev, phoneNumber: e.target.value }))}
                   />
                 </div>
                 <Button onClick={updateProfile} className="w-full border border-[#C5A065]/50 hover:bg-[#C5A065]/20">
@@ -358,7 +373,14 @@ const Dashboard = () => {
                 ) : (
                   <div className="space-y-4">
                     {inquiries.map((inquiry) => (
-                      <Card key={inquiry.id} className="border-l-4 border-l-primary">
+                      <Card 
+                        key={inquiry.id} 
+                        id={`inquiry-${inquiry.id}`}
+                        className={cn(
+                          "border-l-4 border-l-primary transition-all",
+                          inquiry.id === inquiryIdParam && "ring-2 ring-primary ring-offset-2 bg-primary/5"
+                        )}
+                      >
                         <CardContent className="p-4">
                           <div className="flex justify-between items-start mb-3">
                             <div className="flex-1">

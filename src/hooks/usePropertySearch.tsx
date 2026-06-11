@@ -69,7 +69,7 @@ export const usePropertySearch = (): UsePropertySearchResult => {
         .select(`*, property_images(*)`, { count: 'exact' });
 
       // --- CORE AVAILABILITY LOGIC ---
-      query = query.in('status', ['available', 'available_from']);
+      query = query.in('status', ['available', 'available_from', 'reserved', 'rented']);
 
       if (filters.checkIn) {
         const checkInDate = format(filters.checkIn, 'yyyy-MM-dd');

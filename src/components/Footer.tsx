@@ -39,10 +39,13 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Contact Information */}
           <div>
             <h3 className="font-semibold text-foreground mb-4">Contact Us</h3>
             <div className="space-y-3">
+              <a href="/contact" className="flex items-center text-muted-foreground hover:text-primary transition-colors mb-2">
+                <Mail className="w-4 h-4 mr-3 text-primary" />
+                <span className="font-semibold">Inquiry Form</span>
+              </a>
               <a href="https://wa.me/84777803109?text=Hi%20VietStay,%20I%20have%20a%20question%20about%20your%20properties" target="_blank" rel="noopener noreferrer" className="flex items-center text-muted-foreground hover:text-primary transition-colors">
                 <MessageCircle className="w-4 h-4 mr-3 text-green-600" />
                 <span>WhatsApp: +84 777 803 109</span>
